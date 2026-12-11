@@ -84,3 +84,14 @@ def test_export_refuses_a_tampered_model_pickle(tmp_path: Path, monkeypatch) -> 
     (models / "agnostic__hgb.pkl").write_bytes(pickle.dumps({"ok": False}))
     with pytest.raises(SystemExit, match="SHA-256"):
         load_pickled_model("agnostic", "hgb")
+
+
+def test_negative_type_is_linear_time_on_adversarial_tokens() -> None:
+    import time
+
+    for tok in ("a" * 511 + "=", "ab" * 255 + "!", "Ab" * 255 + "/"):
+        t = time.perf_counter()
+        negative_type(tok)
+        assert time.perf_counter() - t < 0.05, tok[:8]
+    assert negative_type("someLongIdentifierName") == "identifier"
+    assert negative_type("snake_case_name") == "identifier"
