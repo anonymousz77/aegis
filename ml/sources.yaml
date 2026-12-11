@@ -1,0 +1,41 @@
+# Hard-negative sources for the stage-2 classifier (ADR-0012).
+# Only permissive licenses (MIT, Apache-2.0, BSD-2/3-Clause, ISC, 0BSD, Unlicense).
+# `commit` is filled in by `python -m aegis_ml.mine.clone --pin` and then frozen;
+# `license` is verified against the GitHub API and the LICENSE file at that commit.
+# `split` assigns whole repositories to train / val / test so no repository's
+# code appears in two splits.
+repos:
+  - {name: expressjs/express, split: train}
+  - {name: vitejs/vite, split: train}
+  - {name: facebook/react, split: train}
+  - {name: tailwindlabs/tailwindcss, split: val}
+  - {name: axios/axios, split: test}
+  - {name: prettier/prettier, split: train}
+  - {name: webpack/webpack, split: train}
+  - {name: sveltejs/svelte, split: test}
+  - {name: vuejs/core, split: val}
+  - {name: psf/requests, split: train}
+  - {name: pallets/flask, split: train}
+  - {name: django/django, split: train}
+  - {name: fastapi/fastapi, split: test}
+  - {name: pydantic/pydantic, split: val}
+  - {name: python-poetry/poetry, split: train}
+  - {name: encode/httpx, split: test}
+  - {name: gin-gonic/gin, split: train}
+  - {name: spf13/cobra, split: val}
+  - {name: gohugoio/hugo, split: train}
+  - {name: caddyserver/caddy, split: test}
+  - {name: serde-rs/serde, split: train}
+  - {name: tokio-rs/tokio, split: train}
+  - {name: BurntSushi/ripgrep, split: test}
+  - {name: google/gson, split: train}
+  - {name: spring-projects/spring-petclinic, split: val}
+  - {name: square/okhttp, split: test}
+  - {name: sinatra/sinatra, split: train}
+  - {name: symfony/console, split: val}
+  - {name: JamesNK/Newtonsoft.Json, split: test}
+  - {name: twbs/bootstrap, split: train}
+  - {name: mermaid-js/mermaid, split: test}
+  - {name: terraform-aws-modules/terraform-aws-vpc, split: val}
+  - {name: kubernetes/examples, split: train}
+  - {name: rails/rails, split: test}

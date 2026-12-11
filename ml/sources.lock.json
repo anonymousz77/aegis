@@ -1,0 +1,233 @@
+[
+  {
+    "name": "BurntSushi/ripgrep",
+    "commit": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
+    "license": "Unlicense",
+    "license_file": "LICENSE-MIT",
+    "split": "test"
+  },
+  {
+    "name": "JamesNK/Newtonsoft.Json",
+    "commit": "52fa3aef1f2cadcd3a3f874251eddc98d3efbbaa",
+    "license": "MIT",
+    "license_file": "LICENSE.md",
+    "split": "test"
+  },
+  {
+    "name": "axios/axios",
+    "commit": "26fd9fd43a0c8690341a4254abcd60649c27e9c2",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "test"
+  },
+  {
+    "name": "caddyserver/caddy",
+    "commit": "23ef0d17ecbf79da414e48e2918886d4d1356d34",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE",
+    "split": "test"
+  },
+  {
+    "name": "django/django",
+    "commit": "f608b2407eb85b6874ba1b80c7fd4967bfef8164",
+    "license": "BSD-3-Clause",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "encode/httpx",
+    "commit": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+    "license": "BSD-3-Clause",
+    "license_file": "LICENSE.md",
+    "split": "test"
+  },
+  {
+    "name": "expressjs/express",
+    "commit": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "facebook/react",
+    "commit": "d1a08db8453db70462bb43f156b2b34203d45ca3",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "fastapi/fastapi",
+    "commit": "db70c3c1a3369c2a0ae26ceb92239abaf305e17b",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "test"
+  },
+  {
+    "name": "gin-gonic/gin",
+    "commit": "eb4d4b52e5a0cf794e915ac2a62f0b0e3c631fa8",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "gohugoio/hugo",
+    "commit": "165d80eb578f80f71d88d12393d17895e259a52e",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "google/gson",
+    "commit": "b222bd63834fe33649c621ecf25b8b1d1f9b0640",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "kubernetes/examples",
+    "commit": "22934a040acbb0c0aa103023ccbd871507bf17f6",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "mermaid-js/mermaid",
+    "commit": "732e564fa5e802f1e48cc90874e30a63326051ea",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "test"
+  },
+  {
+    "name": "pallets/flask",
+    "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+    "license": "BSD-3-Clause",
+    "license_file": "LICENSE.txt",
+    "split": "train"
+  },
+  {
+    "name": "prettier/prettier",
+    "commit": "acd7b3e2aaa6b66a7326d57c57f3f2057ab027b4",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "psf/requests",
+    "commit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "pydantic/pydantic",
+    "commit": "fbe42e12864312cf95ffb1592f943d1778306e4d",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "val"
+  },
+  {
+    "name": "python-poetry/poetry",
+    "commit": "3e3f1827b91d1c9b11be8fe6a8bcdb59732d2bfe",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "serde-rs/serde",
+    "commit": "0233d417233589e5429d6235cacdb93d738d543a",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE-MIT",
+    "split": "train"
+  },
+  {
+    "name": "sinatra/sinatra",
+    "commit": "2e3f79139154b8bfdaad7ad516f35dcb0e70446a",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "spf13/cobra",
+    "commit": "adbc8813901bba65827259daa8e22ff94ec1f30e",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE.txt",
+    "split": "val"
+  },
+  {
+    "name": "spring-projects/spring-petclinic",
+    "commit": "1a87d2987d2cb7bd4247859db286b068cad1c40c",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE.txt",
+    "split": "val"
+  },
+  {
+    "name": "square/okhttp",
+    "commit": "86886b5856552ad9f2a1276521b39ca8d767da8a",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE.txt",
+    "split": "test"
+  },
+  {
+    "name": "sveltejs/svelte",
+    "commit": "76c69a4dc7b6a68c2a24b1a31bcbc0e7f087376c",
+    "license": "MIT",
+    "license_file": "LICENSE.md",
+    "split": "test"
+  },
+  {
+    "name": "symfony/console",
+    "commit": "47783db7f9aec2409459147eca4a47758dc94691",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "val"
+  },
+  {
+    "name": "tailwindlabs/tailwindcss",
+    "commit": "4a74dde2ee972de7f58548ac6f8b626ffc19f002",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "val"
+  },
+  {
+    "name": "terraform-aws-modules/terraform-aws-vpc",
+    "commit": "de96717ffa9ef9315ea14687055c0d53f85db5c6",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE",
+    "split": "val"
+  },
+  {
+    "name": "tokio-rs/tokio",
+    "commit": "8c208b1a2bd9bb811ac89419a44b5aedeb556941",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "twbs/bootstrap",
+    "commit": "3afaea9d371c1604f59d94bcb18d900362adcdcb",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "vitejs/vite",
+    "commit": "b021d811b97b565993924d8711a1162926ad4d52",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "vuejs/core",
+    "commit": "c38f697f17840716c2ce6cdaba26ed7853b1c1e3",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "val"
+  },
+  {
+    "name": "webpack/webpack",
+    "commit": "3bcf1b121397d61323889111d8b7c9634e78bc51",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "train"
+  }
+]
