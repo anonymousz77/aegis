@@ -64,6 +64,7 @@ describe('egress — runtime interception', () => {
     const fakes = await import('../helpers/fakeSecrets')
     const doc = createMockTextDocument(`const key = "${fakes.FAKE_GITHUB_PAT}"\n`, '/repo/src/app.ts')
     window.visibleTextEditors.push({ document: doc })
+    fs.mkdirSync(path.join(ROOT, '.vitest-tmp'), { recursive: true })
     const storage = fs.mkdtempSync(path.join(ROOT, '.vitest-tmp', 'egress-'))
     const context = {
       subscriptions: [] as Array<{ dispose(): void }>,
