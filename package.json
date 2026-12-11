@@ -123,7 +123,8 @@
   },
   "dependencies": {
     "@huggingface/tokenizers": "0.2.0",
-    "onnxruntime-node": "1.31.1"
+    "onnxruntime-node": "1.31.1",
+    "onnxruntime-web": "1.31.1"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

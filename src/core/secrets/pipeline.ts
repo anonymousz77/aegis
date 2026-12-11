@@ -18,7 +18,13 @@ export interface Finding {
   entropyBits?: number
   entropyBucket?: string
   signals: string[]
+  /** Which decision produced the finding: a vendor rule, the stage-2 model, or the stage-1 entropy gate. */
+  source?: FindingSource
+  /** Calibrated stage-2 probability that the span is a credential (when stage-2 ran). */
+  probability?: number
 }
+
+export type FindingSource = 'rule' | 'model' | 'entropy'
 
 export interface ScanOptions {
   filePath: string
@@ -26,12 +32,12 @@ export interface ScanOptions {
 
 export const SEVERITY_RANK: Record<Severity, number> = { low: 0, medium: 1, high: 2 }
 
-function stepDown(severity: Severity): Severity {
+export function stepDown(severity: Severity): Severity {
   if (severity === 'high') return 'medium'
   return 'low'
 }
 
-function maskPreview(token: string): string {
+export function maskPreview(token: string): string {
   if (token.length <= 6) return '•'.repeat(token.length)
   return token.slice(0, 2) + '•'.repeat(token.length - 4) + token.slice(-2)
 }
@@ -53,7 +59,7 @@ function lineOf(text: string, offset: number): string {
 }
 
 /** Applies the shared identifier/test-file/comment signals to a base severity. */
-function applyContextualSignals(
+export function applyContextualSignals(
   text: string,
   opts: ScanOptions,
   start: number,
@@ -86,9 +92,9 @@ function applyContextualSignals(
   return { severity, signals }
 }
 
-export function scan(text: string, opts: ScanOptions): Finding[] {
+/** Vendor-rule findings only (authoritative in both the stage-1 and stage-2 paths, ADR-0001). */
+export function scanRules(text: string, opts: ScanOptions): Finding[] {
   const findings: Finding[] = []
-  const coveredSpans: Array<[number, number]> = []
 
   for (const rule of SECRET_RULES) {
     rule.regex.lastIndex = 0
@@ -97,7 +103,6 @@ export function scan(text: string, opts: ScanOptions): Finding[] {
       const token = match[0]
       const start = match.index
       const end = start + token.length
-      coveredSpans.push([start, end])
 
       const { severity: contextSeverity, signals } = applyContextualSignals(
         text,
@@ -125,9 +130,20 @@ export function scan(text: string, opts: ScanOptions): Finding[] {
         endOffset: end,
         maskedPreview: maskPreview(token),
         signals,
+        source: 'rule',
       })
     }
   }
+  return findings
+}
+
+/**
+ * Stage-1 only: vendor rules plus the entropy gate for everything else. Used
+ * when stage-2 is disabled or its model cannot be loaded (ADR-0001 fallback).
+ */
+export function scan(text: string, opts: ScanOptions): Finding[] {
+  const findings = scanRules(text, opts)
+  const coveredSpans: Array<[number, number]> = findings.map((f) => [f.startOffset, f.endOffset])
 
   const isCovered = (start: number, end: number): boolean =>
     coveredSpans.some(([coveredStart, coveredEnd]) => start < coveredEnd && end > coveredStart)
@@ -152,6 +168,7 @@ export function scan(text: string, opts: ScanOptions): Finding[] {
       entropyBits: bits,
       entropyBucket: entropyBucketLabel(bits, charset),
       signals,
+      source: 'entropy',
     })
 
     coveredSpans.push([candidate.start, candidate.end])
