@@ -50,7 +50,6 @@ describe.skipIf(!runIntegration)('inference worker — real model integration', 
     }
     durations.sort((a, b) => a - b)
     const p50 = durations[Math.floor(durations.length / 2)]
-    // eslint-disable-next-line no-console
     console.log(`[M1 latency] single string p50 over ${durations.length} runs: ${p50.toFixed(2)}ms`)
     expect(p50).toBeGreaterThan(0)
   }, 60_000)
@@ -63,7 +62,6 @@ describe.skipIf(!runIntegration)('inference worker — real model integration', 
     expect(response.type).toBe('embedBatchResult')
     if (response.type !== 'embedBatchResult') throw new Error('unreachable')
     expect(response.vectors).toHaveLength(32)
-    // eslint-disable-next-line no-console
     console.log(
       `[M1 latency] batch of 32 total: ${response.durationMs.toFixed(2)}ms ` +
         `(${(response.durationMs / 32).toFixed(2)}ms/item avg)`
