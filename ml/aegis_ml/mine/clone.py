@@ -23,7 +23,16 @@ import yaml
 from aegis_ml.paths import ML_ROOT, data_dir
 
 PERMISSIVE = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "0BSD", "Unlicense"}
-LICENSE_FILES = ("LICENSE", "LICENSE.md", "LICENSE.txt", "LICENSE-MIT", "LICENSE-APACHE", "COPYING", "LICENCE", "MIT-LICENSE")
+LICENSE_FILES = (
+    "LICENSE",
+    "LICENSE.md",
+    "LICENSE.txt",
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
+    "COPYING",
+    "LICENCE",
+    "MIT-LICENSE",
+)
 
 
 def run(cmd: list[str], cwd: Path | None = None) -> str:
@@ -52,6 +61,10 @@ def clone_at(name: str, commit: str, dest: Path) -> None:
     if not (dest / ".git").exists():
         run(["git", "init", "-q"], cwd=dest)
         run(["git", "remote", "add", "origin", f"https://github.com/{name}.git"], cwd=dest)
+    # Keep upstream bytes: a global core.autocrlf=true (Git for Windows default)
+    # would turn LF into CRLF and make mined files differ from injected lines.
+    run(["git", "config", "core.autocrlf", "false"], cwd=dest)
+    run(["git", "config", "core.eol", "lf"], cwd=dest)
     run(["git", "-c", "protocol.version=2", "fetch", "-q", "--depth", "1", "origin", commit], cwd=dest)
     run(["git", "checkout", "-q", "--force", commit], cwd=dest)
 
