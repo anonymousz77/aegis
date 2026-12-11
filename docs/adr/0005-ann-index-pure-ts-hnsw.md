@@ -1,0 +1,36 @@
+# ADR-0005: Pure-TypeScript HNSW instead of a native vector index
+
+*   Status: Accepted
+*   Date: 2026-12-11
+
+## Context
+
+Semantic search needs approximate nearest-neighbour (ANN) search over 384-dim normalised vectors.
+Target scale: a large monorepo yields ~50k–200k chunks. Budgets: query p95 < 150 ms end-to-end,
+index memory ≤ 500 MB at 100k chunks, activation < 200 ms, and every native dependency multiplies
+the platform build/test matrix (ADR-0004).
+
+## Decision
+
+Implement HNSW (Malkov & Yashunin) in TypeScript (`src/core/search/hnsw.ts`): cosine via dot
+product on normalised `Float32Array`s stored contiguously, M = 16, efConstruction = 200,
+efSearch = 64 (configurable), deletions as tombstones with compaction when > 20% are deleted,
+binary persistence (header + vectors + adjacency lists) written atomically. Correctness gate in CI:
+recall@10 ≥ 0.95 against exact brute force on 20k random vectors.
+
+## Alternatives
+
+| Option | Pros | Cons |
+|---|---|---|
+| Brute-force exact search | Trivial, exact | O(n·d) per query: ~77M multiply-adds at 200k chunks (~40–80 ms in JS) — over budget once BM25 and embedding time are added |
+| hnswlib-node | Mature, fast C++ | Native addon per platform + Electron ABI; no WASM build for the browser demo |
+| usearch / faiss-node | Very fast, quantisation | Native per platform; faiss-node has no darwin-arm64 prebuilds for every Electron |
+| sqlite-vec / LanceDB | Persistence + filtering | Native binaries; LanceDB adds ~100 MB; overkill for one workspace |
+| **Pure-TS HNSW (chosen)** | Zero native deps; same code in extension, CLI, tests, browser; full control of persistence | We own correctness (mitigated by the recall gate and property tests); slower inserts than C++ |
+
+## Consequences
+
+*   Index build CPU time is dominated by embeddings, not HNSW inserts (measured in
+    `docs/results/perf/index.json`).
+*   If indexes exceed ~500k chunks, revisit with int8 quantisation or a native backend behind the same
+    `VectorIndex` interface.
