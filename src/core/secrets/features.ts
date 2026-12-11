@@ -13,7 +13,7 @@ import { shannonEntropy } from './entropy'
  * Every feature is provider-agnostic: none encodes a vendor prefix or which
  * rule matched, so the classifier can generalise to unseen providers (G2).
  */
-export const FEATURE_SCHEMA_VERSION = 1
+export const FEATURE_SCHEMA_VERSION = 2
 
 export const FEATURE_NAMES = [
   // token shape
@@ -342,15 +342,8 @@ function lineText(text: string, index: LineIndex, line: number): string {
   return text.slice(start, end)
 }
 
-function countOccurrences(text: string, token: string, cap: number): number {
-  let n = 0
-  let i = text.indexOf(token)
-  while (i !== -1 && n < cap) {
-    n++
-    i = text.indexOf(token, i + token.length)
-  }
-  return n
-}
+/** Cap for `token_repeats`. */
+const MAX_TOKEN_REPEATS = 50
 
 /**
  * Computes the feature vector for every candidate of one file. Vectors follow
@@ -362,6 +355,11 @@ export function featurize(text: string, filePath: string, candidates: readonly C
   const lines = candidates.map((c) => lineNumberAt(index, c.start))
   const perLine = new Map<number, number>()
   for (const l of lines) perLine.set(l, (perLine.get(l) ?? 0) + 1)
+  // Schema v2: repeats are counted among the file's candidates (O(n)), not by
+  // rescanning the whole text per candidate, which cost ~0.2 ms per candidate
+  // on a 500 KB lockfile.
+  const repeats = new Map<string, number>()
+  for (const c of candidates) repeats.set(c.token, (repeats.get(c.token) ?? 0) + 1)
 
   return candidates.map((c, i) => {
     const line = lineText(text, index, lines[i])
@@ -396,7 +394,7 @@ export function featurize(text: string, filePath: string, candidates: readonly C
       c.origin === 'assignment' ? 1 : 0,
       Math.log2(line.length + 1),
       perLine.get(lines[i]) ?? 1,
-      countOccurrences(text, c.token, 50),
+      Math.min(MAX_TOKEN_REPEATS, repeats.get(c.token) ?? 1),
     ]
     return [...tokenFeatures(c.token), ...context]
   })
