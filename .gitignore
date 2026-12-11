@@ -7,3 +7,11 @@ coverage/
 .vscode-test/
 .vscode/
 .vitest-tmp/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
