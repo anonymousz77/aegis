@@ -5,7 +5,7 @@ import {
   isCommentLine,
   isKnownExampleValue,
   isTestFilePath,
-} from '../../src/secrets/contextFeatures'
+} from '../../src/core/secrets/contextFeatures'
 import { AWS_DOC_EXAMPLE_KEY, AWS_EXAMPLE_KEY_VARIANT, FAKE_AWS_KEY, STRIPE_DOC_EXAMPLE_KEY } from '../helpers/fakeSecrets'
 
 describe('isTestFilePath', () => {

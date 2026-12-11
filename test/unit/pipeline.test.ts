@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { scan } from '../../src/secrets/pipeline'
+import { scan } from '../../src/core/secrets/pipeline'
 import { AWS_DOC_EXAMPLE_KEY, FAKE_AWS_KEY, FAKE_HIGH_ENTROPY_TOKEN, FAKE_JWT } from '../helpers/fakeSecrets'
 
 const FILE = { filePath: '/repo/src/config.ts' }

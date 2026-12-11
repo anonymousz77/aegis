@@ -1,9 +1,9 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest'
 import { createMockTextDocument, resetMockConfig } from '../__mocks__/vscode'
-import { ConfigService } from '../../src/config'
-import { SecretsDiagnosticProvider } from '../../src/diagnostics/provider'
-import { SecretsHoverProvider, renderFindingMarkdown } from '../../src/diagnostics/hover'
-import type { Finding } from '../../src/secrets/pipeline'
+import { ConfigService } from '../../src/extension/config'
+import { SecretsDiagnosticProvider } from '../../src/extension/diagnostics/provider'
+import { SecretsHoverProvider, renderFindingMarkdown } from '../../src/extension/diagnostics/hover'
+import type { Finding } from '../../src/core/secrets/pipeline'
 import { FAKE_AWS_KEY } from '../helpers/fakeSecrets'
 
 describe('SecretsHoverProvider', () => {

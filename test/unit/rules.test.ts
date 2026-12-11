@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SECRET_RULES, isPlaceholderPassword } from '../../src/secrets/rules'
+import { SECRET_RULES, isPlaceholderPassword } from '../../src/core/secrets/rules'
 import {
   FAKE_AWS_KEY,
   FAKE_GITHUB_PAT,

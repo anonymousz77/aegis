@@ -1,5 +1,5 @@
 import * as vscode from 'vscode'
-import type { Finding } from '../secrets/pipeline'
+import type { Finding } from '../../core/secrets/pipeline'
 import type { SecretsDiagnosticProvider } from './provider'
 
 export class SecretsHoverProvider implements vscode.HoverProvider {

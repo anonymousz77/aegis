@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import * as vscode from 'vscode'
 import { resetMockConfig } from '../__mocks__/vscode'
-import { AegisStatusBar } from '../../src/statusBar'
+import { AegisStatusBar } from '../../src/extension/statusBar'
 
 function makeMockContext(): vscode.ExtensionContext {
   return { subscriptions: [] } as unknown as vscode.ExtensionContext

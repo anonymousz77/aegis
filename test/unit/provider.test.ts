@@ -1,8 +1,8 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest'
 import * as vscode from 'vscode'
 import { createMockTextDocument, resetMockConfig, setMockConfig } from '../__mocks__/vscode'
-import { ConfigService } from '../../src/config'
-import { SecretsDiagnosticProvider } from '../../src/diagnostics/provider'
+import { ConfigService } from '../../src/extension/config'
+import { SecretsDiagnosticProvider } from '../../src/extension/diagnostics/provider'
 import { FAKE_AWS_KEY, FAKE_STRIPE_TEST_KEY } from '../helpers/fakeSecrets'
 
 function latestCollection(): {

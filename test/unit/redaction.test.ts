@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
-import { scan } from '../../src/secrets/pipeline'
+import { scan } from '../../src/core/secrets/pipeline'
 import {
   FAKE_AWS_KEY,
   FAKE_GITHUB_PAT,

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setMockConfig, resetMockConfig, fireConfigChange } from '../__mocks__/vscode'
-import { ConfigService } from '../../src/config'
+import { ConfigService } from '../../src/extension/config'
 
 describe('ConfigService', () => {
   beforeEach(() => {

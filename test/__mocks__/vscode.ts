@@ -9,6 +9,12 @@ export enum StatusBarAlignment {
   Right = 2,
 }
 
+export enum ProgressLocation {
+  SourceControl = 1,
+  Window = 10,
+  Notification = 15,
+}
+
 export enum DiagnosticSeverity {
   Error = 0,
   Warning = 1,
@@ -105,7 +111,7 @@ export const languages = {
  * conversion. Cast to the real TextDocument type so callers (which typecheck
  * against the real @types/vscode signatures) don't need their own casts.
  */
-export function createMockTextDocument(text: string, filePath: string): RealVSCode.TextDocument {
+export function createMockTextDocument(text: string, filePath: string, version = 1): RealVSCode.TextDocument {
   const uri = Uri.file(filePath)
   const lineStarts: number[] = [0]
   for (let i = 0; i < text.length; i++) {
@@ -113,6 +119,7 @@ export function createMockTextDocument(text: string, filePath: string): RealVSCo
   }
   const doc = {
     uri,
+    version,
     getText: (): string => text,
     positionAt: (offset: number): Position => {
       let line = 0
@@ -157,7 +164,27 @@ export const window = {
     dispose: vi.fn(),
   })),
   showInformationMessage: vi.fn(),
+  showErrorMessage: vi.fn(),
+  showWarningMessage: vi.fn(),
+  createOutputChannel: vi.fn((_name: string, _opts?: unknown) => ({
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+    trace: vi.fn(),
+    appendLine: vi.fn(),
+    show: vi.fn(),
+    dispose: vi.fn(),
+  })),
+  withProgress: vi.fn(
+    async <T>(
+      _opts: unknown,
+      task: (progress: { report: (v: unknown) => void }, token: { isCancellationRequested: boolean; onCancellationRequested: (l: () => void) => { dispose: () => void } }) => Promise<T>
+    ): Promise<T> =>
+      task({ report: vi.fn() }, { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: vi.fn() }) })
+  ),
   activeTextEditor: undefined as { document: unknown } | undefined,
+  visibleTextEditors: [] as Array<{ document: unknown }>,
   onDidChangeActiveTextEditor: vi.fn((_listener: (editor: { document: unknown } | undefined) => void) => ({
     dispose: vi.fn(),
   })),
@@ -173,6 +200,9 @@ export const workspace = {
     inspect: vi.fn(),
   })),
   onDidSaveTextDocument: vi.fn((_listener: (document: unknown) => void) => ({ dispose: vi.fn() })),
+  textDocuments: [] as unknown[],
+  onDidOpenTextDocument: vi.fn((_listener: (document: unknown) => void) => ({ dispose: vi.fn() })),
+  onDidCloseTextDocument: vi.fn((_listener: (document: unknown) => void) => ({ dispose: vi.fn() })),
   onDidChangeConfiguration: vi.fn(
     (listener: (e: { affectsConfiguration: (s: string) => boolean }) => void) => {
       onDidChangeListeners.push(listener)
@@ -188,4 +218,5 @@ export const workspace = {
 
 export const commands = {
   registerCommand: vi.fn((_id: string, _callback: () => void) => ({ dispose: vi.fn() })),
+  executeCommand: vi.fn(async (_id: string, ..._args: unknown[]) => undefined),
 }

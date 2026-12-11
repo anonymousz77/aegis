@@ -2,7 +2,7 @@ import * as fs from 'node:fs'
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { InferenceSession, Tensor } from 'onnxruntime-node'
 import { Tokenizer } from '@huggingface/tokenizers'
-import { loadSession } from '../models/loader'
+import { loadSession } from './ortSession'
 
 /** hidden_size from Xenova/all-MiniLM-L6-v2 config.json at the pinned revision. */
 export const EMBEDDING_DIM = 384

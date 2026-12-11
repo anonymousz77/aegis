@@ -2,8 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Worker } from 'node:worker_threads'
 import { compileInferenceWorker } from '../helpers/compileWorker'
 import type { WorkerResponse } from '../../src/workers/inference.worker'
-// @ts-expect-error - plain JS script, no type declarations
-import { ensureModelDownloaded } from '../../scripts/download-model.mjs'
+import { ensureEmbeddingModel } from '../../src/tools/downloadModel'
 
 /**
  * Layer 3 — the real M1 acceptance criterion: real model, real tokenizer,
@@ -17,7 +16,7 @@ describe.skipIf(!runIntegration)('inference worker — real model integration', 
   let worker: Worker
 
   beforeAll(async () => {
-    const { onnxPath, tokenizerJsonPath, tokenizerConfigPath } = await ensureModelDownloaded()
+    const { onnxPath, tokenizerJsonPath, tokenizerConfigPath } = await ensureEmbeddingModel()
     const workerFile = compileInferenceWorker()
     worker = new Worker(workerFile, {
       workerData: { onnxPath, tokenizerJsonPath, tokenizerConfigPath },
