@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { scan } from '../../src/secrets/pipeline'
+import { scan } from '../../src/core/secrets/pipeline'
 
 function buildSyntheticFile(lines: number): string {
   const rows: string[] = []

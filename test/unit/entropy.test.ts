@@ -5,7 +5,7 @@ import {
   extractCandidateTokens,
   isHighEntropy,
   shannonEntropy,
-} from '../../src/secrets/entropy'
+} from '../../src/core/secrets/entropy'
 import { AWS_DOC_EXAMPLE_SECRET } from '../helpers/fakeSecrets'
 
 describe('shannonEntropy', () => {

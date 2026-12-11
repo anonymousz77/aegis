@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { scan } from '../../src/secrets/pipeline'
+import { scan } from '../../src/core/secrets/pipeline'
 import {
   FAKE_AWS_KEY,
   FAKE_GITHUB_PAT,

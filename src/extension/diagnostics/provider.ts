@@ -1,6 +1,6 @@
 import * as vscode from 'vscode'
-import { scan, SEVERITY_RANK, type Finding } from '../secrets/pipeline'
-import type { Severity } from '../secrets/rules'
+import { scan, SEVERITY_RANK, type Finding } from '../../core/secrets/pipeline'
+import type { Severity } from '../../core/secrets/rules'
 import type { ConfigService } from '../config'
 
 /** §8's stated hard cap — never scan a file bigger than this. */
@@ -48,6 +48,11 @@ export class SecretsDiagnosticProvider implements vscode.Disposable {
 
     this.collection.set(document.uri, diagnostics)
     this.findingsByUri.set(document.uri.toString(), surfaced)
+  }
+
+  clear(uri: vscode.Uri): void {
+    this.collection.delete(uri)
+    this.findingsByUri.delete(uri.toString())
   }
 
   findingsFor(uri: vscode.Uri): Finding[] {
