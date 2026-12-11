@@ -1,8 +1,10 @@
 // @ts-check
+import { includeIgnoreFile } from '@eslint/compat'
 import js from '@eslint/js'
 import { defineConfig } from 'eslint/config'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
+import { fileURLToPath } from 'node:url'
 
 const NET = 'Only src/net/** may use the network (ADR-0008).'
 const PORTABLE = 'src/core must stay portable: no VS Code, filesystem or process APIs (ADR-0014).'
@@ -41,9 +43,9 @@ const hostModules = [
 const networkGlobals = ['fetch', 'WebSocket', 'XMLHttpRequest']
 
 export default defineConfig(
-  {
-    ignores: ['out/**', 'node_modules/**', '.vitest-tmp/**', '.vitest/**', 'site/**', 'ml/**', 'cli/dist/**', 'coverage/**'],
-  },
+  // Everything git ignores (build output, caches, test artifacts), plus sub-projects with their own linters.
+  includeIgnoreFile(fileURLToPath(new URL('.gitignore', import.meta.url)), 'Imported .gitignore patterns'),
+  { ignores: ['site/**', 'ml/**', 'cli/dist/**'] },
   {
     files: ['**/*.ts'],
     extends: [js.configs.recommended, tseslint.configs.recommended],

@@ -13,7 +13,6 @@ import type * as vscode from 'vscode'
  * load the same interceptor before the worker module.
  */
 
- 
 const { attempts } = require('./interceptor.cjs') as { attempts: Array<{ api: string; target: string }> }
 
 const ROOT = path.resolve(__dirname, '../..')
