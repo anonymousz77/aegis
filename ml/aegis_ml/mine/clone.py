@@ -103,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"[clone] FAIL {name}: {exc}", flush=True)
 
     results.sort(key=lambda r: r["name"])
-    lock_path.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    lock_path.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"[clone] {len(results)} ok, {len(failures)} failed; lock written to {lock_path}")
     return 1 if failures else 0
 

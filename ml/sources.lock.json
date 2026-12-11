@@ -133,6 +133,13 @@
     "split": "train"
   },
   {
+    "name": "rails/rails",
+    "commit": "66c520b09665b4f6c176c2908e3d578fb1e206ff",
+    "license": "MIT",
+    "license_file": "MIT-LICENSE",
+    "split": "test"
+  },
+  {
     "name": "serde-rs/serde",
     "commit": "0233d417233589e5429d6235cacdb93d738d543a",
     "license": "Apache-2.0",
