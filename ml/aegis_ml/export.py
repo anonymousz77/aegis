@@ -46,6 +46,28 @@ PARITY_FILES = 60
 PARITY_ATOL = 1e-5
 
 
+SHIPPABLE_VARIANTS = ("agnostic", "agnostic_novel")  # never the vendor-identity ablation
+MODEL_KINDS = ("hgb", "lgbm")
+
+
+def load_pickled_model(variant: str, kind: str) -> Calibrated:
+    """Load a model written by `aegis_ml.evaluate` in the local data directory.
+
+    Unpickling runs code, so the file must be the one evaluate wrote: the path is
+    built from allow-listed names only and the bytes must match the SHA-256 that
+    evaluate stored next to it."""
+    model_dir = (data_dir() / "models").resolve()
+    path = (model_dir / f"{variant}__{kind}.pkl").resolve()
+    if not path.is_relative_to(model_dir):
+        raise SystemExit(f"{path} is outside {model_dir}")
+    blob = path.read_bytes()
+    expected = path.with_name(path.name + ".sha256").read_text(encoding="ascii").strip()
+    if hashlib.sha256(blob).hexdigest() != expected:
+        raise SystemExit(f"{path.name}: SHA-256 does not match the digest written by aegis_ml.evaluate")
+    model: Calibrated = pickle.loads(blob)  # noqa: S301 - digest-verified local artifact (see docstring)
+    return model
+
+
 def to_onnx(m: Calibrated, n_features: int) -> bytes:
     if m.kind == "lgbm":
         from onnxmltools import convert_lightgbm
@@ -131,12 +153,9 @@ def main() -> int:
     metrics = json.loads((RESULTS_DIR / "metrics.json").read_text(encoding="utf-8"))
     ship = metrics["selection"]["shipped"]
     variant, kind = ship.split("/")
-    # The pickle is the developer's own model, written by `aegis_ml.evaluate` into
-    # the local data directory moments earlier; it is never downloaded or shipped.
-    with (data_dir() / "models" / f"{variant}__{kind}.pkl").open("rb") as f:
-        m: Calibrated = pickle.load(f)  # noqa: S301 - trusted local artifact (see comment above)
-    if variant == "vendor_identity":
-        raise SystemExit("refusing to ship the vendor-identity ablation (it uses non-agnostic features)")
+    if variant not in SHIPPABLE_VARIANTS or kind not in MODEL_KINDS:
+        raise SystemExit(f"refusing to export {ship!r}: only {SHIPPABLE_VARIANTS} x {MODEL_KINDS} can ship")
+    m = load_pickled_model(variant, kind)
 
     sch = schema()
     data = load()

@@ -53,3 +53,34 @@ def test_split_parts_never_keeps_a_secret_contiguous() -> None:
     assert "".join(parts) == text
     assert all(len(p) <= PART_LEN for p in parts if s <= text.find(p) < e)
     assert not any("0123456789abcdefghijKLMNOP"[: PART_LEN + 1] in p for p in parts)
+
+
+def test_inside_rejects_paths_that_escape_the_root(tmp_path: Path) -> None:
+    from aegis_ml.mine.extract import inside
+
+    root = tmp_path / "repo"
+    (root / "src").mkdir(parents=True)
+    (root / "src" / "a.py").write_bytes(b"x = 1\n")
+    (tmp_path / "outside.txt").write_bytes(b"secret\n")
+    assert inside(root, root / "src" / "a.py")
+    assert not inside(root, root / ".." / "outside.txt")
+
+
+def test_export_refuses_a_tampered_model_pickle(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import hashlib
+    import pickle
+
+    import pytest
+
+    from aegis_ml.export import load_pickled_model
+
+    monkeypatch.setenv("AEGIS_DATA_DIR", str(tmp_path))
+    models = tmp_path / "models"
+    models.mkdir()
+    blob = pickle.dumps({"ok": True})
+    (models / "agnostic__hgb.pkl").write_bytes(blob)
+    (models / "agnostic__hgb.pkl.sha256").write_text(hashlib.sha256(blob).hexdigest(), encoding="ascii")
+    assert load_pickled_model("agnostic", "hgb") == {"ok": True}
+    (models / "agnostic__hgb.pkl").write_bytes(pickle.dumps({"ok": False}))
+    with pytest.raises(SystemExit, match="SHA-256"):
+        load_pickled_model("agnostic", "hgb")

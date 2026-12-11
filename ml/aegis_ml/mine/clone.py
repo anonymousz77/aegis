@@ -65,6 +65,8 @@ def clone_at(name: str, commit: str, dest: Path) -> None:
     # would turn LF into CRLF and make mined files differ from injected lines.
     run(["git", "config", "core.autocrlf", "false"], cwd=dest)
     run(["git", "config", "core.eol", "lf"], cwd=dest)
+    # Check symlinks out as plain files so nothing in a clone can point outside it.
+    run(["git", "config", "core.symlinks", "false"], cwd=dest)
     run(["git", "-c", "protocol.version=2", "fetch", "-q", "--depth", "1", "origin", commit], cwd=dest)
     run(["git", "checkout", "-q", "--force", commit], cwd=dest)
 

@@ -32,6 +32,7 @@ import pandas as pd
 from aegis_ml.featurize_client import featurize_records, schema
 from aegis_ml.generators import FORMATS, Format, Secret, sample_spec
 from aegis_ml.inject import LANG_OF_EXT, TEMPLATE_SPLIT, host_path_is_test, insert_into_file, render_template
+from aegis_ml.mine.extract import inside
 from aegis_ml.paths import data_dir
 
 SPLIT_PROBS = (("train", 0.6), ("val", 0.2), ("test", 0.2))
@@ -79,7 +80,10 @@ class HostPool:
         if key not in self._cache:
             if len(self._cache) > 4000:
                 self._cache.clear()
-            p = data_dir() / "repos" / repo.replace("/", "__") / path
+            root = data_dir() / "repos" / repo.replace("/", "__")
+            p = root / path
+            if p.is_symlink() or not inside(root, p):
+                raise ValueError(f"{repo}:{path} resolves outside the clone")
             self._cache[key] = p.read_bytes().decode("utf-8")
         return self._cache[key]
 

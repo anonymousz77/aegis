@@ -155,7 +155,17 @@ def read_text(path: Path, limit: int) -> str | None:
         return None
 
 
+def inside(root: Path, p: Path) -> bool:
+    """True if `p` resolves to a location inside `root` (no symlink escapes)."""
+    try:
+        return p.resolve().is_relative_to(root.resolve())
+    except OSError:
+        return False
+
+
 def walk(root: Path) -> Iterator[Path]:
+    """Regular text files under `root`. Symlinks are never followed: a cloned
+    repository could otherwise point the miner at files outside the clone."""
     stack = [root]
     while stack:
         d = stack.pop()
@@ -164,10 +174,12 @@ def walk(root: Path) -> Iterator[Path]:
         except OSError:
             continue
         for p in entries:
+            if p.is_symlink():
+                continue
             if p.is_dir():
-                if p.name not in SKIP_DIRS and not p.is_symlink():
+                if p.name not in SKIP_DIRS:
                     stack.append(p)
-            elif p.is_file() and is_text_candidate(p):
+            elif p.is_file() and is_text_candidate(p) and inside(root, p):
                 yield p
 
 

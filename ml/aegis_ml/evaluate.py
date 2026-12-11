@@ -22,6 +22,7 @@ models are pickled under $AEGIS_DATA_DIR/models/ for `aegis_ml.export`.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import pickle
 import platform
@@ -338,8 +339,10 @@ def main(argv: list[str] | None = None) -> int:
             res["n_train_pos"] = m.extra["n_train_pos"]
             id_results[key] = res
             fitted[key] = (m, vocab)
-            with (model_dir / f"{variant}__{kind}.pkl").open("wb") as f:
-                pickle.dump(m, f)
+            blob = pickle.dumps(m)
+            (model_dir / f"{variant}__{kind}.pkl").write_bytes(blob)
+            # export.py verifies this digest before unpickling.
+            (model_dir / f"{variant}__{kind}.pkl.sha256").write_text(hashlib.sha256(blob).hexdigest(), encoding="ascii")
             print(
                 f"[eval] {key}: val PR-AUC {val_prauc[key]:.4f}, test PR-AUC {res['pr_auc']:.4f}, "
                 f"secret recall (model) {res['secret_level']['recall_model']:.3f}, {res['train_seconds']} s",
