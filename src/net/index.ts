@@ -3,7 +3,7 @@ import rawManifest from './manifest.json'
 import { EgressGuard, type Transport } from './guard'
 import { findModel, manifestUrls, parseManifest, type ModelManifest, type NetManifest } from './manifest'
 
-export { EgressGuard, EgressBlockedError, httpsTransport, type GuardStats, type Transport } from './guard'
+export { EgressGuard, EgressBlockedError, httpsTransport, createHttpsTransport, type GuardStats, type Transport } from './guard'
 export { downloadFile, ensureModel, verifyModel, IntegrityError, type FileStatus, type DownloadProgress } from './downloader'
 export { parseManifest, findModel, manifestUrls, type ManifestFile, type ModelManifest, type NetManifest } from './manifest'
 

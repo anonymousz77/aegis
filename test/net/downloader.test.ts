@@ -23,7 +23,7 @@ function serve(
   const t = (async (url: URL, headers: Record<string, string>): Promise<TransportResponse> => {
     requests.push({ url: url.toString(), range: headers['Range'] })
     let content = files[url.toString()]
-    if (!content) return { status: 404, headers: {}, body: (async function* () {})(), destroy: () => undefined }
+    if (!content) return { status: 404, headers: {}, body: (async function* (): AsyncGenerator<Uint8Array> {})(), destroy: () => undefined }
     if (opts.corruptAt !== undefined) {
       content = Buffer.from(content)
       content[opts.corruptAt] ^= 0xff
@@ -44,7 +44,7 @@ function serve(
     return {
       status,
       headers: h,
-      body: (async function* () {
+      body: (async function* (): AsyncGenerator<Uint8Array> {
         const chunk = 1000
         for (let i = 0; i < slice.length; i += chunk) {
           if (failAfter !== undefined && i >= failAfter) throw new Error('connection reset')

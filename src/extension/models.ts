@@ -5,9 +5,9 @@ import {
   ensureModel,
   modelDirectory,
   verifyModel,
-  EMBEDDING_MODEL_ID,
   type EgressGuard,
   type FileStatus,
+  type ModelManifest,
 } from '../net'
 import type { ConfigService } from './config'
 import type { Logger } from './log'
@@ -36,10 +36,10 @@ export async function downloadModels(
   guard: EgressGuard,
   baseDir: string,
   config: ConfigService,
-  log: Logger
+  log: Logger,
+  model: ModelManifest = embeddingModel()
 ): Promise<boolean> {
-  const model = embeddingModel()
-  const dir = modelDirectory(baseDir, EMBEDDING_MODEL_ID)
+  const dir = modelDirectory(baseDir, model.id)
   if (summarize(await verifyModel(model, dir)) === 'verified') return true
 
   const total = model.files.reduce((s, f) => s + f.size, 0)
@@ -81,7 +81,7 @@ export async function downloadModels(
             }
           },
         })
-        log.info(`embedding model ${EMBEDDING_MODEL_ID} downloaded and verified`)
+        log.info(`model ${model.id} downloaded and verified`)
         return true
       } catch (err) {
         log.error('model download failed', err)
@@ -97,11 +97,14 @@ export async function downloadModels(
 }
 
 /** "Aegis: Verify Offline Mode": reports the guard counters and model integrity. */
-export async function verifyOfflineMode(guard: EgressGuard, baseDir: string): Promise<string> {
+export async function verifyOfflineMode(
+  guard: EgressGuard,
+  baseDir: string,
+  model: ModelManifest = embeddingModel()
+): Promise<string> {
   const stats = guard.stats()
   const allowed = guard.describe()
-  const model = embeddingModel()
-  const state = summarize(await verifyModel(model, modelDirectory(baseDir, EMBEDDING_MODEL_ID)))
+  const state = summarize(await verifyModel(model, modelDirectory(baseDir, model.id)))
   const stateText =
     state === 'verified' ? 'installed, SHA-256 verified' : state === 'corrupt' ? 'CORRUPT — will be re-downloaded' : 'not installed'
   const summary =

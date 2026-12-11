@@ -7,7 +7,7 @@ function response(status: number, headers: Record<string, string> = {}, body = '
   return {
     status,
     headers,
-    body: (async function* () {
+    body: (async function* (): AsyncGenerator<Uint8Array> {
       if (body) yield new TextEncoder().encode(body)
     })(),
     destroy: () => undefined,

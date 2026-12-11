@@ -6,7 +6,9 @@
     "sourceType": "module",
     "warnOnUnsupportedTypeScriptVersion": false
   },
-  "plugins": ["@typescript-eslint"],
+  "plugins": [
+    "@typescript-eslint"
+  ],
   "extends": [
     "eslint:recommended",
     "plugin:@typescript-eslint/recommended"
@@ -18,7 +20,243 @@
   "rules": {
     "@typescript-eslint/no-explicit-any": "warn",
     "@typescript-eslint/explicit-function-return-type": "warn",
-    "@typescript-eslint/no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }],
+    "@typescript-eslint/no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_"
+      }
+    ],
     "no-console": "error"
-  }
+  },
+  "ignorePatterns": [
+    "out/",
+    "node_modules/",
+    ".vitest-tmp/",
+    "site/",
+    "ml/",
+    "cli/dist/",
+    "coverage/"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "src/**/*.ts"
+      ],
+      "excludedFiles": [
+        "src/net/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "http",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "https",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "http2",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "net",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "tls",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "dgram",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "dns",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "undici",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "node:http",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "node:https",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "node:http2",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "node:net",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "node:tls",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "node:dgram",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "node:dns",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "node:dns/promises",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              }
+            ]
+          }
+        ],
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "fetch",
+            "message": "Only src/net/** may use the network (ADR-0008)."
+          },
+          {
+            "name": "WebSocket",
+            "message": "Only src/net/** may use the network (ADR-0008)."
+          },
+          {
+            "name": "XMLHttpRequest",
+            "message": "Only src/net/** may use the network (ADR-0008)."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/core/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "http",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "https",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "http2",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "net",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "tls",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "dgram",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "dns",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "undici",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "node:http",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "node:https",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "node:http2",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "node:net",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "node:tls",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "node:dgram",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "node:dns",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "node:dns/promises",
+                "message": "Only src/net/** may use the network (ADR-0008)."
+              },
+              {
+                "name": "vscode",
+                "message": "src/core must stay portable: no VS Code, filesystem or process APIs (ADR-0014)."
+              },
+              {
+                "name": "fs",
+                "message": "src/core must stay portable: no VS Code, filesystem or process APIs (ADR-0014)."
+              },
+              {
+                "name": "node:fs",
+                "message": "src/core must stay portable: no VS Code, filesystem or process APIs (ADR-0014)."
+              },
+              {
+                "name": "fs/promises",
+                "message": "src/core must stay portable: no VS Code, filesystem or process APIs (ADR-0014)."
+              },
+              {
+                "name": "node:fs/promises",
+                "message": "src/core must stay portable: no VS Code, filesystem or process APIs (ADR-0014)."
+              },
+              {
+                "name": "child_process",
+                "message": "src/core must stay portable: no VS Code, filesystem or process APIs (ADR-0014)."
+              },
+              {
+                "name": "node:child_process",
+                "message": "src/core must stay portable: no VS Code, filesystem or process APIs (ADR-0014)."
+              },
+              {
+                "name": "worker_threads",
+                "message": "src/core must stay portable: no VS Code, filesystem or process APIs (ADR-0014)."
+              },
+              {
+                "name": "node:worker_threads",
+                "message": "src/core must stay portable: no VS Code, filesystem or process APIs (ADR-0014)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "test/**/*.ts"
+      ],
+      "rules": {
+        "no-console": "off",
+        "@typescript-eslint/no-var-requires": "off"
+      }
+    }
+  ]
 }

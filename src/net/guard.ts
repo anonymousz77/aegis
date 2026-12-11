@@ -104,23 +104,39 @@ export class EgressGuard {
   }
 }
 
-/** Default transport: a single HTTPS GET with Node's https module. */
-export const httpsTransport: Transport = (url, headers, signal) =>
-  new Promise((resolve, reject) => {
-    if (url.protocol !== 'https:') {
-      reject(new Error('httpsTransport only supports https URLs'))
-      return
-    }
-    const req = https.get(url, { headers: { 'User-Agent': 'aegis-model-downloader', ...headers }, signal }, (res) => {
-      const lower: Record<string, string | undefined> = {}
-      for (const [k, v] of Object.entries(res.headers)) lower[k.toLowerCase()] = Array.isArray(v) ? v.join(', ') : v
-      resolve({
-        status: res.statusCode ?? 0,
-        headers: lower,
-        body: res,
-        destroy: () => res.destroy(),
-      })
+export interface HttpsTransportOptions {
+  /** Extra trusted CA certificates (PEM). Only used by tests with a local server. */
+  ca?: string
+  timeoutMs?: number
+}
+
+/** A single HTTPS GET with Node's https module; never follows redirects. */
+export function createHttpsTransport(opts: HttpsTransportOptions = {}): Transport {
+  const timeoutMs = opts.timeoutMs ?? 30_000
+  return (url, headers, signal) =>
+    new Promise((resolve, reject) => {
+      if (url.protocol !== 'https:') {
+        reject(new Error('httpsTransport only supports https URLs'))
+        return
+      }
+      const req = https.get(
+        url,
+        { headers: { 'User-Agent': 'aegis-model-downloader', ...headers }, signal, ca: opts.ca },
+        (res) => {
+          const lower: Record<string, string | undefined> = {}
+          for (const [k, v] of Object.entries(res.headers)) lower[k.toLowerCase()] = Array.isArray(v) ? v.join(', ') : v
+          resolve({
+            status: res.statusCode ?? 0,
+            headers: lower,
+            body: res,
+            destroy: () => res.destroy(),
+          })
+        }
+      )
+      req.setTimeout(timeoutMs, () => req.destroy(new Error(`timeout after ${timeoutMs} ms requesting ${url.host}`)))
+      req.on('error', reject)
     })
-    req.setTimeout(30_000, () => req.destroy(new Error(`timeout after 30s requesting ${url.host}`)))
-    req.on('error', reject)
-  })
+}
+
+/** Default transport used by the extension and tools. */
+export const httpsTransport: Transport = createHttpsTransport()

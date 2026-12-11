@@ -8,12 +8,19 @@ export default defineConfig({
     },
   },
   test: {
+    include: ['test/**/*.test.ts'],
+    exclude: ['test/e2e/**', 'node_modules/**'],
     coverage: {
       provider: 'v8',
-      include: ['src/config.ts', 'src/statusBar.ts'],
+      include: ['src/**/*.ts'],
+      // Entry-point shims exercised by the VS Code integration suite instead.
+      exclude: ['src/tools/**'],
+      reporter: ['text-summary', 'json-summary', 'lcov'],
       thresholds: {
-        lines: 90,
-        functions: 90,
+        lines: 80,
+        functions: 80,
+        'src/core/**': { lines: 90, functions: 90 },
+        'src/net/**': { lines: 90, functions: 90 },
       },
     },
   },
