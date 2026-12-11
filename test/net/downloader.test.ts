@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as crypto from 'node:crypto'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
@@ -318,7 +318,9 @@ describe('downloader', () => {
     const ac2 = new AbortController()
     const c1 = ensureModel(guard, model, dir, { signal: ac1.signal })
     const c2 = ensureModel(guard, model, dir, { signal: ac2.signal })
-    await new Promise((r) => setTimeout(r, 10))
+    // Wait until the shared transfer has actually started (lock taken, request
+    // sent); a fixed sleep raced with lock acquisition on a busy machine.
+    await vi.waitFor(() => expect(seenSignal).toBeDefined(), { timeout: 5000, interval: 5 })
     ac1.abort()
     expect(seenSignal?.aborted).toBe(false)
     ac2.abort()
