@@ -9,6 +9,12 @@ export enum StatusBarAlignment {
   Right = 2,
 }
 
+export enum ProgressLocation {
+  SourceControl = 1,
+  Window = 10,
+  Notification = 15,
+}
+
 export enum DiagnosticSeverity {
   Error = 0,
   Warning = 1,
@@ -157,7 +163,27 @@ export const window = {
     dispose: vi.fn(),
   })),
   showInformationMessage: vi.fn(),
+  showErrorMessage: vi.fn(),
+  showWarningMessage: vi.fn(),
+  createOutputChannel: vi.fn((_name: string, _opts?: unknown) => ({
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+    trace: vi.fn(),
+    appendLine: vi.fn(),
+    show: vi.fn(),
+    dispose: vi.fn(),
+  })),
+  withProgress: vi.fn(
+    async <T>(
+      _opts: unknown,
+      task: (progress: { report: (v: unknown) => void }, token: { isCancellationRequested: boolean; onCancellationRequested: (l: () => void) => { dispose: () => void } }) => Promise<T>
+    ): Promise<T> =>
+      task({ report: vi.fn() }, { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: vi.fn() }) })
+  ),
   activeTextEditor: undefined as { document: unknown } | undefined,
+  visibleTextEditors: [] as Array<{ document: unknown }>,
   onDidChangeActiveTextEditor: vi.fn((_listener: (editor: { document: unknown } | undefined) => void) => ({
     dispose: vi.fn(),
   })),
@@ -173,6 +199,8 @@ export const workspace = {
     inspect: vi.fn(),
   })),
   onDidSaveTextDocument: vi.fn((_listener: (document: unknown) => void) => ({ dispose: vi.fn() })),
+  onDidOpenTextDocument: vi.fn((_listener: (document: unknown) => void) => ({ dispose: vi.fn() })),
+  onDidCloseTextDocument: vi.fn((_listener: (document: unknown) => void) => ({ dispose: vi.fn() })),
   onDidChangeConfiguration: vi.fn(
     (listener: (e: { affectsConfiguration: (s: string) => boolean }) => void) => {
       onDidChangeListeners.push(listener)

@@ -33,20 +33,19 @@
     "offline"
   ],
   "activationEvents": [
-    "onStartupFinished",
-    "onCommand:aegis.hello"
+    "onStartupFinished"
   ],
   "main": "./out/extension.js",
   "contributes": {
     "commands": [
       {
-        "command": "aegis.hello",
-        "title": "Hello",
+        "command": "aegis.verifyOfflineMode",
+        "title": "Verify Offline Mode",
         "category": "Aegis"
       },
       {
-        "command": "aegis.verifyOfflineMode",
-        "title": "Verify Offline Mode",
+        "command": "aegis.downloadModels",
+        "title": "Download Search Model",
         "category": "Aegis"
       }
     ],
@@ -56,26 +55,42 @@
         "aegis.offlineOnly": {
           "type": "boolean",
           "default": true,
-          "description": "Block all outbound network calls except the one-time pinned model download."
+          "description": "Ask for confirmation before the one-time, SHA-256-verified model download. Aegis never makes any other network request."
         },
         "aegis.secretsSeverityThreshold": {
           "type": "string",
-          "enum": ["high", "medium", "low"],
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ],
           "default": "medium",
           "description": "Minimum severity level to report as a diagnostic."
         },
         "aegis.indexer.include": {
           "type": "array",
-          "items": { "type": "string" },
-          "default": ["**/*"],
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "**/*"
+          ],
           "description": "Glob patterns to include in the workspace index."
         },
         "aegis.indexer.exclude": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "default": [
-            "node_modules/**", "dist/**", "build/**", ".venv/**",
-            "target/**", ".next/**", ".turbo/**", ".aegis/**"
+            "node_modules/**",
+            "dist/**",
+            "build/**",
+            ".venv/**",
+            "target/**",
+            ".next/**",
+            ".turbo/**",
+            ".aegis/**"
           ],
           "description": "Glob patterns to exclude from the workspace index."
         },
@@ -86,7 +101,10 @@
         },
         "aegis.model.classifier": {
           "type": "string",
-          "enum": ["gbm", "transformer"],
+          "enum": [
+            "gbm",
+            "transformer"
+          ],
           "default": "gbm",
           "description": "Secret detection classifier: 'gbm' (fast, default) or 'transformer' (higher accuracy)."
         }
@@ -100,7 +118,7 @@
     "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\"",
     "test": "vitest run",
     "test:integration": "vitest run test/integration/inference.worker.integration.test.ts",
-    "download-model": "node scripts/download-model.mjs",
+    "download-model": "node esbuild.js && node out/tools/download-model.cjs",
     "package": "npm run build && vsce package --no-dependencies"
   },
   "dependencies": {
