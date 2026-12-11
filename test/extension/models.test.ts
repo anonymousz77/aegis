@@ -36,7 +36,7 @@ function transport(): Transport & { count: number } {
       body: (async function* (): AsyncGenerator<Uint8Array> {
         yield content
       })(),
-      destroy: () => undefined,
+      destroy: (): void => undefined,
     }
   }) as unknown as Transport & { count: number }
   t.count = 0
