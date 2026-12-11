@@ -6,11 +6,15 @@ import { createLogger } from '../../src/extension/log'
 import { FAKE_GITHUB_PAT } from '../helpers/fakeSecrets'
 
 function context(): vscode.ExtensionContext {
-  return { subscriptions: [], globalStorageUri: Uri.file('/tmp/aegis-test-storage') } as unknown as vscode.ExtensionContext
+  return {
+    subscriptions: [],
+    globalStorageUri: Uri.file('/tmp/aegis-test-storage'),
+    asAbsolutePath: (p: string) => `/tmp/aegis-test-extension/${p}`,
+  } as unknown as vscode.ExtensionContext
 }
 
 describe('activation', () => {
-  it('registers commands, providers and listeners, and scans visible editors', () => {
+  it('registers commands, providers and listeners, and scans visible editors', async () => {
     const doc = createMockTextDocument(`const t = "${FAKE_GITHUB_PAT}"`, '/repo/src/a.ts')
     window.visibleTextEditors.push({ document: doc })
     const createCollection = languages.createDiagnosticCollection
@@ -23,7 +27,8 @@ describe('activation', () => {
     expect(ids).not.toContain('aegis.hello')
     expect(languages.registerHoverProvider).toHaveBeenCalledWith({ scheme: 'file' }, expect.anything())
     const collection = createCollection.mock.results.at(-1)?.value as { get(u: unknown): unknown[] | undefined }
-    expect(collection.get(doc.uri)?.length).toBe(1)
+    // Scans are asynchronous (stage-2 loads lazily); wait for each to land.
+    await vi.waitFor(() => expect(collection.get(doc.uri)?.length).toBe(1))
 
     // open / close / save / active-editor / config listeners are wired and work
     const open = workspace.onDidOpenTextDocument.mock.calls.at(-1)?.[0] as (d: unknown) => void
@@ -32,11 +37,11 @@ describe('activation', () => {
     const active = window.onDidChangeActiveTextEditor.mock.calls.at(-1)?.[0] as (e: unknown) => void
     const doc2 = createMockTextDocument(`k = "${FAKE_GITHUB_PAT}"`, '/repo/src/b.py')
     open(doc2)
-    expect(collection.get(doc2.uri)?.length).toBe(1)
+    await vi.waitFor(() => expect(collection.get(doc2.uri)?.length).toBe(1))
     close(doc2)
     expect(collection.get(doc2.uri)).toBeUndefined()
     save(doc2)
-    expect(collection.get(doc2.uri)?.length).toBe(1)
+    await vi.waitFor(() => expect(collection.get(doc2.uri)?.length).toBe(1))
     active(undefined)
     active({ document: doc2 })
     // same version: focusing an already-scanned document does not rescan
@@ -47,10 +52,10 @@ describe('activation', () => {
     const hidden = createMockTextDocument(`p = "${FAKE_GITHUB_PAT}"`, '/repo/src/hidden.ts')
     workspace.textDocuments.push(hidden)
     fireConfigChange('aegis')
-    expect(collection.get(hidden.uri)?.length).toBe(1)
+    await vi.waitFor(() => expect(collection.get(hidden.uri)?.length).toBe(1))
     workspace.textDocuments.length = 0
     expect(ctx.subscriptions.length).toBeGreaterThan(5)
-    deactivate()
+    await deactivate()
     window.visibleTextEditors.length = 0
   })
 

@@ -107,6 +107,11 @@
           ],
           "default": "gbm",
           "description": "Secret detection classifier: 'gbm' (fast, default) or 'transformer' (higher accuracy)."
+        },
+        "aegis.stage2.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Score secret candidates with the on-device stage-2 model (ONNX, bundled with the extension). When off, Aegis uses vendor rules plus the entropy check."
         }
       }
     }

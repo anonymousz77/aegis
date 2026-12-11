@@ -7,6 +7,7 @@ export interface AegisConfig {
   indexerExclude: string[]
   modelEmbeddings: string
   modelClassifier: 'gbm' | 'transformer'
+  stage2Enabled: boolean
 }
 
 const DEFAULTS: AegisConfig = {
@@ -19,6 +20,7 @@ const DEFAULTS: AegisConfig = {
   ],
   modelEmbeddings: 'minilm-l6-v2',
   modelClassifier: 'gbm',
+  stage2Enabled: true,
 }
 
 export class ConfigService {
@@ -34,6 +36,7 @@ export class ConfigService {
       modelEmbeddings: cfg.get<string>('model.embeddings') ?? DEFAULTS.modelEmbeddings,
       modelClassifier:
         cfg.get<AegisConfig['modelClassifier']>('model.classifier') ?? DEFAULTS.modelClassifier,
+      stage2Enabled: cfg.get<boolean>('stage2.enabled') ?? DEFAULTS.stage2Enabled,
     }
   }
 

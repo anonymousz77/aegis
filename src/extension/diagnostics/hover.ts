@@ -29,7 +29,13 @@ export function renderFindingMarkdown(finding: Finding): vscode.MarkdownString {
   if (finding.signals.length > 0) {
     md.appendMarkdown(`Signals: ${finding.signals.join(', ')}\n\n`)
   }
-  md.appendMarkdown('_ML confidence: not yet available — arrives in M3_')
+  if (finding.probability !== undefined) {
+    md.appendMarkdown(`ML confidence: ${(finding.probability * 100).toFixed(1)}% (on-device stage-2 model)`)
+  } else if (finding.source === 'entropy') {
+    md.appendMarkdown('_ML confidence unavailable: stage-2 is off or could not load, so the entropy rule decided_')
+  } else {
+    md.appendMarkdown('_Vendor rule match_')
+  }
 
   return md
 }
