@@ -3,7 +3,7 @@ import * as crypto from 'node:crypto'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { window, setMockConfig, resetMockConfig, Uri } from '../__mocks__/vscode'
+import { window, commands, setMockConfig, resetMockConfig, Uri } from '../__mocks__/vscode'
 import { ConfigService } from '../../src/extension/config'
 import { downloadModels, verifyOfflineMode, summarize, modelBaseDir } from '../../src/extension/models'
 import { EgressGuard, type Transport } from '../../src/net/guard'
@@ -86,6 +86,29 @@ describe('model commands', () => {
     expect(window.showInformationMessage).not.toHaveBeenCalled()
   })
 
+  it('counts already-verified files toward progress and only fetches the missing ones', async () => {
+    setMockConfig({ offlineOnly: false })
+    const two: ModelManifest = {
+      ...model,
+      files: [model.files[0], { ...model.files[0], path: 'tok.json', url: 'https://huggingface.co/o/m/resolve/abc/tok.json' }],
+    }
+    fs.mkdirSync(path.join(dir, 'test-model', 'onnx'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'test-model', 'onnx', 'model.onnx'), content)
+    const t = transport()
+    const g = new EgressGuard({ allowedUrls: two.files.map((f) => f.url), allowedRedirectHostSuffixes: [], transport: t })
+    const reports: Array<{ increment: number }> = []
+    type Task = Parameters<typeof window.withProgress>[1]
+    window.withProgress.mockImplementationOnce(async (_o: unknown, task: Task) =>
+      task(
+        { report: (r: unknown) => void reports.push(r as { increment: number }) },
+        { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: vi.fn() }) }
+      )
+    )
+    expect(await downloadModels(g, dir, new ConfigService(), log, two)).toBe(true)
+    expect(t.count).toBe(1)
+    expect(reports.reduce((a, r) => a + r.increment, 0)).toBe(100)
+  })
+
   it('reports a failed download', async () => {
     setMockConfig({ offlineOnly: false })
     const failing = (async () => {
@@ -106,9 +129,13 @@ describe('model commands', () => {
     expect(detail).toContain('Last blocked: https://example.com/')
     fs.mkdirSync(path.join(dir, 'test-model', 'onnx'), { recursive: true })
     fs.writeFileSync(path.join(dir, 'test-model', 'onnx', 'model.onnx'), 'tampered!!!!!!!!')
+    window.showInformationMessage.mockResolvedValueOnce('Download Search Model')
     expect(await verifyOfflineMode(g, dir, model)).toContain('CORRUPT')
+    expect(commands.executeCommand).toHaveBeenCalledWith('aegis.downloadModels')
+    expect(window.showInformationMessage.mock.calls.at(-1)?.[2]).toBe('Download Search Model')
     fs.writeFileSync(path.join(dir, 'test-model', 'onnx', 'model.onnx'), content)
     expect(await verifyOfflineMode(g, dir, model)).toContain('SHA-256 verified')
+    expect(window.showInformationMessage.mock.calls.at(-1)?.length).toBe(2)
   })
 
   it('summarize and modelBaseDir', () => {

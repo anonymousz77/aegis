@@ -15,13 +15,18 @@ function toDiagnosticSeverity(severity: Severity): vscode.DiagnosticSeverity {
 export class SecretsDiagnosticProvider implements vscode.Disposable {
   private readonly collection: vscode.DiagnosticCollection
   private readonly findingsByUri = new Map<string, Finding[]>()
+  /** Document version last scanned per URI, so open + focus does not scan the same text twice. */
+  private readonly scannedVersion = new Map<string, number>()
 
   constructor(private readonly config: ConfigService) {
     this.collection = vscode.languages.createDiagnosticCollection('aegis-secrets')
   }
 
-  scanDocument(document: vscode.TextDocument): void {
+  scanDocument(document: vscode.TextDocument, opts: { force?: boolean } = {}): void {
     if (document.uri.scheme !== 'file') return
+    const key = document.uri.toString()
+    if (!opts.force && typeof document.version === 'number' && this.scannedVersion.get(key) === document.version) return
+    if (typeof document.version === 'number') this.scannedVersion.set(key, document.version)
 
     const text = document.getText()
     if (text.length > MAX_FILE_SIZE_BYTES) {
@@ -53,6 +58,7 @@ export class SecretsDiagnosticProvider implements vscode.Disposable {
   clear(uri: vscode.Uri): void {
     this.collection.delete(uri)
     this.findingsByUri.delete(uri.toString())
+    this.scannedVersion.delete(uri.toString())
   }
 
   findingsFor(uri: vscode.Uri): Finding[] {
@@ -62,5 +68,6 @@ export class SecretsDiagnosticProvider implements vscode.Disposable {
   dispose(): void {
     this.collection.dispose()
     this.findingsByUri.clear()
+    this.scannedVersion.clear()
   }
 }

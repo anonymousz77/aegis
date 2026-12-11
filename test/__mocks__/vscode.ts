@@ -111,7 +111,7 @@ export const languages = {
  * conversion. Cast to the real TextDocument type so callers (which typecheck
  * against the real @types/vscode signatures) don't need their own casts.
  */
-export function createMockTextDocument(text: string, filePath: string): RealVSCode.TextDocument {
+export function createMockTextDocument(text: string, filePath: string, version = 1): RealVSCode.TextDocument {
   const uri = Uri.file(filePath)
   const lineStarts: number[] = [0]
   for (let i = 0; i < text.length; i++) {
@@ -119,6 +119,7 @@ export function createMockTextDocument(text: string, filePath: string): RealVSCo
   }
   const doc = {
     uri,
+    version,
     getText: (): string => text,
     positionAt: (offset: number): Position => {
       let line = 0
@@ -199,6 +200,7 @@ export const workspace = {
     inspect: vi.fn(),
   })),
   onDidSaveTextDocument: vi.fn((_listener: (document: unknown) => void) => ({ dispose: vi.fn() })),
+  textDocuments: [] as unknown[],
   onDidOpenTextDocument: vi.fn((_listener: (document: unknown) => void) => ({ dispose: vi.fn() })),
   onDidCloseTextDocument: vi.fn((_listener: (document: unknown) => void) => ({ dispose: vi.fn() })),
   onDidChangeConfiguration: vi.fn(
@@ -216,4 +218,5 @@ export const workspace = {
 
 export const commands = {
   registerCommand: vi.fn((_id: string, _callback: () => void) => ({ dispose: vi.fn() })),
+  executeCommand: vi.fn(async (_id: string, ..._args: unknown[]) => undefined),
 }

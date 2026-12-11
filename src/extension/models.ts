@@ -40,7 +40,11 @@ export async function downloadModels(
   model: ModelManifest = embeddingModel()
 ): Promise<boolean> {
   const dir = modelDirectory(baseDir, model.id)
-  if (summarize(await verifyModel(model, dir)) === 'verified') return true
+  const statuses = await verifyModel(model, dir)
+  if (summarize(statuses) === 'verified') return true
+  const verified = new Set(statuses.filter((st) => st.status === 'ok').map((st) => st.path))
+  // Only files that are missing or corrupt need work; verified ones are not re-hashed.
+  const pending: ModelManifest = { ...model, files: model.files.filter((f) => !verified.has(f.path)) }
 
   const total = model.files.reduce((s, f) => s + f.size, 0)
   if (config.get().offlineOnly) {
@@ -66,10 +70,12 @@ export async function downloadModels(
     async (progress, token) => {
       const ac = new AbortController()
       const sub = token.onCancellationRequested(() => ac.abort())
-      const done = new Map<string, number>()
+      const done = new Map<string, number>(
+        model.files.filter((f) => verified.has(f.path)).map((f) => [f.path, f.size] as [string, number])
+      )
       let reported = 0
       try {
-        await ensureModel(guard, model, dir, {
+        await ensureModel(guard, pending, dir, {
           signal: ac.signal,
           onProgress: (p) => {
             done.set(p.file, p.received)
@@ -106,7 +112,11 @@ export async function verifyOfflineMode(
   const allowed = guard.describe()
   const state = summarize(await verifyModel(model, modelDirectory(baseDir, model.id)))
   const stateText =
-    state === 'verified' ? 'installed, SHA-256 verified' : state === 'corrupt' ? 'CORRUPT — will be re-downloaded' : 'not installed'
+    state === 'verified'
+      ? 'installed, SHA-256 verified'
+      : state === 'corrupt'
+        ? 'CORRUPT — it will not be loaded; use "Download Search Model" to replace it'
+        : 'not installed'
   const summary =
     `Aegis network guard: ${stats.allowed} allowed and ${stats.blocked} blocked request(s) since startup. ` +
     `Embedding model: ${stateText}.`
@@ -117,6 +127,8 @@ export async function verifyOfflineMode(
     stats.lastBlocked ? `Last blocked: ${stats.lastBlocked.url} (${stats.lastBlocked.reason}) at ${stats.lastBlocked.at}` : 'No request has been blocked.',
     'Secret detection, indexing and search make no network requests.',
   ].join('\n')
-  await vscode.window.showInformationMessage(summary, { modal: true, detail })
+  const action = state === 'verified' ? undefined : 'Download Search Model'
+  const choice = await vscode.window.showInformationMessage(summary, { modal: true, detail }, ...(action ? [action] : []))
+  if (action && choice === action) await vscode.commands.executeCommand('aegis.downloadModels')
   return summary
 }

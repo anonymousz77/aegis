@@ -39,7 +39,16 @@ describe('activation', () => {
     expect(collection.get(doc2.uri)?.length).toBe(1)
     active(undefined)
     active({ document: doc2 })
+    // same version: focusing an already-scanned document does not rescan
+    const before = collection.get(doc2.uri)
+    active({ document: doc2 })
+    expect(collection.get(doc2.uri)).toBe(before)
+    // config change rescans every open document (not only visible editors)
+    const hidden = createMockTextDocument(`p = "${FAKE_GITHUB_PAT}"`, '/repo/src/hidden.ts')
+    workspace.textDocuments.push(hidden)
     fireConfigChange('aegis')
+    expect(collection.get(hidden.uri)?.length).toBe(1)
+    workspace.textDocuments.length = 0
     expect(ctx.subscriptions.length).toBeGreaterThan(5)
     deactivate()
     window.visibleTextEditors.length = 0

@@ -4,7 +4,7 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { EgressGuard, type Transport, type TransportResponse } from '../../src/net/guard'
-import { downloadFile, ensureModel, verifyModel, IntegrityError } from '../../src/net/downloader'
+import { downloadFile, ensureModel, verifyModel, IntegrityError, AbortError } from '../../src/net/downloader'
 import type { ManifestFile, ModelManifest } from '../../src/net/manifest'
 
 const BASE = 'https://huggingface.co/o/m/resolve/0123abcd'
@@ -125,13 +125,38 @@ describe('downloader', () => {
     expect(fs.existsSync(dest + '.part')).toBe(false)
   })
 
-  it('rejects a truncated response', async () => {
+  it('keeps a short response for resume instead of discarding it', async () => {
     const f = entry('model.onnx', content)
     const dest = path.join(dir, 'model.onnx')
     await expect(
       downloadFile(guardFor(serve({ [f.url]: content }, { truncateTo: 100 }), [f.url]), f, dest)
-    ).rejects.toBeInstanceOf(IntegrityError)
+    ).rejects.toThrow(/ended early/)
     expect(fs.existsSync(dest)).toBe(false)
+    expect(fs.statSync(dest + '.part').size).toBe(100)
+    const t = serve({ [f.url]: content })
+    await downloadFile(guardFor(t, [f.url]), f, dest)
+    expect(t.requests[0].range).toBe('bytes=100-')
+    expect(fs.readFileSync(dest).equals(content)).toBe(true)
+  })
+
+  it('promotes a complete, valid .part left by a crash before rename, without network', async () => {
+    const f = entry('model.onnx', content)
+    const dest = path.join(dir, 'model.onnx')
+    fs.writeFileSync(dest + '.part', content)
+    const t = serve({ [f.url]: content })
+    await downloadFile(guardFor(t, [f.url]), f, dest)
+    expect(t.requests).toEqual([])
+    expect(fs.readFileSync(dest).equals(content)).toBe(true)
+  })
+
+  it('discards a complete-size .part with the wrong hash and downloads again', async () => {
+    const f = entry('model.onnx', content)
+    const dest = path.join(dir, 'model.onnx')
+    fs.writeFileSync(dest + '.part', Buffer.alloc(content.length))
+    const t = serve({ [f.url]: content })
+    await downloadFile(guardFor(t, [f.url]), f, dest)
+    expect(t.requests[0].range).toBeUndefined()
+    expect(fs.readFileSync(dest).equals(content)).toBe(true)
   })
 
   it('keeps the partial bytes after a connection reset so the next call resumes', async () => {
@@ -228,5 +253,88 @@ describe('downloader', () => {
       { path: 'a.bin', status: 'corrupt' },
       { path: 'b.bin', status: 'missing' },
     ])
+  })
+
+  it('concurrent callers each get progress; one cancelling does not cancel the other', async () => {
+    const big = crypto.randomBytes(200_000)
+    const f = entry('big.onnx', big)
+    const model: ModelManifest = { id: 'm', description: '', license: 'MIT', source: '', files: [f] }
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const base = serve({ [f.url]: big })
+    const slow = (async (url: URL, headers: Record<string, string>) => {
+      const res = await base(url, headers)
+      const body = res.body
+      return {
+        ...res,
+        body: (async function* (): AsyncGenerator<Uint8Array> {
+          let first = true
+          for await (const c of body) {
+            yield c
+            if (first) {
+              first = false
+              await gate
+            }
+          }
+        })(),
+      }
+    }) as unknown as Transport
+    const guard = guardFor(slow, [f.url])
+    const p1: number[] = []
+    const p2: number[] = []
+    const ac1 = new AbortController()
+    const c1 = ensureModel(guard, model, dir, { signal: ac1.signal, onProgress: (p) => p1.push(p.received) })
+    const c2 = ensureModel(guard, model, dir, { onProgress: (p) => p2.push(p.received) })
+    await new Promise((r) => setTimeout(r, 20))
+    ac1.abort()
+    await expect(c1).rejects.toBeInstanceOf(AbortError)
+    release()
+    await c2
+    expect(p2.at(-1)).toBe(big.length)
+    expect(fs.readFileSync(path.join(dir, 'big.onnx')).equals(big)).toBe(true)
+    expect(base.requests).toHaveLength(1)
+  })
+
+  it('the transfer stops when every caller has cancelled', async () => {
+    const big = crypto.randomBytes(100_000)
+    const f = entry('big.onnx', big)
+    const model: ModelManifest = { id: 'm', description: '', license: 'MIT', source: '', files: [f] }
+    let seenSignal: AbortSignal | undefined
+    const hang = (async (_url: URL, _h: Record<string, string>, signal?: AbortSignal) => {
+      seenSignal = signal
+      return {
+        status: 200,
+        headers: {},
+        body: (async function* (): AsyncGenerator<Uint8Array> {
+          yield big.subarray(0, 10)
+          await new Promise((r) => setTimeout(r, 50))
+          yield big.subarray(10, 20)
+        })(),
+        destroy: (): void => undefined,
+      }
+    }) as unknown as Transport
+    const guard = guardFor(hang, [f.url])
+    const ac1 = new AbortController()
+    const ac2 = new AbortController()
+    const c1 = ensureModel(guard, model, dir, { signal: ac1.signal })
+    const c2 = ensureModel(guard, model, dir, { signal: ac2.signal })
+    await new Promise((r) => setTimeout(r, 10))
+    ac1.abort()
+    expect(seenSignal?.aborted).toBe(false)
+    ac2.abort()
+    expect(seenSignal?.aborted).toBe(true)
+    await expect(c1).rejects.toBeInstanceOf(AbortError)
+    await expect(c2).rejects.toBeInstanceOf(AbortError)
+  })
+
+  it('two independent writers (e.g. two windows) are serialised by the lock file', async () => {
+    const f = entry('model.onnx', content)
+    const dest = path.join(dir, 'model.onnx')
+    const t = serve({ [f.url]: content })
+    const guard = guardFor(t, [f.url])
+    await Promise.all([downloadFile(guard, f, dest), downloadFile(guard, f, dest)])
+    expect(t.requests).toHaveLength(1)
+    expect(fs.readFileSync(dest).equals(content)).toBe(true)
+    expect(fs.existsSync(dest + '.lock')).toBe(false)
   })
 })

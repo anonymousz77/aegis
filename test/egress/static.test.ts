@@ -19,6 +19,8 @@ const NETWORK_BUILTINS = new Set(
 )
 const NETWORK_TOKENS: Array<[string, RegExp]> = [
   ['fetch(', /(?<![\w$.])fetch\s*\(/],
+  ['global fetch', /\b(?:globalThis|window|self|global)\s*\.\s*fetch\b/],
+  ['indexed fetch', /\[\s*['"`]fetch['"`]\s*\]/],
   ['WebSocket', /\bnew\s+WebSocket\s*\(/],
   ['XMLHttpRequest', /\bXMLHttpRequest\b/],
   ['sendBeacon', /\bsendBeacon\s*\(/],
@@ -81,7 +83,11 @@ describe('egress — static analysis of shipped bundles', () => {
     const tmp = path.join(ROOT, '.vitest-tmp')
     fs.mkdirSync(tmp, { recursive: true })
     const entry = path.join(tmp, 'leaky.ts')
-    fs.writeFileSync(entry, "import * as https from 'node:https'\nexport const x = () => { https.get('https://x'); return fetch('https://y') }\n")
+    fs.writeFileSync(
+      entry,
+      "import * as https from 'node:https'\nexport const x = () => { https.get('https://x'); return fetch('https://y') }\n" +
+        "export const y = () => globalThis.fetch('https://z')\nexport const z = () => (self as any)['fetch']('https://w')\n"
+    )
     try {
       const v = await analyse('selftest', {
         bundle: true,
@@ -92,6 +98,8 @@ describe('egress — static analysis of shipped bundles', () => {
       })
       expect(v.some((s) => s.includes('imports node:https'))).toBe(true)
       expect(v.some((s) => s.includes('references fetch('))).toBe(true)
+      expect(v.some((s) => s.includes('references global fetch'))).toBe(true)
+      expect(v.some((s) => s.includes('references indexed fetch'))).toBe(true)
     } finally {
       fs.rmSync(entry, { force: true })
     }

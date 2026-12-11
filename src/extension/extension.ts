@@ -30,7 +30,8 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
     vscode.commands.registerCommand('aegis.verifyOfflineMode', () => verifyOfflineMode(guard, baseDir)),
     vscode.commands.registerCommand('aegis.downloadModels', () => downloadModels(guard, baseDir, config, log)),
     config.onDidChange(() => {
-      for (const editor of vscode.window.visibleTextEditors) diagnosticsProvider?.scanDocument(editor.document)
+      // Thresholds changed: rescan every open document, not only the visible ones.
+      for (const document of vscode.workspace.textDocuments) diagnosticsProvider?.scanDocument(document, { force: true })
     }),
     diagnosticsProvider,
     vscode.languages.registerHoverProvider({ scheme: 'file' }, new SecretsHoverProvider(diagnosticsProvider)),
