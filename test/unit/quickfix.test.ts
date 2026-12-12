@@ -102,10 +102,15 @@ describe('allowNextLineComment', () => {
 })
 
 describe('.env and .gitignore edits', () => {
-  it('appends a variable, quoting values that need it', () => {
-    expect(appendDotenv(null, 'A', 'plain')).toBe('A=plain\n')
-    expect(appendDotenv('X=1', 'A', 'has space#hash')).toBe('X=1\nA="has space#hash"\n')
-    expect(appendDotenv('X=1\n', 'A', 'q"uote')).toBe('X=1\nA="q\\"uote"\n')
+  it('appends a variable, single-quoting anything outside a safe character set', () => {
+    expect(appendDotenv(null, 'A', 'plain-Value_1.2/x:y@z+=,%')).toBe('A=plain-Value_1.2/x:y@z+=,%\n')
+    expect(appendDotenv('X=1', 'A', 'has space#hash')).toBe("X=1\nA='has space#hash'\n")
+    expect(appendDotenv('X=1\n', 'A', 'q"u$o`t(e)')).toBe(`X=1\nA='q"u$o\`t(e)'\n`)
+  })
+
+  it('double-quotes and escapes values containing a single quote or a newline', () => {
+    expect(appendDotenv(null, 'A', "it's $HOME `x` \\ \"q\"")).toBe('A="it\'s \\$HOME \\`x\\` \\\\ \\"q\\""\n')
+    expect(appendDotenv(null, 'A', 'line1\nline2')).toBe('A="line1\\nline2"\n')
   })
 
   it('reads existing keys, ignoring comments and export prefixes', () => {
@@ -116,8 +121,14 @@ describe('.env and .gitignore edits', () => {
     expect(gitignoreCoversEnv('node_modules/\n.env\n')).toBe(true)
     expect(gitignoreCoversEnv('/.env')).toBe(true)
     expect(gitignoreCoversEnv('.env*')).toBe(true)
+    expect(gitignoreCoversEnv('**/.env*')).toBe(true)
     expect(gitignoreCoversEnv('*.env')).toBe(false) // matches "x.env", not ".env" on every git version
+    expect(gitignoreCoversEnv('.env.*')).toBe(false) // .env.local, not .env
     expect(gitignoreCoversEnv('.envrc\n# .env\n')).toBe(false)
+    // Last matching line wins; a negation un-ignores.
+    expect(gitignoreCoversEnv('.env\n!.env\n')).toBe(false)
+    expect(gitignoreCoversEnv('.env*\n!/.env\n')).toBe(false)
+    expect(gitignoreCoversEnv('!.env\n.env\n')).toBe(true)
     expect(appendGitignore('dist')).toBe('dist\n.env\n')
     expect(appendGitignore(null)).toBe('.env\n')
   })

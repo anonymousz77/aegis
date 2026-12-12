@@ -4,6 +4,7 @@ import fc from 'fast-check'
 import {
   BaselineError,
   FINGERPRINT_RULE_GENERIC,
+  addEntries,
   buildBaseline,
   fingerprint,
   fingerprintRuleId,
@@ -92,5 +93,20 @@ describe('baseline file', () => {
     ['unknown finding key', { version: 1, createdAt: 'x', salt: SALT, findings: [{ fingerprint: SALT, ruleId: 'r', file: 'f', line: 1, secret: 'raw' }] }],
   ])('rejects %s', (_name, value) => {
     expect(() => parseBaseline(value)).toThrow(BaselineError)
+  })
+})
+
+describe('addEntries', () => {
+  it('adds new fingerprints under the existing salt, keeping old ones and the creation time', () => {
+    const first = buildBaseline([{ ruleId: 'github-pat', secret: TOKEN, file: 'a.ts', line: 1 }], { salt: SALT, createdAt: 't0' })
+    const next = addEntries(first, [
+      { ruleId: 'github-pat', secret: TOKEN, file: 'moved.ts', line: 9 },
+      { ruleId: null, secret: 'AnotherLongSecretValue1', file: 'b.ts', line: 2 },
+    ])
+    expect(next.salt).toBe(SALT)
+    expect(next.createdAt).toBe('t0')
+    expect(next.findings).toHaveLength(2)
+    expect(next.findings.find((f) => f.ruleId === 'github-pat')?.file).toBe('a.ts')
+    expect(next.has(fingerprint(SALT, FINGERPRINT_RULE_GENERIC, 'AnotherLongSecretValue1'))).toBe(true)
   })
 })

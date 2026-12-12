@@ -46,6 +46,37 @@ export class Diagnostic {
   ) {}
 }
 
+export class CodeActionKind {
+  static readonly QuickFix = new CodeActionKind('quickfix')
+  constructor(public readonly value: string) {}
+}
+
+export enum EndOfLine {
+  LF = 1,
+  CRLF = 2,
+}
+
+export class WorkspaceEdit {
+  readonly edits: Array<{ kind: 'replace' | 'insert'; uri: Uri; range?: Range; position?: Position; text: string }> = []
+  replace(uri: Uri, range: Range, text: string): void {
+    this.edits.push({ kind: 'replace', uri, range, text })
+  }
+  insert(uri: Uri, position: Position, text: string): void {
+    this.edits.push({ kind: 'insert', uri, position, text })
+  }
+}
+
+export class CodeAction {
+  diagnostics?: Diagnostic[]
+  isPreferred?: boolean
+  edit?: WorkspaceEdit
+  command?: { command: string; title: string; arguments?: unknown[] }
+  constructor(
+    public title: string,
+    public kind?: CodeActionKind
+  ) {}
+}
+
 export class MarkdownString {
   value: string
   isTrusted = false
@@ -104,6 +135,7 @@ class MockDiagnosticCollection {
 export const languages = {
   createDiagnosticCollection: vi.fn((name?: string) => new MockDiagnosticCollection(name ?? '')),
   registerHoverProvider: vi.fn((_selector: unknown, _provider: unknown) => ({ dispose: vi.fn() })),
+  registerCodeActionsProvider: vi.fn((_selector: unknown, _provider: unknown, _meta?: unknown) => ({ dispose: vi.fn() })),
 }
 
 /**
@@ -111,7 +143,12 @@ export const languages = {
  * conversion. Cast to the real TextDocument type so callers (which typecheck
  * against the real @types/vscode signatures) don't need their own casts.
  */
-export function createMockTextDocument(text: string, filePath: string, version = 1): RealVSCode.TextDocument {
+export function createMockTextDocument(
+  text: string,
+  filePath: string,
+  version = 1,
+  languageId = 'typescript'
+): RealVSCode.TextDocument {
   const uri = Uri.file(filePath)
   const lineStarts: number[] = [0]
   for (let i = 0; i < text.length; i++) {
@@ -130,6 +167,11 @@ export function createMockTextDocument(text: string, filePath: string, version =
       return new Position(line, offset - lineStarts[line])
     },
     offsetAt: (position: Position): number => lineStarts[position.line] + position.character,
+    languageId,
+    eol: text.includes('\r\n') ? EndOfLine.CRLF : EndOfLine.LF,
+    lineAt: (line: number): { text: string } => ({
+      text: text.slice(lineStarts[line], line + 1 < lineStarts.length ? lineStarts[line + 1] - 1 : text.length).replace(/\r$/, ''),
+    }),
   }
   return doc as unknown as RealVSCode.TextDocument
 }
@@ -173,6 +215,7 @@ export const window = {
     debug: vi.fn(),
     trace: vi.fn(),
     appendLine: vi.fn(),
+    clear: vi.fn(),
     show: vi.fn(),
     dispose: vi.fn(),
   })),
@@ -201,6 +244,17 @@ export const workspace = {
   })),
   onDidSaveTextDocument: vi.fn((_listener: (document: unknown) => void) => ({ dispose: vi.fn() })),
   textDocuments: [] as unknown[],
+  workspaceFolders: undefined as Array<{ uri: Uri; name: string; index: number }> | undefined,
+  getWorkspaceFolder: vi.fn((_uri: Uri) => undefined as { uri: Uri; name: string; index: number } | undefined),
+  applyEdit: vi.fn(async (_edit: WorkspaceEdit) => true),
+  openTextDocument: vi.fn(async (_uri: Uri) => undefined as unknown),
+  findFiles: vi.fn(async (_include: string, _exclude?: string) => [] as Uri[]),
+  createFileSystemWatcher: vi.fn((_glob: string) => ({
+    onDidChange: vi.fn(() => ({ dispose: vi.fn() })),
+    onDidCreate: vi.fn(() => ({ dispose: vi.fn() })),
+    onDidDelete: vi.fn(() => ({ dispose: vi.fn() })),
+    dispose: vi.fn(),
+  })),
   onDidOpenTextDocument: vi.fn((_listener: (document: unknown) => void) => ({ dispose: vi.fn() })),
   onDidCloseTextDocument: vi.fn((_listener: (document: unknown) => void) => ({ dispose: vi.fn() })),
   onDidChangeConfiguration: vi.fn(

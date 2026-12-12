@@ -61,6 +61,14 @@ export interface Engine {
   scanText(text: string, file: string, opts?: ScanTextOptions): Promise<TextScanResult>
 }
 
+export const emptySuppressed = (): Suppressed => ({ inline: 0, baseline: 0, allowlist: 0 })
+
+export function addSuppressed(into: Suppressed, from: Suppressed): void {
+  into.inline += from.inline
+  into.baseline += from.baseline
+  into.allowlist += from.allowlist
+}
+
 export function meetsThreshold(severity: Severity, failOn: FailOn): boolean {
   return failOn !== 'never' && SEVERITY_RANK[severity] >= SEVERITY_RANK[failOn]
 }

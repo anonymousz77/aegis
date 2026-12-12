@@ -81,6 +81,34 @@ describe('SecretsDiagnosticProvider', () => {
     expect(latestCollection().dispose).toHaveBeenCalled()
     expect(provider.findingsFor(doc.uri)).toHaveLength(0)
   })
+
+  it('honours an aegis-allow marker by default and tags diagnostics with the rule id', async () => {
+    const provider = new SecretsDiagnosticProvider(new ConfigService())
+    const allowed = createMockTextDocument(`const awsAccessKeyId = "${FAKE_AWS_KEY}" // aegis-allow`, '/repo/src/a.ts')
+    await provider.scanDocument(allowed)
+    expect(latestCollection().get(allowed.uri)).toEqual([])
+    const plain = createMockTextDocument(`const awsAccessKeyId = "${FAKE_AWS_KEY}"`, '/repo/src/b.ts')
+    await provider.scanDocument(plain)
+    expect(latestCollection().get(plain.uri)![0].code).toBe('aws-access-token')
+  })
+
+  it('applies the injected suppression (baseline / allowlist) to every finding', async () => {
+    const suppress = vi.fn(() => true)
+    const provider = new SecretsDiagnosticProvider(new ConfigService(), async () => null, () => undefined, suppress)
+    const doc = createMockTextDocument(`const awsAccessKeyId = "${FAKE_AWS_KEY}"`, '/repo/src/c.ts')
+    await provider.scanDocument(doc)
+    expect(suppress).toHaveBeenCalledOnce()
+    expect(provider.findingsFor(doc.uri)).toEqual([])
+  })
+
+  it('scans text that is not open in an editor (workspace scan), computing positions itself', async () => {
+    const provider = new SecretsDiagnosticProvider(new ConfigService())
+    const uri = vscode.Uri.file('/repo/src/disk.ts')
+    const count = await provider.scanText(uri, `\n\nconst awsAccessKeyId = "${FAKE_AWS_KEY}"`)
+    expect(count).toBe(1)
+    const [d] = latestCollection().get(uri)!
+    expect(d.range.start).toEqual(new vscode.Position(2, 24))
+  })
 })
 
 describe('SecretsDiagnosticProvider with stage-2', () => {

@@ -17,9 +17,10 @@ import { parseArgs } from 'node:util'
 import { BaselineError, buildBaseline, parseBaseline, serializeBaseline, type Baseline, type BaselineInput } from '../core/baseline'
 import { sha256Hex, utf8 } from '../core/hash'
 import type { Stage2Model } from '../core/secrets/stage2'
-import { createEngine, meetsThreshold, type CliFinding, type Engine, type FailOn, type Suppressed } from './engine'
-import { GitError, gitCommonDir, hooksDir, isShallow, listFiles, repoRoot, rootCommit, stagedAddedLines, stagedBlob, stagedFiles, streamHistory } from './git'
-import { writeFileAtomic } from './fsutil'
+import { addSuppressed, createEngine, emptySuppressed, meetsThreshold, type CliFinding, type Engine, type FailOn, type Suppressed } from './engine'
+import { GitError, gitCommonDir, hooksDir, isShallow, listFiles, repoRoot, rootCommit, stagedAddedLines, stagedBlob, stagedFiles } from './git'
+import { decodeText, writeFileAtomic } from '../runtime/fsutil'
+import { scanHistory } from './history'
 import { installHook, uninstallHook } from './hook'
 import { formatReport, safe, type OutputFormat, type ReportData, type Stage2Status } from './report'
 
@@ -29,7 +30,6 @@ export const VERSION = typeof __AEGIS_CLI_VERSION__ === 'string' ? __AEGIS_CLI_V
 export const DEFAULT_BASELINE = '.aegis-baseline.json'
 export const DEFAULT_ALLOWLIST = path.join('.aegis', 'allowlist.json')
 const DEFAULT_MAX_FILE_SIZE = 1024 * 1024
-const BINARY_SNIFF_BYTES = 8000
 /** Directories never worth scanning outside a git repository (inside one, .gitignore decides). */
 const SKIP_DIRS = new Set(['.git', '.hg', '.svn', 'node_modules', '.venv', 'venv', '__pycache__', '.tox', '.mypy_cache'])
 
@@ -145,7 +145,8 @@ async function scanCommand(args: readonly string[], io: CliIo): Promise<number> 
         'aegis: warning: this is a shallow clone; commits before the clone depth are not scanned (fetch the full history, e.g. fetch-depth: 0)\n'
       )
     }
-    result = await scanHistory(ctx, engine, values.since, verbose)
+    result = await scanHistory(engine, ctx.root, { since: values.since, paths: ctx.pathspecs })
+    verbose(`history: ${result.commits} commits, ${result.files} files with additions`)
     if (result.commits === 0) io.stderr('aegis: warning: no commits matched; nothing was scanned\n')
   } else if (values.staged) {
     if (!ctx.isRepo) throw new UsageError('--staged needs a git repository')
@@ -236,21 +237,6 @@ async function runSalt(ctx: ScanContext): Promise<string> {
   return sha256Hex(utf8(`aegis-fingerprint-salt-v1:${anchor}`))
 }
 
-const emptySuppressed = (): Suppressed => ({ inline: 0, baseline: 0, allowlist: 0 })
-function addSuppressed(into: Suppressed, from: Suppressed): void {
-  into.inline += from.inline
-  into.baseline += from.baseline
-  into.allowlist += from.allowlist
-}
-
-/** Decodes file bytes, or returns null for binary and oversized content. */
-export function decodeText(bytes: Buffer, maxFileSize: number): string | null {
-  if (bytes.length > maxFileSize) return null
-  if (bytes.subarray(0, BINARY_SNIFF_BYTES).includes(0)) return null
-  const text = bytes.toString('utf8')
-  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
-}
-
 async function workingTreeFiles(ctx: ScanContext): Promise<string[]> {
   if (ctx.isRepo) return listFiles(ctx.root, ctx.pathspecs)
   const out: string[] = []
@@ -320,32 +306,6 @@ async function scanStaged(ctx: ScanContext, engine: Engine, maxFileSize: number,
     addSuppressed(totals.suppressed, r.suppressed)
   }
   return totals
-}
-
-async function scanHistory(ctx: ScanContext, engine: Engine, since: string | undefined, verbose: (s: string) => void): Promise<ScanTotals> {
-  // One finding per (file, secret): the oldest commit that added it (git log is newest-first).
-  const byKey = new Map<string, CliFinding>()
-  const suppressed = emptySuppressed()
-  const files = new Set<string>()
-  const pending: Promise<void>[] = []
-  let chain = Promise.resolve()
-  const commits = await streamHistory(ctx.root, { since, paths: ctx.pathspecs }, (f) => {
-    files.add(f.file)
-    const text = f.lines.map((l) => l.text).join('\n')
-    chain = chain.then(async () => {
-      const r = await engine.scanText(text, f.file, { commit: f.commit })
-      addSuppressed(suppressed, r.suppressed)
-      for (const finding of r.findings) {
-        const startLine = f.lines[finding.line - 1]?.line ?? finding.line
-        const endLine = f.lines[finding.endLine - 1]?.line ?? finding.endLine
-        byKey.set(`${finding.file}\u0000${finding.fingerprint}`, { ...finding, line: startLine, endLine })
-      }
-    })
-    pending.push(chain)
-  })
-  await Promise.all(pending)
-  verbose(`history: ${commits} commits, ${files.size} files with additions`)
-  return { findings: [...byKey.values()], suppressed, files: files.size, commits }
 }
 
 // ----------------------------------------------------------------------------- baseline

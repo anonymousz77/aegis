@@ -2,6 +2,7 @@ import * as vscode from 'vscode'
 import { SEVERITY_RANK, type Finding } from '../../core/secrets/pipeline'
 import { scanWithStage2, type Stage2Model } from '../../core/secrets/stage2'
 import type { Severity } from '../../core/secrets/rules'
+import { LineIndex, isInlineAllowed } from '../../core/suppress'
 import type { ConfigService } from '../config'
 
 /** §8's stated hard cap — never scan a file bigger than this. */
@@ -25,7 +26,14 @@ export class SecretsDiagnosticProvider implements vscode.Disposable {
   constructor(
     private readonly config: ConfigService,
     private readonly stage2: () => Promise<Stage2Model | null> = async () => null,
-    private readonly onError: (err: unknown) => void = () => undefined
+    private readonly onError: (err: unknown) => void = () => undefined,
+    /** Inline markers, allowlist and baseline (see SuppressionStore); inline markers only by default. */
+    private readonly suppress: (fsPath: string, text: string, finding: Finding, index: LineIndex) => boolean = (
+      _fsPath,
+      text,
+      finding,
+      index
+    ) => isInlineAllowed(text, finding.startOffset, index)
   ) {
     this.collection = vscode.languages.createDiagnosticCollection('aegis-secrets')
   }
@@ -35,34 +43,50 @@ export class SecretsDiagnosticProvider implements vscode.Disposable {
     const key = document.uri.toString()
     if (!opts.force && typeof document.version === 'number' && this.scannedVersion.get(key) === document.version) return
     if (typeof document.version === 'number') this.scannedVersion.set(key, document.version)
+    await this.scanText(document.uri, document.getText(), (offset) => document.positionAt(offset))
+  }
 
+  /**
+   * Scans `text` for `uri` (an open document, or a file read from disk by the
+   * workspace scan) and publishes its diagnostics. Returns how many were shown.
+   */
+  async scanText(uri: vscode.Uri, text: string, positionAt?: (offset: number) => vscode.Position): Promise<number> {
+    const key = uri.toString()
     // Every scan takes a number from one counter, so an in-flight result is dropped
     // after any newer scan, an oversized edit, or a close-and-reopen of the document.
     const gen = ++this.scanSeq
     this.generation.set(key, gen)
 
-    const text = document.getText()
     if (text.length > MAX_FILE_SIZE_BYTES) {
-      this.collection.set(document.uri, undefined)
-      this.findingsByUri.delete(document.uri.toString())
-      return
+      this.collection.set(uri, undefined)
+      this.findingsByUri.delete(key)
+      return 0
     }
 
     let findings: Finding[]
     try {
-      findings = await scanWithStage2(text, { filePath: document.uri.fsPath }, await this.stage2())
+      findings = await scanWithStage2(text, { filePath: uri.fsPath }, await this.stage2())
     } catch (err) {
       // A failing scorer must never hide rule hits: fall back to stage-1 for this scan.
       this.onError(err)
-      findings = await scanWithStage2(text, { filePath: document.uri.fsPath }, null)
+      findings = await scanWithStage2(text, { filePath: uri.fsPath }, null)
     }
-    if (this.generation.get(key) !== gen) return // a newer scan of this document is in flight
+    if (this.generation.get(key) !== gen) return 0 // a newer scan of this document is in flight
 
+    const index = new LineIndex(text)
+    const at =
+      positionAt ??
+      ((offset: number): vscode.Position => {
+        const p = index.position(offset)
+        return new vscode.Position(p.line - 1, p.column - 1)
+      })
     const thresholdRank = SEVERITY_RANK[this.config.get().secretsSeverityThreshold]
-    const surfaced = findings.filter((finding) => SEVERITY_RANK[finding.severity] >= thresholdRank)
+    const surfaced = findings
+      .filter((finding) => SEVERITY_RANK[finding.severity] >= thresholdRank)
+      .filter((finding) => !this.suppress(uri.fsPath, text, finding, index))
 
     const diagnostics = surfaced.map((finding) => {
-      const range = new vscode.Range(document.positionAt(finding.startOffset), document.positionAt(finding.endOffset))
+      const range = new vscode.Range(at(finding.startOffset), at(finding.endOffset))
       const confidence = finding.probability === undefined ? '' : ` (ML confidence ${Math.round(finding.probability * 100)}%)`
       const diagnostic = new vscode.Diagnostic(
         range,
@@ -70,11 +94,13 @@ export class SecretsDiagnosticProvider implements vscode.Disposable {
         toDiagnosticSeverity(finding.severity)
       )
       diagnostic.source = 'Aegis'
+      diagnostic.code = finding.ruleId ?? 'generic'
       return diagnostic
     })
 
-    this.collection.set(document.uri, diagnostics)
-    this.findingsByUri.set(document.uri.toString(), surfaced)
+    this.collection.set(uri, diagnostics)
+    this.findingsByUri.set(key, surfaced)
+    return surfaced.length
   }
 
   clear(uri: vscode.Uri): void {

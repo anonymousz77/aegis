@@ -1,0 +1,119 @@
+import { execFileSync } from 'node:child_process'
+import * as fs from 'node:fs'
+import * as path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as vscode from 'vscode'
+import { createMockTextDocument, resetMockConfig, workspace } from '../__mocks__/vscode'
+import { ConfigService } from '../../src/extension/config'
+import { SecretsDiagnosticProvider } from '../../src/extension/diagnostics/provider'
+import { installPreCommitHook, moveToEnv, scanGitHistory, scanWorkspace } from '../../src/extension/workflow'
+import { FAKE_AWS_KEY } from '../helpers/fakeSecrets'
+
+const KEY = ['sk', '_live_', 'Q'.repeat(24)].join('')
+
+let root: string
+beforeEach(() => {
+  resetMockConfig()
+  vi.clearAllMocks()
+  fs.mkdirSync(path.join(process.cwd(), '.vitest-tmp'), { recursive: true })
+  root = fs.realpathSync(fs.mkdtempSync(path.join(process.cwd(), '.vitest-tmp', 'wf-')))
+  workspace.getWorkspaceFolder.mockImplementation((uri) =>
+    uri.fsPath.startsWith(root) ? { uri: vscode.Uri.file(root), name: 'w', index: 0 } : undefined
+  )
+})
+afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
+
+type Edits = { edits: Array<{ kind: string; range?: vscode.Range; position?: vscode.Position; text: string }> }
+const lastEdit = (): Edits => workspace.applyEdit.mock.calls.at(-1)![0] as unknown as Edits
+
+describe('moveToEnv', () => {
+  it('replaces the literal with process.env.NAME, writes .env and ignores it', async () => {
+    const file = path.join(root, 'src', 'pay.ts')
+    const text = `const stripeKey = "${KEY}"\n`
+    const doc = createMockTextDocument(text, file)
+    const start = text.indexOf(KEY)
+    const r = await moveToEnv(doc, start, start + KEY.length)
+    expect(r).toEqual({ name: 'STRIPE_KEY', gitignoreUpdated: true })
+    const edit = lastEdit().edits[0]
+    expect(edit.text).toBe('process.env.STRIPE_KEY')
+    expect(edit.range).toEqual(new vscode.Range(doc.positionAt(start - 1), doc.positionAt(start + KEY.length + 1)))
+    expect(fs.readFileSync(path.join(root, '.env'), 'utf8')).toBe(`STRIPE_KEY=${KEY}\n`)
+    expect(fs.readFileSync(path.join(root, '.gitignore'), 'utf8')).toBe('.env\n')
+    if (process.platform !== 'win32') expect(fs.statSync(path.join(root, '.env')).mode & 0o777).toBe(0o600)
+  })
+
+  it('reuses an existing variable holding the same value and adds "import os" for Python', async () => {
+    fs.writeFileSync(path.join(root, '.env'), `PAY_KEY=${KEY}\n`)
+    fs.writeFileSync(path.join(root, '.gitignore'), '.env\n')
+    const text = `#!/usr/bin/env python\nkey = '${KEY}'\n`
+    const doc = createMockTextDocument(text, path.join(root, 'app.py'), 1, 'python')
+    const start = text.indexOf(KEY)
+    const r = await moveToEnv(doc, start, start + KEY.length)
+    expect(r).toEqual({ name: 'PAY_KEY', gitignoreUpdated: false })
+    const edits = lastEdit().edits
+    expect(edits[0].text).toBe('os.environ["PAY_KEY"]')
+    expect(edits[1]).toMatchObject({ kind: 'insert', position: new vscode.Position(1, 0), text: 'import os\n' })
+    expect(fs.readFileSync(path.join(root, '.env'), 'utf8')).toBe(`PAY_KEY=${KEY}\n`)
+  })
+
+  it('writes nothing when the editor rejects the edit, and refuses files outside the workspace', async () => {
+    workspace.applyEdit.mockResolvedValueOnce(false)
+    const text = `const stripeKey = "${KEY}"\n`
+    const doc = createMockTextDocument(text, path.join(root, 'a.ts'))
+    const start = text.indexOf(KEY)
+    await expect(moveToEnv(doc, start, start + KEY.length)).rejects.toThrow(/rejected/)
+    expect(fs.existsSync(path.join(root, '.env'))).toBe(false)
+    const outside = createMockTextDocument(text, path.join(path.dirname(root), 'elsewhere.ts'))
+    await expect(moveToEnv(outside, start, start + KEY.length)).rejects.toThrow(/workspace folder/)
+  })
+})
+
+describe('scanWorkspace', () => {
+  it('scans readable text files in batches and reports progress, skipping binaries', async () => {
+    const files: vscode.Uri[] = []
+    for (let i = 0; i < 60; i++) {
+      const f = path.join(root, `f${i}.ts`)
+      fs.writeFileSync(f, i === 7 ? `const awsAccessKeyId = "${FAKE_AWS_KEY}"\n` : 'const x = 1\n')
+      files.push(vscode.Uri.file(f))
+    }
+    const bin = path.join(root, 'blob.bin')
+    fs.writeFileSync(bin, Buffer.from([0, 1, 2, 3]))
+    files.push(vscode.Uri.file(bin))
+    workspace.findFiles.mockResolvedValueOnce(files)
+    const provider = new SecretsDiagnosticProvider(new ConfigService())
+    const report = vi.fn()
+    const r = await scanWorkspace(provider, { report }, { isCancellationRequested: false, onCancellationRequested: vi.fn() } as never)
+    expect(r).toEqual({ files: 60, findings: 1, cancelled: false })
+    expect(report).toHaveBeenCalledTimes(2)
+  })
+
+  it('stops between batches when cancelled', async () => {
+    workspace.findFiles.mockResolvedValueOnce(Array.from({ length: 120 }, (_, i) => vscode.Uri.file(path.join(root, `missing${i}.ts`))))
+    const token = { isCancellationRequested: true, onCancellationRequested: vi.fn() }
+    const r = await scanWorkspace(new SecretsDiagnosticProvider(new ConfigService()), { report: vi.fn() }, token as never)
+    expect(r.cancelled).toBe(true)
+  })
+})
+
+describe('git commands', () => {
+  const git = (...args: string[]): string =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], { cwd: root, encoding: 'utf8' })
+
+  it('scans history and installs the pre-commit hook', async () => {
+    git('init', '-q', '-b', 'main')
+    fs.writeFileSync(path.join(root, 'cfg.ts'), `const awsAccessKeyId = "${FAKE_AWS_KEY}"\n`)
+    git('add', '-A')
+    git('commit', '-q', '-m', 'add')
+    fs.writeFileSync(path.join(root, 'cfg.ts'), 'const awsAccessKeyId = process.env.KEY\n')
+    git('commit', '-q', '-am', 'remove')
+    const report = vi.fn()
+    const r = await scanGitHistory(root, null, { report }, { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: vi.fn() }) } as never)
+    expect(r.commits).toBe(2)
+    expect(r.findings).toBe(1)
+    expect(r.lines[0]).toMatch(/cfg\.ts:1:\d+ {2}high/)
+    expect(r.lines.join('\n')).not.toContain(FAKE_AWS_KEY)
+
+    expect(await installPreCommitHook(root)).toMatch(/Pre-commit hook created/)
+    expect(fs.readFileSync(path.join(root, '.git', 'hooks', 'pre-commit'), 'utf8')).toContain('aegis')
+  }, 30_000)
+})

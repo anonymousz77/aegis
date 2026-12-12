@@ -47,6 +47,41 @@
         "command": "aegis.downloadModels",
         "title": "Download Search Model",
         "category": "Aegis"
+      },
+      {
+        "command": "aegis.scanWorkspace",
+        "title": "Scan Workspace for Secrets",
+        "category": "Aegis"
+      },
+      {
+        "command": "aegis.scanHistory",
+        "title": "Scan Git History for Secrets",
+        "category": "Aegis"
+      },
+      {
+        "command": "aegis.installHook",
+        "title": "Install Pre-commit Hook",
+        "category": "Aegis"
+      },
+      {
+        "command": "aegis.uninstallHook",
+        "title": "Uninstall Pre-commit Hook",
+        "category": "Aegis"
+      },
+      {
+        "command": "aegis.moveToEnv",
+        "title": "Move Secret to Environment Variable",
+        "category": "Aegis"
+      },
+      {
+        "command": "aegis.addToBaseline",
+        "title": "Add Secret to Baseline",
+        "category": "Aegis"
+      },
+      {
+        "command": "aegis.allowEverywhere",
+        "title": "Allow Value Everywhere",
+        "category": "Aegis"
       }
     ],
     "configuration": {
@@ -114,6 +149,22 @@
           "description": "Score secret candidates with the on-device stage-2 model (ONNX, bundled with the extension). When off, Aegis uses vendor rules plus the entropy check."
         }
       }
+    },
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "aegis.moveToEnv",
+          "when": "false"
+        },
+        {
+          "command": "aegis.addToBaseline",
+          "when": "false"
+        },
+        {
+          "command": "aegis.allowEverywhere",
+          "when": "false"
+        }
+      ]
     }
   },
   "scripts": {

@@ -86,6 +86,22 @@ export function buildBaseline(entries: readonly BaselineInput[], opts: { salt?: 
   return new Baseline(opts.createdAt ?? new Date().toISOString(), salt, findings)
 }
 
+/** Returns `b` plus `entries` (fingerprinted under `b`'s salt); existing entries win. */
+export function addEntries(b: Baseline, entries: readonly BaselineInput[]): Baseline {
+  const byFp = new Map(b.findings.map((f) => [f.fingerprint, f]))
+  for (const e of entries) {
+    const ruleId = fingerprintRuleId(e)
+    const fp = fingerprint(b.salt, ruleId, e.secret)
+    if (!byFp.has(fp)) byFp.set(fp, { fingerprint: fp, ruleId, file: e.file, line: e.line })
+  }
+  return new Baseline(b.createdAt, b.salt, sortFindings([...byFp.values()]))
+}
+
+const sortFindings = (findings: BaselineFinding[]): BaselineFinding[] =>
+  findings.sort(
+    (a, b) => cmp(a.file, b.file) || a.line - b.line || cmp(a.ruleId, b.ruleId) || cmp(a.fingerprint, b.fingerprint)
+  )
+
 export function serializeBaseline(b: Baseline): string {
   const doc = { version: b.version, createdAt: b.createdAt, salt: b.salt, findings: b.findings }
   return JSON.stringify(doc, null, 2) + '\n'

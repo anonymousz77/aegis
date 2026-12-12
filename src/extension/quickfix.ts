@@ -144,12 +144,31 @@ export function allowNextLineComment(languageId: string, indent: string): string
   return null
 }
 
-/** Appends `NAME=value` to a .env file's text, double-quoting values that need it. */
+const DOTENV_SAFE = /^[A-Za-z0-9_./:@%+=,-]+$/
+
+/**
+ * `.env` value encoding. Safe characters stay bare; anything else is
+ * single-quoted (neither shells nor dotenv parsers expand inside single
+ * quotes); values with a single quote or a newline are double-quoted with
+ * `\`, `"`, `$`, backtick and newline escaped so nothing is ever expanded.
+ */
+export function dotenvValue(value: string): string {
+  if (DOTENV_SAFE.test(value)) return value
+  if (!/['\r\n]/.test(value)) return `'${value}'`
+  const escaped = value
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\$/g, '\\$')
+    .replace(/`/g, '\\`')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n')
+  return `"${escaped}"`
+}
+
+/** Appends `NAME=value` to a .env file's text. */
 export function appendDotenv(existing: string | null, name: string, value: string): string {
-  const needsQuotes = /[\s#"'\\$`]/.test(value)
-  const v = needsQuotes ? `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"` : value
   const head = existing === null || existing === '' ? '' : existing.endsWith('\n') ? existing : `${existing}\n`
-  return `${head}${name}=${v}\n`
+  return `${head}${name}=${dotenvValue(value)}\n`
 }
 
 export function dotenvKeys(text: string): Set<string> {
@@ -161,12 +180,23 @@ export function dotenvKeys(text: string): Set<string> {
   return keys
 }
 
-/** True when a .gitignore line ignores the root `.env` file. */
+/** Patterns that certainly match the root `.env`: `.env`, `/.env`, `**\/.env`, each optionally with `*`. */
+const ENV_PATTERN = /^(\/|\*\*\/)?\.env\*?$/
+
+/**
+ * True when the root .gitignore certainly ignores `.env`: the last line that
+ * matches it decides, and a `!` negation un-ignores. Patterns this check does
+ * not understand count as "not ignored", so the fix appends `.env` (harmless).
+ */
 export function gitignoreCoversEnv(text: string): boolean {
-  return text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .some((l) => /^(\/|\*\*\/)?\.env(\*|\.\*)?$/.test(l))
+  let ignored = false
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (line === '' || line.startsWith('#')) continue
+    const negated = line.startsWith('!')
+    if (ENV_PATTERN.test(negated ? line.slice(1) : line)) ignored = !negated
+  }
+  return ignored
 }
 
 export function appendGitignore(existing: string | null): string {

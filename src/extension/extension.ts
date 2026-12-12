@@ -7,6 +7,17 @@ import { createLogger } from './log'
 import { downloadModels, modelBaseDir, verifyOfflineMode } from './models'
 import { createGuard, type EgressGuard } from '../net'
 import { Stage2Service } from './stage2Service'
+import { ADD_TO_BASELINE, ALLOW_EVERYWHERE, MOVE_TO_ENV, SecretCodeActionProvider } from './codeActions'
+import { SuppressionStore } from './suppressions'
+import {
+  installPreCommitHook,
+  moveToEnv,
+  scanGitHistory,
+  scanWorkspace,
+  suppress,
+  uninstallPreCommitHook,
+  workspaceRootFor,
+} from './workflow'
 
 let statusBar: AegisStatusBar | undefined
 let diagnosticsProvider: SecretsDiagnosticProvider | undefined
@@ -29,14 +40,112 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
   stage2 = new Stage2Service({ modelDir: context.asAbsolutePath('models') }, log, () => config.get().stage2Enabled)
   const stage2Service = stage2
   context.subscriptions.push(stage2.onDidChangeState((s) => statusBar?.setStage2(s)))
+  const suppressions = new SuppressionStore(workspaceRootFor, (msg) => {
+    log.warn(msg)
+    void vscode.window.showWarningMessage(`Aegis: ${msg}`)
+  })
   diagnosticsProvider = new SecretsDiagnosticProvider(
     config,
     () => stage2Service.model(),
-    (err) => log.error('stage-2 scoring failed; used stage-1 for this scan', err)
+    (err) => log.error('stage-2 scoring failed; used stage-1 for this scan', err),
+    (fsPath, text, finding, index) => suppressions.isSuppressed(fsPath, text, finding, index)
   )
+  const provider = diagnosticsProvider
+  const rescanOpen = (): void => {
+    for (const document of vscode.workspace.textDocuments) void provider.scanDocument(document, { force: true })
+  }
+  const fingerprintWatcher = vscode.workspace.createFileSystemWatcher('**/{.aegis-baseline.json,.aegis/allowlist.json}')
+  const report = (err: unknown): void => {
+    log.error('command failed', err)
+    void vscode.window.showErrorMessage(`Aegis: ${(err as Error).message}`)
+  }
+  const firstFolder = (): string | undefined => vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
+  const history = vscode.window.createOutputChannel('Aegis History')
 
   context.subscriptions.push(
     log,
+    history,
+    fingerprintWatcher,
+    fingerprintWatcher.onDidChange(rescanOpen),
+    fingerprintWatcher.onDidCreate(rescanOpen),
+    fingerprintWatcher.onDidDelete(rescanOpen),
+    vscode.languages.registerCodeActionsProvider({ scheme: 'file' }, new SecretCodeActionProvider(), {
+      providedCodeActionKinds: SecretCodeActionProvider.kinds,
+    }),
+    vscode.commands.registerCommand(MOVE_TO_ENV, async (uri: vscode.Uri, start: number, end: number) => {
+      try {
+        const document = await vscode.workspace.openTextDocument(uri)
+        const r = await moveToEnv(document, start, end)
+        const ignore = r.gitignoreUpdated ? ' and added .env to .gitignore' : ''
+        void vscode.window.showInformationMessage(
+          `Aegis: moved the value to ${r.name} in .env${ignore}. If it was ever committed, rotate the credential: it stays in git history.`
+        )
+      } catch (err) {
+        report(err)
+      }
+    }),
+    ...(['baseline', 'allowlist'] as const).map((kind) =>
+      vscode.commands.registerCommand(
+        kind === 'baseline' ? ADD_TO_BASELINE : ALLOW_EVERYWHERE,
+        async (uri: vscode.Uri, start: number, end: number, ruleId: string | null) => {
+          try {
+            const document = await vscode.workspace.openTextDocument(uri)
+            await suppress(kind, suppressions, document, start, end, ruleId)
+            await provider.scanDocument(document, { force: true })
+          } catch (err) {
+            report(err)
+          }
+        }
+      )
+    ),
+    vscode.commands.registerCommand('aegis.scanWorkspace', async () => {
+      try {
+        const r = await vscode.window.withProgress(
+          { location: vscode.ProgressLocation.Notification, title: 'Aegis: scanning workspace', cancellable: true },
+          (progress, token) => scanWorkspace(provider, progress, token)
+        )
+        const verb = r.cancelled ? 'Stopped after' : 'Scanned'
+        void vscode.window.showInformationMessage(`Aegis: ${verb} ${r.files} files: ${r.findings} findings (see Problems).`)
+      } catch (err) {
+        report(err)
+      }
+    }),
+    vscode.commands.registerCommand('aegis.scanHistory', async () => {
+      const folder = firstFolder()
+      if (!folder) return void vscode.window.showWarningMessage('Aegis: open a folder to scan its git history.')
+      try {
+        const model = await stage2Service.model()
+        const r = await vscode.window.withProgress(
+          { location: vscode.ProgressLocation.Notification, title: 'Aegis: scanning git history', cancellable: true },
+          (progress, token) => scanGitHistory(folder, model, progress, token)
+        )
+        history.clear()
+        if (r.cancelled) return void vscode.window.showInformationMessage('Aegis: history scan cancelled.')
+        history.appendLine(`${r.findings} findings in ${r.commits} commits (each secret at the oldest commit that added it)`)
+        for (const line of r.lines) history.appendLine(line)
+        history.show(true)
+      } catch (err) {
+        report(err)
+      }
+    }),
+    vscode.commands.registerCommand('aegis.installHook', async () => {
+      const folder = firstFolder()
+      if (!folder) return void vscode.window.showWarningMessage('Aegis: open a folder first.')
+      try {
+        void vscode.window.showInformationMessage(`Aegis: ${await installPreCommitHook(folder)}`)
+      } catch (err) {
+        report(err)
+      }
+    }),
+    vscode.commands.registerCommand('aegis.uninstallHook', async () => {
+      const folder = firstFolder()
+      if (!folder) return
+      try {
+        void vscode.window.showInformationMessage(`Aegis: ${await uninstallPreCommitHook(folder)}`)
+      } catch (err) {
+        report(err)
+      }
+    }),
     vscode.commands.registerCommand('aegis.verifyOfflineMode', () => verifyOfflineMode(guard, baseDir)),
     vscode.commands.registerCommand('aegis.downloadModels', () => downloadModels(guard, baseDir, config, log)),
     config.onDidChange(() => {

@@ -9,7 +9,7 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import type { FailOn } from './engine'
-import { assertResolvesInside, isSymlink } from './fsutil'
+import { assertResolvesInside, isSymlink } from '../runtime/fsutil'
 
 export const BEGIN = '# >>> aegis pre-commit >>>'
 export const END = '# <<< aegis pre-commit <<<'
