@@ -131,7 +131,7 @@ def parity_fixture(m: Calibrated, model_bytes: bytes, seed: int = 99) -> dict[st
             by_file.setdefault(r["id"], []).append(r)
     X = np.asarray([r["x"] for f in files for r in by_file.get(f["id"], [])], dtype=np.float32)
     raw = onnx_proba(model_bytes, X)
-    cal = m.iso.predict(raw)
+    cal = m.cal.predict(raw)
     out_files, k = [], 0
     for f in files:
         cands = []
@@ -170,7 +170,7 @@ def main() -> int:
     py = m.raw(X[sample])
     ox = onnx_proba(model_bytes, X[sample])
     diff = np.abs(py - ox)
-    flips = int(np.sum((m.iso.predict(py) >= m.tau) != (m.iso.predict(ox) >= m.tau)))
+    flips = int(np.sum((m.cal.predict(py) >= m.tau) != (m.cal.predict(ox) >= m.tau)))
     print(
         f"[export] ONNX vs Python on {len(sample)} test rows: max |dp| = {diff.max():.2e}, decision flips at tau = {flips}"
     )
@@ -193,8 +193,8 @@ def main() -> int:
         "output": "probabilities",
         "calibration": {
             "method": "isotonic",
-            "x": [float(v) for v in m.iso.X_thresholds_],
-            "y": [float(v) for v in m.iso.y_thresholds_],
+            "x": [float(v) for v in m.cal.x],
+            "y": [float(v) for v in m.cal.y],
         },
         "threshold": m.tau,
         "threshold_high": m.tau_high,
@@ -202,9 +202,9 @@ def main() -> int:
         "bytes": len(model_bytes),
         "metrics": {
             "test_pr_auc": shipped["pr_auc"],
-            "test_candidate_precision": shipped["candidate_level"]["precision"],
-            "test_candidate_recall": shipped["candidate_level"]["recall"],
+            "test_secret_recall": shipped["secret_level"]["recall_end_to_end"],
             "test_secret_recall_model": shipped["secret_level"]["recall_model"],
+            "test_clean_files_with_alarm_per_1k": shipped["clean_files"]["model_at_tau"]["files_with_fp_per_1k"],
             "lofo_mean_recall": metrics["lofo_mean_recall"].get(variant),
         },
         "onnx_parity": {"rows": int(len(sample)), "max_abs_diff": float(diff.max())},

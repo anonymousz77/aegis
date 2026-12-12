@@ -1,22 +1,27 @@
 """Train, calibrate and evaluate stage-2; write every result file.
 
-    python -m aegis_ml.evaluate [--seed 7] [--kinds hgb lgbm]
+    python -m aegis_ml.evaluate            # development: validation data only
+    python -m aegis_ml.evaluate --final    # ... then the test repositories, once
 
 Steps
   1. In-distribution (ID): for each feature variant
-       vendor_identity  v2 features + rule flag + one-hot 4-char token prefix (ablation a)
-       agnostic         v2 features only                                         (ablation b)
-       agnostic_novel   v2 features, training augmented with novel vendors        (ablation c)
+       vendor_identity  schema features + rule flag + one-hot 4-char token prefix (ablation a)
+       agnostic         schema features only                                      (ablation b)
+       agnostic_novel   schema features, training augmented with novel vendors     (ablation c)
      and each model kind (HistGradientBoosting, LightGBM): train on `train`,
-     calibrate (isotonic) and pick τ (precision ≥ 0.95) on `val`, evaluate on `test`.
+     calibrate on `val`, and set tau so that at most 5 in 1,000 clean `val` files
+     raise an alarm (tau_high: 1 in 1,000).
   2. Leave-one-family-out (LOFO): for every provider family F and variant,
      retrain without F's positives (train and val), then measure recall on F's
-     test secrets. The gap to the ID model's recall on the same secrets is the
+     secrets. The gap to the ID model's recall on the same secrets is the
      out-of-distribution (OOD) recall gap.
-  3. End-to-end comparison against stage-1 alone (ADR-0001 decision rule).
+  3. Choose the shipped model from validation results only.
+  4. With --final: evaluate all of the above on `test`, including stage-1 alone
+     (ADR-0001 decision rule), and write docs/results/stage2/ (JSON, CSV, PNG; no
+     tokens) plus the pickled models for `aegis_ml.export`.
 
-Results go to docs/results/stage2/ (JSON, CSV, PNG; no tokens); fitted
-models are pickled under $AEGIS_DATA_DIR/models/ for `aegis_ml.export`.
+Without --final no test number is computed or printed, so features, training and
+thresholds can be developed without looking at the test repositories.
 """
 
 from __future__ import annotations
@@ -41,12 +46,36 @@ from sklearn.metrics import precision_recall_curve  # noqa: E402
 
 from aegis_ml.dataset import Data, check_no_leakage, load, subset  # noqa: E402
 from aegis_ml.generators import FAMILIES  # noqa: E402
-from aegis_ml.metrics import expected_calibration_error, pr_auc, prf, reliability, secret_level_recall  # noqa: E402
-from aegis_ml.models import Calibrated, design_matrix, fit_calibrated, vendor_identity_columns  # noqa: E402
+from aegis_ml.metrics import (  # noqa: E402
+    clean_file_alarms,
+    expected_calibration_error,
+    pr_auc,
+    prf,
+    reliability,
+    secret_level_recall,
+    threshold_for_file_budget,
+)
+from aegis_ml.models import (  # noqa: E402
+    BUDGET_FILES_PER_1K,
+    BUDGET_FILES_PER_1K_HIGH,
+    Calibrated,
+    ambiguous_negatives,
+    design_matrix,
+    fit_calibrated,
+    negative_weights,
+    vendor_identity_columns,
+)
 from aegis_ml.paths import REPO_ROOT, RESULTS_DIR, data_dir  # noqa: E402
 
 VARIANTS = ("vendor_identity", "agnostic", "agnostic_novel")
 PROVIDER_FAMILIES = [f for f in FAMILIES]
+CURVE_BUDGETS = (0.5, 1, 2, 3, 5, 7.5, 10, 15, 20, 30, 50)
+
+
+def file_codes(df: pd.DataFrame) -> np.ndarray:
+    """One integer per (repository, file); meaningful for negatives only."""
+    codes: np.ndarray = pd.factorize(df["repo"].astype(str) + "\0" + df["path"].astype(str))[0]
+    return codes
 
 
 def train_sets(variant: str) -> tuple[str, ...]:
@@ -57,12 +86,29 @@ def fit_variant(
     data: Data, variant: str, kind: str, seed: int, exclude_family: str | None = None
 ) -> tuple[Calibrated, list[str] | None]:
     tr = subset(data, "train", exclude_family=exclude_family, sets=train_sets(variant))
+    ambiguous = ambiguous_negatives(tr, data.feature_names)
+    tr = tr[~ambiguous]
     va = subset(data, "val", exclude_family=exclude_family)
     vocab = vendor_identity_columns(tr) if variant == "vendor_identity" else None
-    Xtr = design_matrix(tr, data.xcols, variant, vocab)
-    Xva = design_matrix(va, data.xcols, variant, vocab)
-    m = fit_calibrated(kind, Xtr, tr["label"].to_numpy(), Xva, va["label"].to_numpy(), seed, data.xcols)
-    m.extra = {"variant": variant, "vocab": vocab, "n_train": int(len(tr)), "n_train_pos": int(tr["label"].sum())}
+    m = fit_calibrated(
+        kind,
+        design_matrix(tr, data.xcols, variant, vocab),
+        tr["label"].to_numpy(),
+        negative_weights(tr, data.feature_names),
+        design_matrix(va, data.xcols, variant, vocab),
+        va["label"].to_numpy(),
+        file_codes(va),
+        data.n_files["val"],
+        seed,
+        data.xcols,
+    )
+    m.extra = {
+        "variant": variant,
+        "vocab": vocab,
+        "n_train": int(len(tr)),
+        "n_train_pos": int(tr["label"].sum()),
+        "n_ambiguous_dropped": int(ambiguous.sum()),
+    }
     return m, vocab
 
 
@@ -79,65 +125,70 @@ def secret_ids(
     return pd.Index(p["id"].unique()), p[p["kind"] == "miss"]
 
 
-def evaluate_on_test(
-    data: Data, m: Calibrated, vocab: list[str] | None, sets: tuple[str, ...] = ("provider",)
+def evaluate_split(
+    data: Data, m: Calibrated, vocab: list[str] | None, split: str, sets: tuple[str, ...] = ("provider",)
 ) -> dict[str, Any]:
-    te = subset(data, "test", sets=sets)
-    X = design_matrix(te, data.xcols, m.extra["variant"], vocab)
-    p = m.prob(X)
+    te = subset(data, split, sets=sets)
+    p = m.prob(design_matrix(te, data.xcols, m.extra["variant"], vocab))
     y = te["label"].to_numpy()
-    flag2 = p >= m.tau
+    pos, neg = y == 1, y == 0
+    files = file_codes(te)
+    n_files = data.n_files[split]
+    flag = p >= m.tau
     rule = te["rule"].to_numpy().astype(bool)
     s1 = te["s1"].to_numpy() >= 1
-    ids, misses = secret_ids("test", sets)
-    pos_mask = y == 1
-    sl_model = secret_level_recall(
-        te.loc[pos_mask, "secret_id"],
-        flag2[pos_mask],
-        rule[pos_mask],
-        ids,
-        pd.Index(misses.loc[misses["rule"] == 1, "id"]),
-    )
-    sl_stage1 = secret_level_recall(
-        te.loc[pos_mask, "secret_id"],
-        s1[pos_mask],
-        np.zeros(pos_mask.sum(), bool),
+    ids, misses = secret_ids(split, sets)
+    rule_misses = pd.Index(misses.loc[misses["rule"] == 1, "id"])
+
+    def recall(flagged: np.ndarray) -> dict[str, Any]:
+        out: dict[str, Any] = secret_level_recall(te.loc[pos, "secret_id"], flagged[pos], rule[pos], ids, rule_misses)
+        return out
+
+    stage1 = secret_level_recall(
+        te.loc[pos, "secret_id"],
+        s1[pos],
+        np.zeros(pos.sum(), bool),
         ids,
         pd.Index(misses.loc[misses["s1"] >= 1, "id"]),
     )
-    neg = y == 0
-    n_files = data.n_files["test"]
-    mb = data.bytes_by_split["test"] / 1e6
-    system_flag = flag2 | rule
+    curve = []
+    for budget in CURVE_BUDGETS:
+        t = threshold_for_file_budget(p[neg], files[neg], n_files, budget)
+        curve.append(
+            {
+                "budget_files_per_1k": budget,
+                "threshold": t,
+                **clean_file_alarms(p[neg] >= t, files[neg], n_files),
+                "secret_recall_model": recall(p >= t)["recall_model"],
+                "secret_recall_end_to_end": recall(p >= t)["recall_end_to_end"],
+            }
+        )
+    sl, sl_high = recall(flag), recall(p >= m.tau_high)
     return {
+        "split": split,
         "candidates": int(len(te)),
-        "positive_candidates": int(pos_mask.sum()),
+        "positive_candidates": int(pos.sum()),
         "pr_auc": pr_auc(y, p),
         "tau": m.tau,
         "tau_high": m.tau_high,
-        "candidate_level": prf(y, flag2).as_dict(),
+        "candidate_level": prf(y, flag).as_dict(),
         "ece": expected_calibration_error(y, p),
-        "secret_level": sl_model,
-        "end_to_end": {
-            "stage1_plus_stage2": {
-                **prf(y, system_flag).as_dict(),
-                "recall_secrets": sl_model["recall_end_to_end"],
-                "fp_per_1k_files": float(np.sum(system_flag & neg) / n_files * 1000),
-                "fp_per_mb": float(np.sum(system_flag & neg) / mb),
-            },
-            "stage1_alone": {
-                **prf(y, s1).as_dict(),
-                "recall_secrets": sl_stage1["recall_end_to_end"],
-                "fp_per_1k_files": float(np.sum(s1 & neg) / n_files * 1000),
-                "fp_per_mb": float(np.sum(s1 & neg) / mb),
-            },
-            "test_negative_files": n_files,
-            "test_negative_mb": mb,
+        "secret_level": sl,
+        "secret_level_high": sl_high,
+        "clean_files": {
+            "files": n_files,
+            "mb": data.bytes_by_split[split] / 1e6,
+            "model_at_tau": clean_file_alarms(flag[neg], files[neg], n_files),
+            "model_at_tau_high": clean_file_alarms((p >= m.tau_high)[neg], files[neg], n_files),
+            "stage1_alone": clean_file_alarms(s1[neg], files[neg], n_files),
         },
+        "stage1_alone": {**prf(y, s1).as_dict(), "recall_secrets": stage1["recall_end_to_end"]},
+        "curve": curve,
         "_p": p,
         "_y": y,
         "_te": te,
-        "_flag": flag2,
+        "_flag": flag,
+        "_split": split,
     }
 
 
@@ -146,12 +197,11 @@ def per_group_recall(res: dict[str, Any], by: str) -> pd.DataFrame:
     flag = res["_flag"]
     rows = []
     pos = te["label"].to_numpy() == 1
-    ids_all, misses = secret_ids("test")
     pos_df = pd.read_parquet(
         data_dir() / "datasets" / "positives.parquet",
         columns=["id", "kind", "split", "set", "family", "format", "rule", "s1"],
     )
-    pos_df = pos_df[(pos_df["split"] == "test") & (pos_df["set"] == "provider")]
+    pos_df = pos_df[(pos_df["split"] == res["_split"]) & (pos_df["set"] == "provider")]
     for g, sub in pos_df.groupby(by, observed=True):
         ids = pd.Index(sub["id"].unique())
         m = pos & te["secret_id"].isin(ids).to_numpy()
@@ -202,36 +252,53 @@ def negative_type_rates(res: dict[str, Any]) -> pd.DataFrame:
 
 
 def lofo_family(
-    data: Data, variant: str, kind: str, seed: int, family: str, id_model: Calibrated, id_vocab: list[str] | None
-) -> dict[str, Any]:
+    data: Data,
+    variant: str,
+    kind: str,
+    seed: int,
+    family: str,
+    id_model: Calibrated,
+    id_vocab: list[str] | None,
+    splits: tuple[str, ...],
+) -> list[dict[str, Any]]:
     m, vocab = fit_variant(data, variant, kind, seed, exclude_family=family)
-    te = subset(data, "test", only_family=family)
-    y = te["label"].to_numpy()
-    p_lofo = m.prob(design_matrix(te, data.xcols, variant, vocab))
-    p_id = id_model.prob(design_matrix(te, data.xcols, variant, id_vocab))
-    ids, misses = secret_ids("test", family=family)
-    pos = y == 1
-    no_rule = np.zeros(pos.sum(), bool)
-    r_lofo = secret_level_recall(te.loc[pos, "secret_id"], (p_lofo >= m.tau)[pos], no_rule, ids, pd.Index([]))
-    r_id = secret_level_recall(te.loc[pos, "secret_id"], (p_id >= id_model.tau)[pos], no_rule, ids, pd.Index([]))
-    return {
-        "variant": variant,
-        "family": family,
-        "secrets": r_lofo["secrets"],
-        "recall_id": r_id["recall_model"],
-        "recall_lofo": r_lofo["recall_model"],
-        "gap": r_id["recall_model"] - r_lofo["recall_model"],
-        "pr_auc_id": pr_auc(y, p_id),
-        "pr_auc_lofo": pr_auc(y, p_lofo),
-        "tau_lofo": m.tau,
-    }
+    rows = []
+    for split in splits:
+        te = subset(data, split, only_family=family)
+        y = te["label"].to_numpy()
+        pos = y == 1
+        p_lofo = m.prob(design_matrix(te, data.xcols, variant, vocab))
+        p_id = id_model.prob(design_matrix(te, data.xcols, variant, id_vocab))
+        ids, _ = secret_ids(split, family=family)
+        none = np.zeros(pos.sum(), bool)
+        r_lofo = secret_level_recall(te.loc[pos, "secret_id"], (p_lofo >= m.tau)[pos], none, ids, pd.Index([]))
+        r_id = secret_level_recall(te.loc[pos, "secret_id"], (p_id >= id_model.tau)[pos], none, ids, pd.Index([]))
+        rows.append(
+            {
+                "split": split,
+                "variant": variant,
+                "family": family,
+                "kind": kind,
+                "secrets": r_lofo["secrets"],
+                "recall_id": r_id["recall_model"],
+                "recall_lofo": r_lofo["recall_model"],
+                "gap": r_id["recall_model"] - r_lofo["recall_model"],
+                "pr_auc_id": pr_auc(y, p_id),
+                "pr_auc_lofo": pr_auc(y, p_lofo),
+                "tau_lofo": m.tau,
+                "files_with_fp_per_1k_lofo": clean_file_alarms(
+                    (p_lofo >= m.tau)[~pos], file_codes(te)[~pos], data.n_files[split]
+                )["files_with_fp_per_1k"],
+            }
+        )
+    return rows
 
 
-def novel_eval_recall(data: Data, m: Calibrated, vocab: list[str] | None) -> dict[str, Any]:
-    te = subset(data, "test", sets=("novel_eval",), only_family="novel")
+def novel_eval_recall(data: Data, m: Calibrated, vocab: list[str] | None, split: str) -> dict[str, Any]:
+    te = subset(data, split, sets=("novel_eval",), only_family="novel")
     y = te["label"].to_numpy()
     p = m.prob(design_matrix(te, data.xcols, m.extra["variant"], vocab))
-    ids, misses = secret_ids("test", sets=("novel_eval",))
+    ids, misses = secret_ids(split, sets=("novel_eval",))
     pos = y == 1
     r = secret_level_recall(te.loc[pos, "secret_id"], (p >= m.tau)[pos], np.zeros(pos.sum(), bool), ids, pd.Index([]))
     return {
@@ -272,6 +339,35 @@ def plot_pr(curves: dict[str, tuple[np.ndarray, np.ndarray]], stage1_point: tupl
     plt.close(fig)
 
 
+def plot_alarm_curve(
+    curves: dict[str, list[dict[str, Any]]],
+    operating: dict[str, tuple[float, float]],
+    stage1: tuple[float, float],
+    path: str,
+) -> None:
+    """Secrets found against clean files that raise an alarm: the trade-off a user sees."""
+    fig, ax = plt.subplots(figsize=(6.4, 4.8), dpi=150)
+    for name, rows in curves.items():
+        ax.plot(
+            [r["files_with_fp_per_1k"] for r in rows],
+            [r["secret_recall_end_to_end"] for r in rows],
+            marker=".",
+            label=name,
+        )
+    for name, (x, y) in operating.items():
+        ax.scatter([x], [y], zorder=5, marker="D", s=36, label=name)
+    ax.scatter([stage1[0]], [stage1[1]], color="black", zorder=5, label="stage-1 alone")
+    ax.set_xscale("symlog", linthresh=1)
+    ax.set_xlabel("Clean files raising an alarm, per 1,000")
+    ax.set_ylabel("Secrets found (rules + model)")
+    ax.grid(alpha=0.3)
+    ax.legend(loc="lower right", fontsize=8)
+    ax.set_title("Recall against false alarms, held-out repositories")
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+
+
 def plot_reliability(rel: pd.DataFrame, path: str) -> None:
     fig, ax = plt.subplots(figsize=(4.8, 4.8), dpi=150)
     r = rel[rel["count"] > 0]
@@ -306,111 +402,148 @@ def plot_lofo(lofo: pd.DataFrame, path: str) -> None:
     plt.close(fig)
 
 
+def describe(key: str, res: dict[str, Any]) -> str:
+    c = res["clean_files"]
+    return (
+        f"{key} [{res['split']}]: PR-AUC {res['pr_auc']:.4f}, secrets found {res['secret_level']['recall_end_to_end']:.4f} "
+        f"(model {res['secret_level']['recall_model']:.4f}, high {res['secret_level_high']['recall_model']:.4f}), clean files "
+        f"alarmed per 1k {c['model_at_tau']['files_with_fp_per_1k']:.2f} (high {c['model_at_tau_high']['files_with_fp_per_1k']:.2f}, "
+        f"stage-1 {c['stage1_alone']['files_with_fp_per_1k']:.1f}), novel {res['novel_vendors']['recall_model']:.4f}, "
+        f"tau {res['tau']:.4f}/{res['tau_high']:.4f}, trees {res['n_trees']}"
+    )
+
+
+def full_result(data: Data, m: Calibrated, vocab: list[str] | None, split: str) -> dict[str, Any]:
+    res = evaluate_split(data, m, vocab, split)
+    res["novel_vendors"] = novel_eval_recall(data, m, vocab, split)
+    res["n_trees"] = m.n_trees
+    res.update({k: m.extra[k] for k in ("n_train", "n_train_pos", "n_ambiguous_dropped")})
+    return res
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--kinds", nargs="+", default=["hgb", "lgbm"])
+    ap.add_argument("--variants", nargs="+", default=list(VARIANTS), choices=VARIANTS)
     ap.add_argument("--skip-lofo", action="store_true")
+    ap.add_argument("--final", action="store_true", help="also evaluate on the test repositories and write the results")
     args = ap.parse_args(argv)
+    if args.final and (args.skip_lofo or set(args.variants) != set(VARIANTS)):
+        ap.error("--final needs every variant and LOFO")
 
     t0 = time.time()
     data = load()
     check_no_leakage(data)
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     model_dir = data_dir() / "models"
     model_dir.mkdir(parents=True, exist_ok=True)
 
-    id_results: dict[str, dict[str, Any]] = {}
+    val_results: dict[str, dict[str, Any]] = {}
     fitted: dict[str, tuple[Calibrated, list[str] | None]] = {}
-    val_prauc: dict[str, float] = {}
-    for variant in VARIANTS:
+    for variant in args.variants:
         for kind in args.kinds:
             key = f"{variant}/{kind}"
             t = time.time()
             m, vocab = fit_variant(data, variant, kind, args.seed)
-            va = subset(data, "val")
-            val_prauc[key] = pr_auc(va["label"].to_numpy(), m.prob(design_matrix(va, data.xcols, variant, vocab)))
-            res = evaluate_on_test(data, m, vocab)
-            res["novel_vendors"] = novel_eval_recall(data, m, vocab)
-            res["val_pr_auc"] = val_prauc[key]
+            res = full_result(data, m, vocab, "val")
             res["train_seconds"] = round(time.time() - t, 1)
-            res["n_trees"] = m.n_trees
-            res["n_train"] = m.extra["n_train"]
-            res["n_train_pos"] = m.extra["n_train_pos"]
-            id_results[key] = res
+            val_results[key] = res
             fitted[key] = (m, vocab)
             blob = pickle.dumps(m)
             (model_dir / f"{variant}__{kind}.pkl").write_bytes(blob)
             # export.py verifies this digest before unpickling.
             (model_dir / f"{variant}__{kind}.pkl.sha256").write_text(hashlib.sha256(blob).hexdigest(), encoding="ascii")
-            print(
-                f"[eval] {key}: val PR-AUC {val_prauc[key]:.4f}, test PR-AUC {res['pr_auc']:.4f}, "
-                f"secret recall (model) {res['secret_level']['recall_model']:.3f}, {res['train_seconds']} s",
-                flush=True,
-            )
+            print(f"[eval] {describe(key, res)}, {res['train_seconds']} s", flush=True)
 
-    # model kind chosen per variant by validation PR-AUC (ADR-0003)
-    best_kind = {v: max(args.kinds, key=lambda k, v=v: val_prauc[f"{v}/{k}"]) for v in VARIANTS}  # type: ignore[misc]
+    # Model kind per variant: most validation secrets found at the same false-alarm budget (ADR-0003).
+    def val_score(key: str) -> tuple[float, float]:
+        return val_results[key]["secret_level"]["recall_model"], val_results[key]["pr_auc"]
+
+    best_kind = {v: max(args.kinds, key=lambda k, v=v: val_score(f"{v}/{k}")) for v in args.variants}  # type: ignore[misc]
 
     lofo_rows: list[dict[str, Any]] = []
     if not args.skip_lofo:
-        for variant in VARIANTS:
+        splits = ("val", "test") if args.final else ("val",)
+        for variant in args.variants:
             kind = best_kind[variant]
             id_m, id_vocab = fitted[f"{variant}/{kind}"]
             for fam in PROVIDER_FAMILIES:
-                t = time.time()
-                row = lofo_family(data, variant, kind, args.seed, fam, id_m, id_vocab)
-                row["kind"] = kind
-                row["seconds"] = round(time.time() - t, 1)
-                lofo_rows.append(row)
+                rows = lofo_family(data, variant, kind, args.seed, fam, id_m, id_vocab, splits)
+                lofo_rows += rows
                 print(
-                    f"[lofo] {variant}/{kind} -{fam}: recall ID {row['recall_id']:.3f} -> LOFO {row['recall_lofo']:.3f}",
+                    f"[lofo] {variant}/{kind} -{fam} [val]: recall ID {rows[0]['recall_id']:.3f} -> LOFO {rows[0]['recall_lofo']:.3f}",
                     flush=True,
                 )
     lofo = pd.DataFrame(lofo_rows)
-    if len(lofo):
-        lofo.to_csv(RESULTS_DIR / "lofo.csv", index=False)
-        plot_lofo(lofo, str(RESULTS_DIR / "lofo.png"))
 
-    # shipped model: agnostic_novel if it has the better mean LOFO recall and its ID PR-AUC is within 0.005, else agnostic
-    def mean_lofo(v: str) -> float:
-        return float(lofo.loc[lofo["variant"] == v, "recall_lofo"].mean()) if len(lofo) else float("nan")
+    def mean_lofo(v: str, split: str, col: str = "recall_lofo") -> float:
+        if not len(lofo):
+            return float("nan")
+        return float(lofo.loc[(lofo["variant"] == v) & (lofo["split"] == split), col].mean())
 
+    for v in args.variants:
+        print(f"[lofo] {v}: mean validation recall {mean_lofo(v, 'val'):.4f}", flush=True)
+    if not args.final:
+        print(f"[eval] development run, {time.time() - t0:.0f} s; test data not used")
+        return 0
+
+    # Shipped model, decided on validation only: agnostic_novel if it generalises at least as well to
+    # unseen families and finds at most 0.5 points fewer known secrets, else agnostic.
     a_key, c_key = f"agnostic/{best_kind['agnostic']}", f"agnostic_novel/{best_kind['agnostic_novel']}"
     ship = (
         c_key
-        if (
-            mean_lofo("agnostic_novel") >= mean_lofo("agnostic")
-            and id_results[c_key]["pr_auc"] >= id_results[a_key]["pr_auc"] - 0.005
-        )
+        if mean_lofo("agnostic_novel", "val") >= mean_lofo("agnostic", "val")
+        and val_score(c_key)[0] >= val_score(a_key)[0] - 0.005
         else a_key
     )
-    shipped = id_results[ship]
+    print(f"[eval] shipping {ship} (chosen on validation); now evaluating on test", flush=True)
 
-    # detail tables for the shipped model
-    per_family = per_group_recall(shipped, "family")
-    per_format = per_group_recall(shipped, "format")
-    per_family.to_csv(RESULTS_DIR / "per_family_recall.csv", index=False)
-    per_format.to_csv(RESULTS_DIR / "per_format_recall.csv", index=False)
-    ntypes = negative_type_rates(shipped)
-    ntypes.to_csv(RESULTS_DIR / "negatives_by_type.csv", index=False)
+    test_results = {key: full_result(data, m, vocab, "test") for key, (m, vocab) in fitted.items()}
+    for key, res in test_results.items():
+        print(f"[test] {describe(key, res)}", flush=True)
+    shipped = test_results[ship]
+
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    lofo.to_csv(RESULTS_DIR / "lofo.csv", index=False)
+    plot_lofo(lofo[lofo["split"] == "test"], str(RESULTS_DIR / "lofo.png"))
+    per_group_recall(shipped, "family").to_csv(RESULTS_DIR / "per_family_recall.csv", index=False)
+    per_group_recall(shipped, "format").to_csv(RESULTS_DIR / "per_format_recall.csv", index=False)
+    negative_type_rates(shipped).to_csv(RESULTS_DIR / "negatives_by_type.csv", index=False)
     rel = reliability(shipped["_y"], shipped["_p"])
     rel.to_csv(RESULTS_DIR / "reliability.csv", index=False)
     plot_reliability(rel, str(RESULTS_DIR / "reliability.png"))
 
+    shown = [f"vendor_identity/{best_kind['vendor_identity']}", a_key, c_key]
+    alarm_rows = [{"model": k, "split": "test", **r} for k in shown for r in test_results[k]["curve"]]
+    pd.DataFrame(alarm_rows).to_csv(RESULTS_DIR / "alarm_curve.csv", index=False)
+    clean = shipped["clean_files"]
+    plot_alarm_curve(
+        {k: test_results[k]["curve"] for k in (a_key, c_key)},
+        {
+            "shipped, warning threshold": (
+                clean["model_at_tau"]["files_with_fp_per_1k"],
+                shipped["secret_level"]["recall_end_to_end"],
+            ),
+            "shipped, high-severity threshold": (
+                clean["model_at_tau_high"]["files_with_fp_per_1k"],
+                shipped["secret_level_high"]["recall_end_to_end"],
+            ),
+        },
+        (clean["stage1_alone"]["files_with_fp_per_1k"], shipped["stage1_alone"]["recall_secrets"]),
+        str(RESULTS_DIR / "alarm_curve.png"),
+    )
     curves = {}
     pr_rows = []
-    for key in (f"vendor_identity/{best_kind['vendor_identity']}", a_key, c_key):
-        r = id_results[key]
+    for key in shown:
+        r = test_results[key]
         prec, rec, thr = precision_recall_curve(r["_y"], r["_p"])
         curves[key] = (prec, rec)
-        step = max(1, len(thr) // 400)
-        for i in range(0, len(thr), step):
+        for i in range(0, len(thr), max(1, len(thr) // 400)):
             pr_rows.append(
                 {"model": key, "threshold": float(thr[i]), "precision": float(prec[i]), "recall": float(rec[i])}
             )
     pd.DataFrame(pr_rows).to_csv(RESULTS_DIR / "pr_curve.csv", index=False)
-    s1 = shipped["end_to_end"]["stage1_alone"]
+    s1 = shipped["stage1_alone"]
     plot_pr(curves, (s1["precision"], s1["recall"]), str(RESULTS_DIR / "pr_curve.png"))
 
     import lightgbm
@@ -433,17 +566,24 @@ def main(argv: list[str] | None = None) -> int:
             "negative_files_by_split": data.n_files,
             "extractor_misses": int(len(data.misses)),
         },
+        "operating_point": {
+            "budget_clean_files_per_1k": BUDGET_FILES_PER_1K,
+            "budget_clean_files_per_1k_high": BUDGET_FILES_PER_1K_HIGH,
+            "set_on": "val",
+        },
         "selection": {
-            "val_pr_auc": val_prauc,
+            "decided_on": "val",
+            "val_secret_recall_model": {k: v["secret_level"]["recall_model"] for k, v in val_results.items()},
+            "val_pr_auc": {k: v["pr_auc"] for k, v in val_results.items()},
+            "val_lofo_mean_recall": {v: mean_lofo(v, "val") for v in VARIANTS},
             "best_kind": best_kind,
             "shipped": ship,
-            "rule": "agnostic_novel if mean LOFO recall >= agnostic and test PR-AUC within 0.005, else agnostic",
+            "rule": "agnostic_novel if its mean validation LOFO recall >= agnostic's and its validation secret recall is within 0.005, else agnostic",
         },
-        "in_distribution": {k: strip_private(v) for k, v in id_results.items()},
-        "lofo_mean_recall": {v: mean_lofo(v) for v in VARIANTS},
-        "lofo_mean_gap": {
-            v: float(lofo.loc[lofo["variant"] == v, "gap"].mean()) if len(lofo) else float("nan") for v in VARIANTS
-        },
+        "validation": {k: strip_private(v) for k, v in val_results.items()},
+        "in_distribution": {k: strip_private(v) for k, v in test_results.items()},
+        "lofo_mean_recall": {v: mean_lofo(v, "test") for v in VARIANTS},
+        "lofo_mean_gap": {v: mean_lofo(v, "test", "gap") for v in VARIANTS},
         "environment": {
             "python": platform.python_version(),
             "sklearn": sklearn.__version__,

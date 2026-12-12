@@ -31,16 +31,22 @@ import pandas as pd
 
 from aegis_ml.featurize_client import featurize_records, schema
 from aegis_ml.generators import FORMATS, Format, Secret, sample_spec
-from aegis_ml.inject import LANG_OF_EXT, TEMPLATE_SPLIT, host_path_is_test, insert_into_file, render_template
+from aegis_ml.inject import (
+    LANG_OF_EXT,
+    TEMPLATE_SPLIT,
+    add_siblings,
+    host_path_is_test,
+    insert_into_file,
+    render_template,
+)
 from aegis_ml.mine.extract import inside
 from aegis_ml.paths import data_dir
 
 SPLIT_PROBS = (("train", 0.6), ("val", 0.2), ("test", 0.2))
 OSS_CONTEXT_SHARE = 0.7
 TEST_HOST_SHARE = 0.1
+SIBLING_SHARE = 0.15  # placements whose file holds 1-4 more secrets of the same format
 MAX_HOST_BYTES = 100 * 1024
-
-NOVEL_FORMAT = Format(name="novel_vendor", family="novel", gen=lambda rng: Secret.whole(""), note="procedural")
 
 
 def sub_rng(seed: int, *parts: object) -> random.Random:
@@ -103,6 +109,10 @@ def make_positive(
         tname = rng.choice(templates_for_split)
         path, text, start, end, ident_kind = render_template(rng, tname, fmt, secret)
         meta = {"mode": "template", "host_repo": None, "template": tname}
+    siblings = 0
+    if rng.random() < SIBLING_SHARE:
+        siblings = rng.randint(1, 4)
+        text, start, end = add_siblings(rng, text, start, end, lambda r: fmt.gen(r).secret, siblings)
     assert text[start:end] == secret.secret, (fmt.name, rid)
     rec = {
         "id": rid,
@@ -110,7 +120,7 @@ def make_positive(
         "text": text,
         "positives": [{"start": start, "end": end, "family": fmt.family, "format": fmt.name}],
     }
-    meta.update({"id": rid, "split": split, "ident_kind": ident_kind, "secret_len": end - start})
+    meta.update({"id": rid, "split": split, "ident_kind": ident_kind, "secret_len": end - start, "siblings": siblings})
     return rec, meta
 
 
@@ -142,7 +152,7 @@ def generate(
             split = splits[v % len(splits)]
             for j in range(per_vendor):
                 rng = sub_rng(seed, set_name, v, j)
-                fmt = Format(name=f"{set_name}:{v}", family="novel", gen=NOVEL_FORMAT.gen, note=spec.prefix)
+                fmt = Format(name=f"{set_name}:{v}", family="novel", gen=spec.sample, note=spec.prefix)
                 rec, meta = make_positive(rng, pool, fmt, spec.sample(rng), split, f"{set_name}:{v}:{j}")
                 rec["positives"][0]["format"] = set_name
                 meta.update({"set": set_name, "vendor": v})
@@ -154,7 +164,7 @@ def generate(
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--per-format", type=int, default=600)
-    ap.add_argument("--seed", type=int, default=20261212)
+    ap.add_argument("--seed", type=int, default=20261213)
     ap.add_argument("--novel-aug", type=int, nargs=2, default=(400, 15), metavar=("VENDORS", "PER_VENDOR"))
     ap.add_argument("--novel-eval", type=int, nargs=2, default=(120, 10), metavar=("VENDORS", "PER_VENDOR"))
     ap.add_argument("--processes", type=int, default=4)
@@ -185,6 +195,7 @@ def main(argv: list[str] | None = None) -> int:
                 "template": m["template"],
                 "host_repo": m["host_repo"],
                 "ident_kind": m["ident_kind"],
+                "siblings": m["siblings"],
                 "family": row["family"],
                 "format": row["format"],
                 "start": row["start"],
