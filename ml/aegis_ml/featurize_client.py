@@ -4,21 +4,56 @@ Records are sharded across up to `processes` Node processes. Each shard is
 written to a JSONL file, fed to one `node featurize.cjs files …` process, and
 its output streamed back. Output rows keep the input record order within a
 shard; shards are yielded in order, so the overall order is deterministic.
+
+Offsets: Python indexes strings by code point, JavaScript by UTF-16 code unit.
+Callers always pass and receive code-point offsets; the client converts for
+texts that contain characters outside the Basic Multilingual Plane.
 """
 
 from __future__ import annotations
 
+import bisect
 import json
 import shutil
 import subprocess
 from collections.abc import Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from aegis_ml.paths import REPO_ROOT
 
 FEATURIZE_JS = REPO_ROOT / "out" / "ml" / "featurize.cjs"
+
+
+@dataclass(frozen=True)
+class OffsetMap:
+    """Converts between code-point and UTF-16 offsets for one text."""
+
+    cp: list[int]  # code-point index of each astral character
+    u16: list[int]  # UTF-16 index of the same characters
+
+    @staticmethod
+    def build(text: str) -> OffsetMap | None:
+        cp = [i for i, ch in enumerate(text) if ord(ch) > 0xFFFF]
+        if not cp:
+            return None
+        return OffsetMap(cp, [c + k for k, c in enumerate(cp)])
+
+    def to_u16(self, offset: int) -> int:
+        return offset + bisect.bisect_left(self.cp, offset)
+
+    def to_cp(self, offset: int) -> int:
+        # An offset inside a surrogate pair maps to the start of that character.
+        return offset - bisect.bisect_left(self.u16, offset)
+
+
+def _to_node(rec: dict[str, Any], m: OffsetMap | None) -> dict[str, Any]:
+    if m is None or not rec.get("positives"):
+        return rec
+    pos = [{**p, "start": m.to_u16(p["start"]), "end": m.to_u16(p["end"])} for p in rec["positives"]]
+    return {**rec, "positives": pos}
 
 
 def node_binary() -> str:
@@ -68,6 +103,7 @@ def featurize_records(
     flags = flags or []
     shards: list[tuple[Path, Path]] = []
     buf: list[str] = []
+    maps: dict[Any, OffsetMap] = {}
 
     def flush() -> None:
         if not buf:
@@ -80,7 +116,10 @@ def featurize_records(
         buf.clear()
 
     for rec in records:
-        buf.append(json.dumps(rec, ensure_ascii=False))
+        m = OffsetMap.build(rec["text"])
+        if m is not None:
+            maps[rec["id"]] = m
+        buf.append(json.dumps(_to_node(rec, m), ensure_ascii=False))
         if len(buf) >= shard_size:
             flush()
     flush()
@@ -96,6 +135,9 @@ def featurize_records(
                     if row["kind"] == "done":
                         done += 1
                         continue
+                    m = maps.get(row["id"])
+                    if m is not None:
+                        row["start"], row["end"] = m.to_cp(row["start"]), m.to_cp(row["end"])
                     yield row
             expected = sum(1 for _ in p_in.open(encoding="utf-8"))
             if done != expected:

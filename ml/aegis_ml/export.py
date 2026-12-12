@@ -33,7 +33,7 @@ import onnxruntime as ort
 
 from aegis_ml.dataset import load, subset
 from aegis_ml.evaluate import git_sha
-from aegis_ml.featurize_client import featurize_records, schema
+from aegis_ml.featurize_client import OffsetMap, featurize_records, schema
 from aegis_ml.generators import FORMATS
 from aegis_ml.inject import TEMPLATES, render_template
 from aegis_ml.models import Calibrated, design_matrix
@@ -113,6 +113,9 @@ def parity_fixture(m: Calibrated, model_bytes: bytes, seed: int = 99) -> dict[st
         fmt = FORMATS[i % len(FORMATS)]
         tname = sorted(TEMPLATES)[i % len(TEMPLATES)]
         path, text, s, e, _ = render_template(rng, tname, fmt, fmt.gen(rng))
+        # The TS parity test compares offsets as UTF-16 units; keep fixtures in the BMP.
+        if OffsetMap.build(text) is not None:
+            raise ValueError(f"parity fixture {i} contains characters outside the BMP")
         files.append(
             {
                 "id": f"parity:{i}",

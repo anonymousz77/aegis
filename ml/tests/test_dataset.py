@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from aegis_ml.dataset import Data, check_no_leakage, subset
+from aegis_ml.dataset import Data, assemble, check_no_leakage, subset
 from aegis_ml.models import design_matrix, vendor_identity_columns
 
 
@@ -110,3 +110,48 @@ def test_vendor_identity_design_matrix_appends_rule_and_prefix_onehot() -> None:
     agn = design_matrix(tr, ["x0"], "agnostic")
     assert agn.shape == (len(tr), 1)
     assert np.all(X[:, 0] == agn[:, 0])
+
+
+def _frames(with_rule: bool) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    neg = pd.DataFrame(
+        {
+            "repo": ["o/r", "o/r"],
+            "split": ["train", "train"],
+            "origin": ["string", "assignment"],
+            "s1": [-1, -1],
+            "pfx": ["abcd", "efgh"],
+            "x0": [0.1, 0.2],
+        }
+    )
+    if with_rule:
+        neg["rule"] = 0
+    pos = pd.DataFrame(
+        {
+            "id": ["p1", "p2"],
+            "kind": ["cand", "miss"],
+            "split": ["train", "train"],
+            "family": ["vcs", "vcs"],
+            "format": ["github_pat", "github_pat"],
+            "set": ["provider", "provider"],
+            "origin": ["string", None],
+            "rule": [1, 0],
+            "s1": [2, -1],
+            "pfx": ["ghp_", None],
+            "x0": [0.9, None],
+        }
+    )
+    files = pd.DataFrame({"split": ["train"], "bytes": [100]})
+    return neg, pos, files
+
+
+def test_assemble_keeps_rule_as_an_integer_flag() -> None:
+    data = assemble(*_frames(with_rule=True), names=["f0"])
+    assert data.cands["rule"].tolist() == [0, 0, 1]
+    assert not data.cands["rule"].isna().any()
+
+
+def test_assemble_rejects_candidates_with_missing_model_inputs() -> None:
+    # A missing column would become NaN for one class only: a perfect label leak
+    # for NaN-aware learners and a wrong `rule` flag in the end-to-end metrics.
+    with pytest.raises(ValueError, match="rule"):
+        assemble(*_frames(with_rule=False), names=["f0"])
