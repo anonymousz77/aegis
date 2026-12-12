@@ -13,7 +13,7 @@ import { shannonEntropy } from './entropy'
  * Every feature is provider-agnostic: none encodes a vendor prefix or which
  * rule matched, so the classifier can generalise to unseen providers (G2).
  */
-export const FEATURE_SCHEMA_VERSION = 3
+export const FEATURE_SCHEMA_VERSION = 4
 
 export const FEATURE_NAMES = [
   // token shape
@@ -89,6 +89,8 @@ export const FEATURE_NAMES = [
   'line_codec_kw',
   'near_credential_kw',
   'path_data',
+  // context added in schema v4
+  'git_ref_ctx',
 ] as const
 
 export type FeatureName = (typeof FEATURE_NAMES)[number]
@@ -105,6 +107,9 @@ const BENIGN_IDENTIFIER =
   /(hash|sha\d*|md5|checksum|digest|integrity|etag|uuid|guid|nonce|hex|colou?r|version|commit|rev(ision)?|fingerprint|id$|_id\b|key[-_]?id|public[-_]?key|resolved|url|uri|path|file|name|class|style|mime|locale|lang)/i
 const LINE_CREDENTIAL = CREDENTIAL_IDENTIFIER
 const NEAR_CREDENTIAL = /(passw|pwd|secret|token|api[-_ ]?key|access[-_ ]?key|private[-_ ]?key|credential|auth)/i
+/** Directly before a pinned commit: `ref: <sha>`, `rev = "<sha>"`, `git checkout <sha>`, `pkg#<sha>`. */
+const GIT_REF =
+  /(?:\b(?:ref|rev|revision|commit|commit_?(?:id|sha|hash)|git_?(?:head|sha|ref|commit)|target_?commitish|checkout|cherry-pick|reset --hard)\b['"]?\s*(?::|=|=>)?\s*['"`]?|\.git[@#]|\/(?:commit|tree|blob)\/)$/i
 const LINE_ASSERT = /\b(assert\w*|expect\w*|should\w*|verify\w*|equals?|to_?eq\w*)\b/i
 const LINE_CODEC = /(decode|encode|hex|base64|hash|digest|checksum|signature|fingerprint|certificate|\bcert\b)/i
 /** Last word of an identifier that names the credential itself (`apiKey`), not something about it (`tokenType`). */
@@ -520,6 +525,7 @@ export function featurize(text: string, filePath: string, candidates: readonly C
       LINE_CODEC.test(lineWithoutToken) ? 1 : 0,
       NEAR_CREDENTIAL.test(neighbours) ? 1 : 0,
       pf.data,
+      GIT_REF.test(before) ? 1 : 0,
     ]
     return [...tokenFeatures(c.token), ...context]
   })

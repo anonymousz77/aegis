@@ -72,15 +72,24 @@ def _col(df: pd.DataFrame, names: list[str], feature: str) -> np.ndarray:
     return out
 
 
+# Weight of a human-labelled example relative to a generated or mined one.
+CRED_WEIGHT = float(os.environ.get("AEGIS_CRED_WEIGHT", "2"))
+
+
+def look_alike_weights(df: pd.DataFrame, names: list[str]) -> np.ndarray:
+    """1/sqrt(n) for n examples of one label, length and character class in one file."""
+    shape = [df[f"x{names.index(f)}"] for f in ("len", "charset_hex", "charset_alnum", "charset_base64")]
+    size = df.groupby([df["label"], df["repo"].astype(str), df["path"].astype(str), *shape], observed=True)[
+        "label"
+    ].transform("size")
+    out: np.ndarray = 1.0 / np.sqrt(size.to_numpy(dtype=np.float64))
+    return out
+
+
 def negative_weights(df: pd.DataFrame, names: list[str]) -> np.ndarray:
     """1/sqrt(n) for n negatives of one length and character class in one file:
     a data file with 2,000 IDs counts like ~45 examples instead of 2,000."""
-    shape = [df[f"x{names.index(f)}"] for f in ("len", "charset_hex", "charset_alnum", "charset_base64")]
-    size = df.groupby([df["repo"].astype(str), df["path"].astype(str), *shape], observed=True)["label"].transform(
-        "size"
-    )
-    w = 1.0 / np.sqrt(size.to_numpy(dtype=np.float64))
-    out: np.ndarray = np.where(df["label"].to_numpy() == 1, 1.0, w)
+    out: np.ndarray = np.where(df["label"].to_numpy() == 1, 1.0, look_alike_weights(df, names))
     return out
 
 
@@ -139,12 +148,12 @@ def fit_calibrated(
     columns: list[str],
 ) -> Calibrated:
     """Train, calibrate on validation and set both thresholds from the false-alarm
-    budgets on clean validation files. `val_files` holds a file id per row
-    (ignored for positives)."""
+    budgets on clean validation files. `val_files` holds a file id per row, or
+    -1 for negatives that do not come from a clean file (ignored for positives)."""
     model = train_hgb(X, y, w, seed) if kind == "hgb" else train_lgbm(X, y, w, Xv, yv, seed)
     raw_v = np.asarray(model.predict_proba(Xv)[:, 1], dtype=np.float64)
     cal = fit_calibrator(raw_v, yv)
-    neg = yv == 0
+    neg = (yv == 0) & (val_files >= 0)
     pv = cal.predict(raw_v)[neg]
     tau = threshold_for_file_budget(pv, val_files[neg], n_val_files, BUDGET_FILES_PER_1K)
     tau_high = max(tau, threshold_for_file_budget(pv, val_files[neg], n_val_files, BUDGET_FILES_PER_1K_HIGH))
