@@ -4,38 +4,81 @@
 # `license` is verified against the GitHub API and the LICENSE file at that commit.
 # `split` assigns whole repositories to train / val / test so no repository's
 # code appears in two splits.
+#
+# Test-set hygiene: the test repositories of the first model iteration were used
+# for error analysis (which false positives, and why). They were therefore moved
+# to train / val, and the current test repositories were added afterwards. Their
+# files are never inspected before the final evaluation of an iteration.
 repos:
+  # --- train
   - {name: expressjs/express, split: train}
   - {name: vitejs/vite, split: train}
   - {name: facebook/react, split: train}
-  - {name: tailwindlabs/tailwindcss, split: val}
-  - {name: axios/axios, split: test}
   - {name: prettier/prettier, split: train}
   - {name: webpack/webpack, split: train}
-  - {name: sveltejs/svelte, split: test}
-  - {name: vuejs/core, split: val}
+  - {name: axios/axios, split: train}
+  - {name: sveltejs/svelte, split: train}
+  - {name: mermaid-js/mermaid, split: train}
+  - {name: trpc/trpc, split: train}
+  - {name: sindresorhus/got, split: train}
+  - {name: TryGhost/Ghost, split: train}
+  - {name: twbs/bootstrap, split: train}
   - {name: psf/requests, split: train}
   - {name: pallets/flask, split: train}
   - {name: django/django, split: train}
-  - {name: fastapi/fastapi, split: test}
-  - {name: pydantic/pydantic, split: val}
+  - {name: fastapi/fastapi, split: train}
+  - {name: encode/httpx, split: train}
   - {name: python-poetry/poetry, split: train}
-  - {name: encode/httpx, split: test}
+  - {name: scrapy/scrapy, split: train}
+  - {name: mitmproxy/mitmproxy, split: train}
   - {name: gin-gonic/gin, split: train}
-  - {name: spf13/cobra, split: val}
   - {name: gohugoio/hugo, split: train}
-  - {name: caddyserver/caddy, split: test}
+  - {name: traefik/traefik, split: train}
+  - {name: etcd-io/etcd, split: train}
+  - {name: kubernetes/examples, split: train}
   - {name: serde-rs/serde, split: train}
   - {name: tokio-rs/tokio, split: train}
-  - {name: BurntSushi/ripgrep, split: test}
+  - {name: BurntSushi/ripgrep, split: train}
+  - {name: clap-rs/clap, split: train}
   - {name: google/gson, split: train}
-  - {name: spring-projects/spring-petclinic, split: val}
-  - {name: square/okhttp, split: test}
+  - {name: square/okhttp, split: train}
+  - {name: spring-projects/spring-security, split: train}
   - {name: sinatra/sinatra, split: train}
+  - {name: rails/rails, split: train}
+  - {name: jekyll/jekyll, split: train}
+  - {name: laravel/framework, split: train}
+  - {name: JamesNK/Newtonsoft.Json, split: train}
+  - {name: serilog/serilog, split: train}
+  - {name: vapor/vapor, split: train}
+  # --- val
+  - {name: tailwindlabs/tailwindcss, split: val}
+  - {name: vuejs/core, split: val}
+  - {name: fastify/fastify, split: val}
+  - {name: pydantic/pydantic, split: val}
+  - {name: pallets/jinja, split: val}
+  - {name: fastapi/sqlmodel, split: val}
+  - {name: spf13/cobra, split: val}
+  - {name: caddyserver/caddy, split: val}
+  - {name: labstack/echo, split: val}
+  - {name: hyperium/hyper, split: val}
+  - {name: spring-projects/spring-petclinic, split: val}
+  - {name: mockito/mockito, split: val}
   - {name: symfony/console, split: val}
-  - {name: JamesNK/Newtonsoft.Json, split: test}
-  - {name: twbs/bootstrap, split: train}
-  - {name: mermaid-js/mermaid, split: test}
+  - {name: puma/puma, split: val}
   - {name: terraform-aws-modules/terraform-aws-vpc, split: val}
-  - {name: kubernetes/examples, split: train}
-  - {name: rails/rails, split: test}
+  # --- test (added after the first iteration; never inspected before the final run)
+  - {name: nestjs/nest, split: test}
+  - {name: socketio/socket.io, split: test}
+  - {name: remix-run/react-router, split: test}
+  - {name: locustio/locust, split: test}
+  - {name: aio-libs/aiohttp, split: test}
+  - {name: prometheus/prometheus, split: test}
+  - {name: go-chi/chi, split: test}
+  - {name: actix/actix-web, split: test}
+  - {name: google/guava, split: test}
+  - {name: ktorio/ktor, split: test}
+  - {name: heartcombo/devise, split: test}
+  - {name: guzzle/guzzle, split: test}
+  - {name: App-vNext/Polly, split: test}
+  - {name: Alamofire/Alamofire, split: test}
+  - {name: prometheus-community/helm-charts, split: test}

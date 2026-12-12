@@ -1,16 +1,51 @@
 [
   {
+    "name": "Alamofire/Alamofire",
+    "commit": "e2b7fd322870326a017e5612c99d66862e4256d2",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "test"
+  },
+  {
+    "name": "App-vNext/Polly",
+    "commit": "c1ef2cfe03998ea6f62747e02d60b1337f2046aa",
+    "license": "BSD-3-Clause",
+    "license_file": "LICENSE",
+    "split": "test"
+  },
+  {
     "name": "BurntSushi/ripgrep",
     "commit": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
     "license": "Unlicense",
     "license_file": "LICENSE-MIT",
-    "split": "test"
+    "split": "train"
   },
   {
     "name": "JamesNK/Newtonsoft.Json",
     "commit": "52fa3aef1f2cadcd3a3f874251eddc98d3efbbaa",
     "license": "MIT",
     "license_file": "LICENSE.md",
+    "split": "train"
+  },
+  {
+    "name": "TryGhost/Ghost",
+    "commit": "caa7b274e3096b816973099b1e7c4b0d9ad0d0b2",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "actix/actix-web",
+    "commit": "8a7a1abf22862022c331d4ae12ebc27c2b9d1b44",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE-MIT",
+    "split": "test"
+  },
+  {
+    "name": "aio-libs/aiohttp",
+    "commit": "3af239d35f050b5a778146c118c267af77c07e79",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE.txt",
     "split": "test"
   },
   {
@@ -18,14 +53,21 @@
     "commit": "26fd9fd43a0c8690341a4254abcd60649c27e9c2",
     "license": "MIT",
     "license_file": "LICENSE",
-    "split": "test"
+    "split": "train"
   },
   {
     "name": "caddyserver/caddy",
     "commit": "23ef0d17ecbf79da414e48e2918886d4d1356d34",
     "license": "Apache-2.0",
     "license_file": "LICENSE",
-    "split": "test"
+    "split": "val"
+  },
+  {
+    "name": "clap-rs/clap",
+    "commit": "275db34ea9ac56b0f07bba784ab77a535bb492cc",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE-MIT",
+    "split": "train"
   },
   {
     "name": "django/django",
@@ -39,7 +81,14 @@
     "commit": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
     "license": "BSD-3-Clause",
     "license_file": "LICENSE.md",
-    "split": "test"
+    "split": "train"
+  },
+  {
+    "name": "etcd-io/etcd",
+    "commit": "175b34a94ac1af47ca00c2bdac1f81a7bc120b98",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE",
+    "split": "train"
   },
   {
     "name": "expressjs/express",
@@ -60,7 +109,21 @@
     "commit": "db70c3c1a3369c2a0ae26ceb92239abaf305e17b",
     "license": "MIT",
     "license_file": "LICENSE",
-    "split": "test"
+    "split": "train"
+  },
+  {
+    "name": "fastapi/sqlmodel",
+    "commit": "57cbdff132940337de776a489fb79f1791a0ed2d",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "val"
+  },
+  {
+    "name": "fastify/fastify",
+    "commit": "979444f67fc5fc206d9c738e2ab6a3c65c36d56a",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "val"
   },
   {
     "name": "gin-gonic/gin",
@@ -68,6 +131,13 @@
     "license": "MIT",
     "license_file": "LICENSE",
     "split": "train"
+  },
+  {
+    "name": "go-chi/chi",
+    "commit": "7a71d40988a63728d8a700c0667325ed29fd3933",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "test"
   },
   {
     "name": "gohugoio/hugo",
@@ -84,6 +154,48 @@
     "split": "train"
   },
   {
+    "name": "google/guava",
+    "commit": "2e8ff114fd8385e5308e5b170bf746b718c9f467",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE",
+    "split": "test"
+  },
+  {
+    "name": "guzzle/guzzle",
+    "commit": "8181754e288256dd21ea4b501ea9b0533e3fd01f",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "test"
+  },
+  {
+    "name": "heartcombo/devise",
+    "commit": "05811fb8366edd08874111d0f6fb44543e1c91ef",
+    "license": "MIT",
+    "license_file": "MIT-LICENSE",
+    "split": "test"
+  },
+  {
+    "name": "hyperium/hyper",
+    "commit": "fca57ce2fd06196bdae7d9911ac058cd9f9f3599",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "val"
+  },
+  {
+    "name": "jekyll/jekyll",
+    "commit": "97c3bdc822df9d5bea4c269b29a28de5a5e29d70",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "ktorio/ktor",
+    "commit": "7f34281b5777d137ec319a2b73a800ade35a8326",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE",
+    "split": "test"
+  },
+  {
     "name": "kubernetes/examples",
     "commit": "22934a040acbb0c0aa103023ccbd871507bf17f6",
     "license": "Apache-2.0",
@@ -91,8 +203,50 @@
     "split": "train"
   },
   {
+    "name": "labstack/echo",
+    "commit": "fc23d5b14141bdf68406a824651139ef8875cecb",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "val"
+  },
+  {
+    "name": "laravel/framework",
+    "commit": "a88bd96f84806f635c9838da4237c4e5550d6d53",
+    "license": "MIT",
+    "license_file": "LICENSE.md",
+    "split": "train"
+  },
+  {
+    "name": "locustio/locust",
+    "commit": "ecaf8a3b39ff2c30e084481f0023897eb85bc82b",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "test"
+  },
+  {
     "name": "mermaid-js/mermaid",
     "commit": "732e564fa5e802f1e48cc90874e30a63326051ea",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "mitmproxy/mitmproxy",
+    "commit": "ea511942c7c154cc50ea567546bc503ecac8684c",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "mockito/mockito",
+    "commit": "6cdb55625f65834c8a46d32099f5555235de3277",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "val"
+  },
+  {
+    "name": "nestjs/nest",
+    "commit": "f4ec6fd9ff3881a2d8cc724b1c99de6be27048d3",
     "license": "MIT",
     "license_file": "LICENSE",
     "split": "test"
@@ -105,6 +259,13 @@
     "split": "train"
   },
   {
+    "name": "pallets/jinja",
+    "commit": "5ef70112a1ff19c05324ff889dd30405b1002044",
+    "license": "BSD-3-Clause",
+    "license_file": "LICENSE.txt",
+    "split": "val"
+  },
+  {
     "name": "prettier/prettier",
     "commit": "acd7b3e2aaa6b66a7326d57c57f3f2057ab027b4",
     "license": "MIT",
@@ -112,11 +273,32 @@
     "split": "train"
   },
   {
+    "name": "prometheus-community/helm-charts",
+    "commit": "4c9930f1fff0306f86931e84f40c8c4a7d984f2c",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE",
+    "split": "test"
+  },
+  {
+    "name": "prometheus/prometheus",
+    "commit": "d1b193ef81573662daefb7d03f52f08eb9f25d11",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE",
+    "split": "test"
+  },
+  {
     "name": "psf/requests",
     "commit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
     "license": "Apache-2.0",
     "license_file": "LICENSE",
     "split": "train"
+  },
+  {
+    "name": "puma/puma",
+    "commit": "c9deb3fa3df6f015f61e65f27d6bd5f05ca16210",
+    "license": "BSD-3-Clause",
+    "license_file": "LICENSE",
+    "split": "val"
   },
   {
     "name": "pydantic/pydantic",
@@ -137,7 +319,21 @@
     "commit": "66c520b09665b4f6c176c2908e3d578fb1e206ff",
     "license": "MIT",
     "license_file": "MIT-LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "remix-run/react-router",
+    "commit": "954972db6b9c329b705e49d0f178470383a45cdf",
+    "license": "MIT",
+    "license_file": "LICENSE.md",
     "split": "test"
+  },
+  {
+    "name": "scrapy/scrapy",
+    "commit": "d890731bd74d2da560df5d1e77e7004400fc1e82",
+    "license": "BSD-3-Clause",
+    "license_file": "LICENSE",
+    "split": "train"
   },
   {
     "name": "serde-rs/serde",
@@ -147,11 +343,32 @@
     "split": "train"
   },
   {
+    "name": "serilog/serilog",
+    "commit": "bd6460085c07fabf76d233a18691084c493888ce",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
     "name": "sinatra/sinatra",
     "commit": "2e3f79139154b8bfdaad7ad516f35dcb0e70446a",
     "license": "MIT",
     "license_file": "LICENSE",
     "split": "train"
+  },
+  {
+    "name": "sindresorhus/got",
+    "commit": "25cb4bfae8cee947865f508cf66bc3fd8ab86569",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "socketio/socket.io",
+    "commit": "afb901fbb9a0300b0175acc3484ef430f01018c1",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "test"
   },
   {
     "name": "spf13/cobra",
@@ -168,18 +385,25 @@
     "split": "val"
   },
   {
+    "name": "spring-projects/spring-security",
+    "commit": "2d74e6b24b7fd0423faf2fd76afa28cf160ab8a6",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE.txt",
+    "split": "train"
+  },
+  {
     "name": "square/okhttp",
     "commit": "86886b5856552ad9f2a1276521b39ca8d767da8a",
     "license": "Apache-2.0",
     "license_file": "LICENSE.txt",
-    "split": "test"
+    "split": "train"
   },
   {
     "name": "sveltejs/svelte",
     "commit": "76c69a4dc7b6a68c2a24b1a31bcbc0e7f087376c",
     "license": "MIT",
     "license_file": "LICENSE.md",
-    "split": "test"
+    "split": "train"
   },
   {
     "name": "symfony/console",
@@ -210,8 +434,29 @@
     "split": "train"
   },
   {
+    "name": "traefik/traefik",
+    "commit": "6b49c6ccf77487cdbf05b3ff225d0b0721797d50",
+    "license": "MIT",
+    "license_file": "LICENSE.md",
+    "split": "train"
+  },
+  {
+    "name": "trpc/trpc",
+    "commit": "a226cdbe8c8bdff2618c27453e0593ed54df3597",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
     "name": "twbs/bootstrap",
     "commit": "3afaea9d371c1604f59d94bcb18d900362adcdcb",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "vapor/vapor",
+    "commit": "cb6d169f982291fd970f5200a88b858563c889aa",
     "license": "MIT",
     "license_file": "LICENSE",
     "split": "train"
