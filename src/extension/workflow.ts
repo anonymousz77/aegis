@@ -212,18 +212,18 @@ export async function scanGitHistory(
   const sub = token.onCancellationRequested(() => ac.abort())
   const baseline = loadFingerprints(root, BASELINE_FILE)
   const allowlist = loadFingerprints(root, ALLOWLIST_FILE)
-  const skip = new Set([...(baseline ? [BASELINE_FILE] : []), ...(allowlist ? [ALLOWLIST_FILE.split(path.sep).join('/')] : [])])
+  const fingerprintFiles = new Set([...(baseline ? [BASELINE_FILE] : []), ...(allowlist ? [ALLOWLIST_FILE.split(path.sep).join('/')] : [])])
   const engine = createEngine({
     salt: await fingerprintSalt(root),
     baseline,
     allowlist,
+    fingerprintFiles,
     stage2: model,
   })
   let last = 0
   try {
     const result = await scanHistory(engine, root, {
       signal: ac.signal,
-      skip,
       onProgress: (n) => {
         const pct = total ? (100 * n) / total : 0
         progress.report({ message: `${n} / ${total || '?'} commits`, increment: pct - last })

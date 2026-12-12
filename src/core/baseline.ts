@@ -13,6 +13,14 @@ export const BASELINE_VERSION = 1
 export const FINGERPRINT_RULE_GENERIC = 'generic'
 
 const HEX64 = /^[0-9a-f]{64}$/
+const ISO_DATE = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?Z$/
+const RULE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/
+/** A salt or fingerprint line of a baseline or allowlist: random hex, but not a secret. */
+const FINGERPRINT_LINE = /^\s*"(salt|fingerprint)": "[0-9a-f]{64}",?$/
+
+export function isFingerprintLine(line: string): boolean {
+  return FINGERPRINT_LINE.test(line)
+}
 
 export class BaselineError extends Error {
   constructor(message: string) {
@@ -122,7 +130,7 @@ export function parseBaseline(value: unknown): Baseline {
   const doc = record(value, 'document')
   onlyKeys(doc, ['version', 'createdAt', 'salt', 'findings'], 'document')
   if (doc.version !== BASELINE_VERSION) throw new BaselineError(`unsupported version ${String(doc.version)}`)
-  if (typeof doc.createdAt !== 'string') throw new BaselineError('createdAt must be a string')
+  if (typeof doc.createdAt !== 'string' || !ISO_DATE.test(doc.createdAt)) throw new BaselineError('createdAt must be an ISO date')
   if (typeof doc.salt !== 'string' || !HEX64.test(doc.salt)) throw new BaselineError('salt must be 64 hex characters')
   if (!Array.isArray(doc.findings)) throw new BaselineError('findings must be an array')
   const findings = doc.findings.map((raw: unknown, i: number): BaselineFinding => {
@@ -131,7 +139,7 @@ export function parseBaseline(value: unknown): Baseline {
     if (typeof f.fingerprint !== 'string' || !HEX64.test(f.fingerprint)) {
       throw new BaselineError(`findings[${i}].fingerprint must be 64 hex characters`)
     }
-    if (typeof f.ruleId !== 'string' || f.ruleId === '') throw new BaselineError(`findings[${i}].ruleId must be a string`)
+    if (typeof f.ruleId !== 'string' || !RULE_ID.test(f.ruleId)) throw new BaselineError(`findings[${i}].ruleId is not a rule id`)
     if (typeof f.file !== 'string') throw new BaselineError(`findings[${i}].file must be a string`)
     if (!Number.isInteger(f.line) || (f.line as number) < 1) {
       throw new BaselineError(`findings[${i}].line must be a positive integer`)

@@ -8,7 +8,7 @@
 import { sha256Hex, utf8 } from '../core/hash'
 import { GitError, runGit } from './git'
 
-/** `git@host:Owner/repo.git`, `https://user:pw@host/owner/repo` → `host/owner/repo`. */
+/** `git@host:Owner/repo.git` and `https://<credentials>@host/owner/repo` both give `host/owner/repo`. */
 export function normalizeRemote(url: string): string {
   return url
     .trim()

@@ -9,6 +9,7 @@ import * as path from 'node:path'
 import {
   addEntries,
   buildBaseline,
+  isFingerprintLine,
   newSalt,
   parseBaseline,
   serializeBaseline,
@@ -26,6 +27,11 @@ export interface SpanFinding {
   ruleId: string | null
   startOffset: number
   endOffset: number
+}
+
+const lineAt = (text: string, offset: number): string => {
+  const end = text.indexOf('\n', offset)
+  return text.slice(text.lastIndexOf('\n', offset - 1) + 1, end === -1 ? text.length : end)
 }
 
 interface Cached {
@@ -51,7 +57,7 @@ export class SuppressionStore {
     const secret = text.slice(f.startOffset, f.endOffset)
     for (const rel of [ALLOWLIST_FILE, BASELINE_FILE]) {
       const store = this.load(path.join(root, rel))
-      if (store && path.resolve(fsPath) === path.resolve(root, rel)) return true // its own salt and fingerprints
+      if (store && path.resolve(fsPath) === path.resolve(root, rel) && isFingerprintLine(lineAt(text, f.startOffset))) return true
       if (store?.has(store.fingerprintOf({ ruleId: f.ruleId, secret }))) return true
     }
     return false

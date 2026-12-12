@@ -137,12 +137,13 @@ async function scanCommand(args: readonly string[], io: CliIo): Promise<number> 
   const baselineFile = fingerprintPath(ctx, values.baseline, DEFAULT_BASELINE)
   const baseline = values['no-baseline'] ? null : loadFingerprintFile(baselineFile, values.baseline)
   const allowlist = loadAllowlist(ctx, values.allowlist)
-  if (baseline) ctx.skip.add(toPosix(path.relative(ctx.root, baselineFile)))
+  if (baseline) ctx.fingerprintFiles.add(toPosix(path.relative(ctx.root, baselineFile)))
   const stage2 = values['no-stage2'] || !io.loadStage2 ? null : await io.loadStage2()
   const engine = createEngine({
     salt: await fingerprintSalt(ctx.isRepo ? ctx.root : null),
     baseline,
     allowlist,
+    fingerprintFiles: ctx.fingerprintFiles,
     stage2: stage2?.model ?? null,
     onStage2Error: (err) => io.stderr(`aegis: stage-2 scoring failed, continuing with stage-1 decisions: ${safe((err as Error).message)}\n`),
   })
@@ -156,7 +157,7 @@ async function scanCommand(args: readonly string[], io: CliIo): Promise<number> 
         'aegis: warning: this is a shallow clone; commits before the clone depth are not scanned (fetch the full history, e.g. fetch-depth: 0)\n'
       )
     }
-    result = await scanHistory(engine, ctx.root, { since: values.since, paths: ctx.pathspecs, maxFileSize, skip: ctx.skip })
+    result = await scanHistory(engine, ctx.root, { since: values.since, paths: ctx.pathspecs, maxFileSize })
     if (result.commits === 0) requireExisting(ctx)
     verbose(`history: ${result.commits} commits, ${result.files} files with additions`)
     if (result.commits === 0) io.stderr('aegis: warning: no commits matched; nothing was scanned\n')
@@ -179,6 +180,8 @@ async function scanCommand(args: readonly string[], io: CliIo): Promise<number> 
       durationMs: Math.round(performance.now() - started),
       stage2: stage2?.backend ?? 'off',
       suppressed: result.suppressed,
+      skipped: result.skipped,
+      maxFileSize,
       ...(result.commits !== undefined ? { commits: result.commits } : {}),
     },
   }
@@ -201,8 +204,8 @@ interface ScanContext {
   isRepo: boolean
   /** Root-relative paths requested on the command line (empty = everything). */
   pathspecs: string[]
-  /** The active baseline and allowlist: root-relative files that are never scanned. */
-  skip: Set<string>
+  /** The active baseline and allowlist (root-relative), whose own fingerprints are not findings. */
+  fingerprintFiles: Set<string>
 }
 
 const inScope = (ctx: ScanContext, f: string): boolean =>
@@ -219,6 +222,8 @@ interface ScanTotals {
   findings: CliFinding[]
   suppressed: Suppressed
   files: number
+  /** Binary and oversized files. */
+  skipped: number
   commits?: number
 }
 
@@ -234,7 +239,7 @@ async function openContext(io: CliIo, positionals: readonly string[]): Promise<S
     if (!within(full, root)) throw new UsageError(`${p} is outside ${root}`)
     return toPosix(path.relative(root, full))
   })
-  return { cwd: io.cwd, root, isRepo: gitRoot !== null, pathspecs, skip: new Set() }
+  return { cwd: io.cwd, root, isRepo: gitRoot !== null, pathspecs, fingerprintFiles: new Set() }
 }
 
 /** Values given by the user are relative to the working directory, defaults to the repository root. */
@@ -244,7 +249,7 @@ const fingerprintPath = (ctx: ScanContext, given: string | undefined, fallback: 
 function loadAllowlist(ctx: ScanContext, given: string | undefined): Baseline | null {
   const full = fingerprintPath(ctx, given, DEFAULT_ALLOWLIST)
   const allowlist = loadFingerprintFile(full, given)
-  if (allowlist) ctx.skip.add(toPosix(path.relative(ctx.root, full)))
+  if (allowlist) ctx.fingerprintFiles.add(toPosix(path.relative(ctx.root, full)))
   return allowlist
 }
 
@@ -290,8 +295,8 @@ async function workingTreeFiles(ctx: ScanContext): Promise<string[]> {
 }
 
 async function scanFiles(ctx: ScanContext, engine: Engine, maxFileSize: number, verbose: (s: string) => void, collect?: BaselineInput[]): Promise<ScanTotals> {
-  const files = (await workingTreeFiles(ctx)).filter((f) => !ctx.skip.has(f))
-  const totals: ScanTotals = { findings: [], suppressed: emptySuppressed(), files: 0 }
+  const files = await workingTreeFiles(ctx)
+  const totals: ScanTotals = { findings: [], suppressed: emptySuppressed(), files: 0, skipped: 0 }
   for (const file of files) {
     const full = path.join(ctx.root, file)
     let st: fs.Stats
@@ -301,11 +306,15 @@ async function scanFiles(ctx: ScanContext, engine: Engine, maxFileSize: number, 
       continue // listed by git but deleted in the working tree
     }
     if (!st.isFile() || st.size > maxFileSize) {
-      if (st.isFile()) verbose(`skipped ${file}: ${st.size} bytes > --max-file-size`)
+      if (st.isFile()) {
+        totals.skipped++
+        verbose(`skipped ${file}: ${st.size} bytes > --max-file-size`)
+      }
       continue
     }
     const text = decodeText(fs.readFileSync(full), maxFileSize)
     if (text === null) {
+      totals.skipped++
       verbose(`skipped ${file}: binary`)
       continue
     }
@@ -318,14 +327,15 @@ async function scanFiles(ctx: ScanContext, engine: Engine, maxFileSize: number, 
 }
 
 async function scanStaged(ctx: ScanContext, engine: Engine, maxFileSize: number, verbose: (s: string) => void): Promise<ScanTotals> {
-  const files = (await stagedFiles(ctx.root)).filter((f) => inScope(ctx, f) && !ctx.skip.has(f))
+  const files = (await stagedFiles(ctx.root)).filter((f) => inScope(ctx, f))
   const added = await stagedAddedLines(ctx.root)
-  const totals: ScanTotals = { findings: [], suppressed: emptySuppressed(), files: 0 }
+  const totals: ScanTotals = { findings: [], suppressed: emptySuppressed(), files: 0, skipped: 0 }
   for (const file of files) {
     const lines = added.get(file)
     if (lines && lines.size === 0) continue // only removals
     const text = decodeText(await stagedBlob(ctx.root, file), maxFileSize)
     if (text === null) {
+      totals.skipped++
       verbose(`skipped ${file}: binary or larger than --max-file-size`)
       continue
     }
@@ -358,7 +368,7 @@ async function baselineCommand(args: readonly string[], io: CliIo): Promise<numb
   requireExisting(ctx)
   const file = fingerprintPath(ctx, values.baseline, DEFAULT_BASELINE)
   const existing = loadFingerprintFile(file)
-  ctx.skip.add(toPosix(path.relative(ctx.root, file)))
+  ctx.fingerprintFiles.add(toPosix(path.relative(ctx.root, file)))
   if (action === 'create' && existing) {
     throw new UsageError(`${path.relative(io.cwd, file)} already exists; use "aegis baseline update" to refresh it`)
   }
@@ -367,7 +377,7 @@ async function baselineCommand(args: readonly string[], io: CliIo): Promise<numb
   // The same detector as `scan`: otherwise the baseline would accept other findings than the scan reports.
   const stage2 = values['no-stage2'] || !io.loadStage2 ? null : await io.loadStage2()
   const salt = existing?.salt ?? newSalt(nodeRandom)
-  const engine = createEngine({ salt, allowlist, stage2: stage2?.model ?? null })
+  const engine = createEngine({ salt, allowlist, fingerprintFiles: ctx.fingerprintFiles, stage2: stage2?.model ?? null })
   const collected: BaselineInput[] = []
   const totals = await scanFiles(ctx, engine, maxFileSize, () => undefined, collected)
   // Findings of paths that were not scanned stay accepted.

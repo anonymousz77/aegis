@@ -19,7 +19,7 @@ const finding = (over: Partial<CliFinding> = {}): CliFinding => ({
 const data = (findings: CliFinding[]): ReportData => ({
   toolVersion: '0.3.0',
   findings,
-  stats: { files: 12, durationMs: 420, stage2: 'off', suppressed: { inline: 1, baseline: 2, allowlist: 0 } },
+  stats: { files: 12, durationMs: 420, stage2: 'off', skipped: 0, maxFileSize: 1048576, suppressed: { inline: 1, baseline: 2, allowlist: 0 } },
 })
 
 describe('formatReport', () => {

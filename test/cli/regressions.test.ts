@@ -5,6 +5,7 @@ import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { gitEnv, hooksDir, stagedFiles } from '../../src/cli/git'
 import { installHook } from '../../src/cli/hook'
+import { isPemBodyLine } from '../../src/cli/history'
 import { main, type CliIo } from '../../src/cli/main'
 import { fingerprintSalt, normalizeRemote } from '../../src/cli/salt'
 import { newSalt, parseBaseline } from '../../src/core/baseline'
@@ -103,6 +104,44 @@ describe('history scan', () => {
     commit('binary and big')
     expect((await run('scan', '--history', '--max-file-size', '1024')).code).toBe(0)
   }, 30_000)
+})
+
+describe('nothing is skipped silently', () => {
+  it('counts skipped files in the summary', async () => {
+    write('i.png', Buffer.from([0, 1, 2]))
+    write('big.txt', 'x '.repeat(2000))
+    const r = await run('scan', '--max-file-size', '1024')
+    expect(r.out).toContain('2 skipped (binary or over 1024 bytes)')
+    commit('both')
+    const h = await run('scan', '--history', '--max-file-size', '1024', '--format', 'json')
+    expect((JSON.parse(h.out) as { stats: { skipped: number } }).stats.skipped).toBe(2)
+  }, 30_000)
+
+  it('scans a text file whose late NUL byte does not make it binary', async () => {
+    write('late.txt', `${'words and more words\n'.repeat(500)}\u0000\n"${PAT}"\n`)
+    commit('late nul')
+    expect((await run('scan')).code).toBe(1)
+    expect((await run('scan', '--history')).code).toBe(1)
+  }, 30_000)
+
+  it('finds secrets placed in a fingerprint file, staged or committed, whatever the working tree holds', async () => {
+    await run('baseline', 'create')
+    const file = path.join(repo, '.aegis-baseline.json')
+    const clean = fs.readFileSync(file, 'utf8')
+    write('.aegis-baseline.json', clean.replace('"version": 1,', `"version": 1, "note": "${PAT}",`))
+    git('add', '-A')
+    write('.aegis-baseline.json', clean)
+    expect((await run('scan', '--staged')).code).toBe(1)
+    git('commit', '-q', '-m', 'hidden')
+    expect((await run('scan', '--history')).code).toBe(1)
+  }, 30_000)
+
+  it('matches PEM body lines in linear time', () => {
+    const started = performance.now()
+    expect(isPemBodyLine(`${'+'.repeat(200_000)}!`)).toBe(false)
+    expect(isPemBodyLine(`"${'Ab1+'.repeat(16)}\\n" +`)).toBe(true)
+    expect(performance.now() - started).toBeLessThan(200)
+  })
 })
 
 describe('paths and fingerprint files', () => {

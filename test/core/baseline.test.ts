@@ -15,6 +15,7 @@ import {
 } from '../../src/core/baseline'
 
 const SALT = 'a'.repeat(64)
+const NOW = '2026-12-12T00:00:00.000Z'
 // Assembled from parts so no scanner (or push protection) sees a literal token.
 const TOKEN = ['ghp', '_', 'x'.repeat(36)].join('')
 
@@ -89,6 +90,8 @@ describe('baseline file', () => {
     ['findings not an array', { version: 1, createdAt: 'x', salt: SALT, findings: {} }],
     ['bad fingerprint', { version: 1, createdAt: 'x', salt: SALT, findings: [{ fingerprint: 'zz', ruleId: 'r', file: 'f', line: 1 }] }],
     ['bad line', { version: 1, createdAt: 'x', salt: SALT, findings: [{ fingerprint: SALT, ruleId: 'r', file: 'f', line: -1 }] }],
+    ['free text in createdAt', { version: 1, createdAt: 'hunter2 hunter2', salt: SALT, findings: [] }],
+    ['free text in ruleId', { version: 1, createdAt: NOW, salt: SALT, findings: [{ fingerprint: SALT, ruleId: 'a b', file: 'f', line: 1 }] }],
     ['unknown top-level key', JSON.parse(`{"version":1,"createdAt":"x","salt":"${SALT}","findings":[],"__proto__":{"x":1}}`)],
     ['unknown finding key', { version: 1, createdAt: 'x', salt: SALT, findings: [{ fingerprint: SALT, ruleId: 'r', file: 'f', line: 1, secret: 'raw' }] }],
   ])('rejects %s', (_name, value) => {

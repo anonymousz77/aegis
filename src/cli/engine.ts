@@ -3,7 +3,7 @@
  * when a model is loaded), then suppression in a fixed order — inline
  * `aegis-allow` markers, the allowlist, the baseline (ADR-0009).
  */
-import { fingerprint, fingerprintRuleId, type Baseline, type BaselineInput } from '../core/baseline'
+import { fingerprint, fingerprintRuleId, isFingerprintLine, type Baseline, type BaselineInput } from '../core/baseline'
 import type { FindingSource } from '../core/secrets/pipeline'
 import { SEVERITY_RANK, scan } from '../core/secrets/pipeline'
 import type { Severity } from '../core/secrets/rules'
@@ -46,6 +46,11 @@ export interface EngineOptions {
   baseline?: Baseline | null
   allowlist?: Baseline | null
   stage2?: Stage2Model | null
+  /**
+   * The active baseline and allowlist. They are scanned like any file; only
+   * their own salt and fingerprint lines are ignored.
+   */
+  fingerprintFiles?: ReadonlySet<string>
   onStage2Error?: (err: unknown) => void
 }
 
@@ -101,6 +106,7 @@ export function createEngine(opts: EngineOptions): Engine {
         const start = index.position(f.startOffset)
         const end = index.position(f.endOffset)
         if (scanOpts.lines && !touches(scanOpts.lines, start.line, end.line)) continue
+        if (opts.fingerprintFiles?.has(file) && isFingerprintLine(index.lineText(start.line))) continue
         const secret = text.slice(f.startOffset, f.endOffset)
         if (isInlineAllowed(text, f.startOffset, index)) {
           suppressed.inline++

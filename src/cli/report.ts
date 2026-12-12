@@ -10,7 +10,7 @@ export type Stage2Status = 'native' | 'wasm' | 'off'
 export interface ReportData {
   toolVersion: string
   findings: CliFinding[]
-  stats: { files: number; durationMs: number; stage2: Stage2Status; suppressed: Suppressed; commits?: number }
+  stats: { files: number; durationMs: number; stage2: Stage2Status; suppressed: Suppressed; commits?: number; skipped: number; maxFileSize: number }
 }
 
 const SEVERITIES: Severity[] = ['high', 'medium', 'low']
@@ -57,6 +57,7 @@ function formatText(findings: CliFinding[], data: ReportData, color: boolean): s
   const scope = stats.commits !== undefined ? `${stats.commits} commits` : `${stats.files} files`
   const tail = [
     `${suppressedTotal} suppressed (${s.inline} inline, ${s.baseline} baseline, ${s.allowlist} allowlist)`,
+    ...(stats.skipped > 0 ? [`${stats.skipped} skipped (binary or over ${stats.maxFileSize} bytes)`] : []),
     `${(stats.durationMs / 1000).toFixed(2)} s`,
     `stage-2 ${stats.stage2}`,
   ].join(' · ')

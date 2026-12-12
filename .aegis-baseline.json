@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "createdAt": "2026-12-12T13:00:18.016Z",
+  "createdAt": "2026-12-12T17:38:45.613Z",
   "salt": "cad338217f388cc442ad9a06383524e64a61b266dcc02af5e0ebf5b0b59ab921",
   "findings": [
     {
       "fingerprint": "0958e75f2f36f070d23b70028a84899d5456ef19bd9083e23412aca4775e6051",
       "ruleId": "generic",
       "file": "action.yml",
-      "line": 93
+      "line": 103
     },
     {
       "fingerprint": "27c9611370622d212dfb7eed3f5c8a909b35e7c29e9cb38259bba8c892d32a2b",
@@ -48,8 +48,14 @@
     {
       "fingerprint": "b5181e904a8ae86e5a15756c55f6926267775252b524cbd1dde7d14f5db9ea32",
       "ruleId": "generic",
-      "file": "src/extension/log.ts",
-      "line": 17
+      "file": "src/extension/extension.ts",
+      "line": 78
+    },
+    {
+      "fingerprint": "bb1b3a0f6d8d7eb0eb73c4c874052ed82a40067e1e0ae08d21d2afd0b8c938ac",
+      "ruleId": "generic",
+      "file": "src/extension/workflow.ts",
+      "line": 157
     },
     {
       "fingerprint": "9b1e394568ff91d3557b064d5c9b56b7c6367c0d546051aa77cce8f1a075179b",

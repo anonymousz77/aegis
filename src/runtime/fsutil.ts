@@ -72,10 +72,13 @@ export function isSymlink(file: string): boolean {
 
 const BINARY_SNIFF_BYTES = 8000
 
+/** git's own rule: a NUL in the first 8,000 bytes. */
+export const isBinaryContent = (bytes: Buffer): boolean => bytes.subarray(0, BINARY_SNIFF_BYTES).includes(0)
+
 /** Decodes file bytes as UTF-8, or returns null for binary (a NUL in the first 8 KB) and oversized content. */
 export function decodeText(bytes: Buffer, maxFileSize: number): string | null {
   if (bytes.length > maxFileSize) return null
-  if (bytes.subarray(0, BINARY_SNIFF_BYTES).includes(0)) return null
+  if (isBinaryContent(bytes)) return null
   const text = bytes.toString('utf8')
   return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
 }

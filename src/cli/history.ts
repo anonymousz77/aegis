@@ -6,7 +6,7 @@
 import { addSuppressed, emptySuppressed, type CliFinding, type Engine, type Suppressed, type TextScanResult } from './engine'
 import type { FileAdditions } from './gitdiff'
 import { runGit, streamHistory } from './git'
-import { decodeText } from '../runtime/fsutil'
+import { decodeText, isBinaryContent } from '../runtime/fsutil'
 
 const DEFAULT_MAX_FILE_SIZE = 1024 * 1024
 
@@ -16,6 +16,8 @@ export interface HistoryScanResult {
   /** Files with at least one added line. */
   files: number
   commits: number
+  /** Additions not scanned because the file is binary or they exceed the size limit. */
+  skipped: number
 }
 
 export interface HistoryScanOptions {
@@ -24,14 +26,17 @@ export interface HistoryScanOptions {
   signal?: AbortSignal
   /** Additions larger than this, and binary ones, are skipped like in every other mode. */
   maxFileSize?: number
-  /** Repository-relative files to leave out (the active baseline and allowlist). */
-  skip?: ReadonlySet<string>
   /** Called with the number of commits whose additions have been scanned so far. */
   onProgress?: (commitsScanned: number) => void
 }
 
-/** A line of a PEM body, possibly quoted inside source code. */
-const PEM_BODY = /^[\s"'`+]*[A-Za-z0-9+/=]{40,}(?:\\n)?[\s"'`+,;\\]*$/
+const MAX_PEM_LINE = 4096
+
+/** A line of a PEM body, possibly quoted and concatenated inside source code. */
+export function isPemBodyLine(line: string): boolean {
+  if (line.length > MAX_PEM_LINE) return false
+  return /^[A-Za-z0-9+/=]{40,}$/.test(line.replace(/\\n/g, '').replace(/[\s"'`,;\\]/g, ''))
+}
 const PEM_BEGIN = /-----BEGIN[ A-Z0-9_-]{0,100}PRIVATE KEY/
 
 /**
@@ -69,13 +74,21 @@ export async function scanHistory(engine: Engine, root: string, opts: HistorySca
     }
   }
 
+  let skipped = 0
+  /** Decided on the file itself, like in the other modes: one NUL in an added line proves nothing. */
+  const isBinary = async (f: FileAdditions): Promise<boolean> =>
+    !f.commit || isBinaryContent(await runGit(root, ['cat-file', 'blob', `${f.commit}:${f.file}`]))
+
   const scanAdditions = async (f: FileAdditions): Promise<void> => {
     const { text, lines } = additionsText(f)
-    if (text.length > maxFileSize || text.includes('\0')) return
+    if (text.length > maxFileSize || (text.includes('\0') && (await isBinary(f)))) {
+      skipped++
+      return
+    }
     keep(await engine.scanText(text, f.file, { commit: f.commit }), (n) => lines[n - 1] ?? n)
     // A rotated key changes only the body of a PEM block; the BEGIN line is not
     // part of the diff. Scan the whole version of the file for such blocks.
-    if (f.commit && !PEM_BEGIN.test(text) && f.lines.some((l) => PEM_BODY.test(l.text))) {
+    if (f.commit && !PEM_BEGIN.test(text) && f.lines.some((l) => isPemBodyLine(l.text))) {
       const full = decodeText(await runGit(root, ['cat-file', 'blob', `${f.commit}:${f.file}`]), maxFileSize)
       if (full === null || !PEM_BEGIN.test(full)) return
       const r = await engine.scanText(full, f.file, { commit: f.commit, lines: new Set(f.lines.map((l) => l.line)) })
@@ -85,7 +98,6 @@ export async function scanHistory(engine: Engine, root: string, opts: HistorySca
 
   let chain = Promise.resolve()
   const commits = await streamHistory(root, { since: opts.since, paths: opts.paths, signal: opts.signal }, (f) => {
-    if (opts.skip?.has(f.file)) return undefined
     files.add(f.file)
     chain = chain.then(async () => {
       await scanAdditions(f)
@@ -97,5 +109,5 @@ export async function scanHistory(engine: Engine, root: string, opts: HistorySca
     return chain
   })
   await chain
-  return { findings: [...byKey.values()], suppressed, files: files.size, commits }
+  return { findings: [...byKey.values()], suppressed, files: files.size, commits, skipped }
 }
