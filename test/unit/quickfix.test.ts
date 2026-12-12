@@ -129,6 +129,9 @@ describe('.env and .gitignore edits', () => {
     expect(gitignoreCoversEnv('.env\n!.env\n')).toBe(false)
     expect(gitignoreCoversEnv('.env*\n!/.env\n')).toBe(false)
     expect(gitignoreCoversEnv('!.env\n.env\n')).toBe(true)
+    // Any other negation after the match, and leading spaces (significant to git), fail closed.
+    expect(gitignoreCoversEnv('.env\n!.e*\n')).toBe(false)
+    expect(gitignoreCoversEnv('  .env\n')).toBe(false)
     expect(appendGitignore('dist')).toBe('dist\n.env\n')
     expect(appendGitignore(null)).toBe('.env\n')
   })

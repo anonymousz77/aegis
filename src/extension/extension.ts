@@ -12,6 +12,7 @@ import { SuppressionStore } from './suppressions'
 import {
   installPreCommitHook,
   moveToEnv,
+  notificationText,
   scanGitHistory,
   scanWorkspace,
   suppress,
@@ -40,9 +41,9 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
   stage2 = new Stage2Service({ modelDir: context.asAbsolutePath('models') }, log, () => config.get().stage2Enabled)
   const stage2Service = stage2
   context.subscriptions.push(stage2.onDidChangeState((s) => statusBar?.setStage2(s)))
-  const suppressions = new SuppressionStore(workspaceRootFor, (msg) => {
-    log.warn(msg)
-    void vscode.window.showWarningMessage(`Aegis: ${msg}`)
+  const suppressions = new SuppressionStore(workspaceRootFor, (message, detail) => {
+    log.warn(`${message} ${detail}`)
+    void vscode.window.showWarningMessage(`Aegis: ${message}`)
   })
   diagnosticsProvider = new SecretsDiagnosticProvider(
     config,
@@ -57,7 +58,7 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
   const fingerprintWatcher = vscode.workspace.createFileSystemWatcher('**/{.aegis-baseline.json,.aegis/allowlist.json}')
   const report = (err: unknown): void => {
     log.error('command failed', err)
-    void vscode.window.showErrorMessage(`Aegis: ${(err as Error).message}`)
+    void vscode.window.showErrorMessage(`Aegis: ${notificationText((err as Error).message)}`)
   }
   const firstFolder = (): string | undefined => vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
   const history = vscode.window.createOutputChannel('Aegis History')

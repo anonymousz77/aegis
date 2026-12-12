@@ -184,17 +184,17 @@ export function dotenvKeys(text: string): Set<string> {
 const ENV_PATTERN = /^(\/|\*\*\/)?\.env\*?$/
 
 /**
- * True when the root .gitignore certainly ignores `.env`: the last line that
- * matches it decides, and a `!` negation un-ignores. Patterns this check does
- * not understand count as "not ignored", so the fix appends `.env` (harmless).
+ * True when the root .gitignore certainly ignores `.env`. Used only outside a
+ * git repository (inside one, git itself is asked). Fails closed: any `!`
+ * negation resets the answer, and patterns this check does not understand
+ * count as "not ignored", so the fix appends `.env` (harmless).
  */
 export function gitignoreCoversEnv(text: string): boolean {
   let ignored = false
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim()
-    if (line === '' || line.startsWith('#')) continue
-    const negated = line.startsWith('!')
-    if (ENV_PATTERN.test(negated ? line.slice(1) : line)) ignored = !negated
+    const line = raw.trimEnd() // leading spaces are part of a gitignore pattern
+    if (line.startsWith('!')) ignored = false
+    else if (ENV_PATTERN.test(line)) ignored = true
   }
   return ignored
 }

@@ -15,6 +15,7 @@ import {
   type BaselineInput,
 } from '../core/baseline'
 import { LineIndex, isInlineAllowed } from '../core/suppress'
+import { safe } from '../cli/report'
 import { writeFileAtomic } from '../runtime/fsutil'
 
 export const BASELINE_FILE = '.aegis-baseline.json'
@@ -38,7 +39,8 @@ export class SuppressionStore {
   constructor(
     /** Workspace folder that owns a file, or undefined outside every folder. */
     private readonly rootFor: (fsPath: string) => string | undefined,
-    private readonly warn: (msg: string) => void
+    /** `message` is fixed text, safe for a notification; `detail` may quote the file and belongs in the log. */
+    private readonly warn: (message: string, detail: string) => void
   ) {}
 
   isSuppressed(fsPath: string, text: string, f: SpanFinding, index?: LineIndex): boolean {
@@ -97,7 +99,8 @@ export class SuppressionStore {
     } catch (err) {
       if (!this.warned.has(file)) {
         this.warned.add(file)
-        this.warn(`Ignoring ${path.basename(file)}: ${(err as Error).message}`)
+        const name = file.endsWith(BASELINE_FILE) ? BASELINE_FILE : '.aegis/allowlist.json'
+        this.warn(`Ignoring ${name}: it is not a valid Aegis fingerprint file (details in the Aegis log).`, safe((err as Error).message))
       }
     }
     this.cache.set(file, { mtimeMs, value })

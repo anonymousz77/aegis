@@ -12,7 +12,7 @@ import { sha256Hex, utf8 } from '../core/hash'
 import { LineIndex } from '../core/suppress'
 import type { Stage2Model } from '../core/secrets/stage2'
 import { createEngine } from '../cli/engine'
-import { commitCount, gitCommonDir, hooksDir, repoRoot, rootCommit } from '../cli/git'
+import { commitCount, gitCommonDir, hooksDir, isEnvIgnored, isTracked, repoRoot, rootCommit } from '../cli/git'
 import { scanHistory } from '../cli/history'
 import { installHook, uninstallHook } from '../cli/hook'
 import { safe } from '../cli/report'
@@ -38,6 +38,11 @@ const WORKSPACE_EXCLUDE = '**/{node_modules,.git,.hg,.svn,.venv,venv,__pycache__
 
 export function workspaceRootFor(fsPath: string): string | undefined {
   return vscode.workspace.getWorkspaceFolder(vscode.Uri.file(fsPath))?.uri.fsPath
+}
+
+/** Error text for a notification, which renders Markdown links: brackets and control characters go. */
+export function notificationText(message: string): string {
+  return safe(message).replace(/[[\]()]/g, ' ')
 }
 
 function readOrNull(file: string): string | null {
@@ -66,6 +71,10 @@ export async function moveToEnv(document: vscode.TextDocument, start: number, en
   if (!root) throw new Error('Open the file inside a workspace folder to move its secret to .env.')
   const envFile = path.join(root, '.env')
   if (isSymlink(envFile)) throw new Error('.env is a symbolic link; refusing to write a secret through it.')
+  const inRepo = (await repoRoot(root).catch(() => null)) !== null
+  if (inRepo && (await isTracked(root, '.env'))) {
+    throw new Error('.env is tracked by git, so the secret would be committed. Run "git rm --cached .env" first.')
+  }
 
   const text = document.getText()
   const secret = text.slice(start, end)
@@ -101,7 +110,8 @@ export async function moveToEnv(document: vscode.TextDocument, start: number, en
   const gitignore = path.join(root, '.gitignore')
   const ignoreText = readOrNull(gitignore)
   let gitignoreUpdated = false
-  if (!gitignoreCoversEnv(ignoreText ?? '')) {
+  const ignored = inRepo ? await isEnvIgnored(root).catch(() => false) : gitignoreCoversEnv(ignoreText ?? '')
+  if (!ignored) {
     writeFileAtomic(gitignore, appendGitignore(ignoreText), 0o644, [root])
     gitignoreUpdated = true
   }

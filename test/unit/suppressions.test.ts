@@ -57,6 +57,15 @@ describe('SuppressionStore', () => {
     expect(warn.mock.calls[0][0]).toMatch(/\.aegis-baseline\.json/)
   })
 
+  it('never puts file-controlled text in the user-facing warning (notifications render links)', () => {
+    fs.writeFileSync(path.join(root, '.aegis-baseline.json'), '{"version": 1, "[Fix](command:evil.run)": "x"}')
+    const warn = vi.fn()
+    store(warn).isSuppressed(file, text, finding)
+    const [message, detail] = warn.mock.calls[0]
+    expect(message).not.toContain('command:evil')
+    expect(detail).toContain('command:evil') // kept for the log only
+  })
+
   it('adds findings to the baseline, creating it with a fresh salt, without storing the secret', async () => {
     const s = store()
     await s.addToBaseline(file, text, finding)

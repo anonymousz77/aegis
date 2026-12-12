@@ -42,7 +42,11 @@ const SAFE_ENV: NodeJS.ProcessEnv = {
   // Refuse every transport (older git has no GIT_NO_LAZY_FETCH): a scan never fetches.
   GIT_ALLOW_PROTOCOL: 'none',
 }
-const gitEnv = (): NodeJS.ProcessEnv => ({ ...process.env, ...SAFE_ENV })
+const gitEnv = (literal = true): NodeJS.ProcessEnv => {
+  const env: NodeJS.ProcessEnv = { ...process.env, ...SAFE_ENV }
+  if (!literal) delete env.GIT_LITERAL_PATHSPECS
+  return env
+}
 
 /** Config overrides that keep diff output parseable regardless of repository settings. */
 const DIFF_CONFIG = ['-c', 'diff.noprefix=false', '-c', 'diff.mnemonicPrefix=false', '-c', 'diff.relative=false']
@@ -61,7 +65,8 @@ const DIFF_FLAGS = [
 export class GitError extends Error {
   constructor(
     readonly args: readonly string[],
-    readonly stderr: string
+    readonly stderr: string,
+    readonly exitCode: number | null = null
   ) {
     super(`git ${args[0]} failed: ${stderr.trim().split('\n').slice(-1)[0] ?? ''}`)
     this.name = 'GitError'
@@ -130,7 +135,9 @@ function git(cwd: string): string {
   return bin
 }
 
-export function runGit(cwd: string, args: readonly string[]): Promise<Buffer> {
+/** `literalPathspecs: false` only for commands that reject the mode, and only with fixed paths. */
+export function runGit(cwd: string, args: readonly string[], opts: { literalPathspecs?: boolean } = {}): Promise<Buffer> {
+  const literal = opts.literalPathspecs ?? true
   return new Promise((resolve, reject) => {
     let bin: string
     try {
@@ -139,11 +146,11 @@ export function runGit(cwd: string, args: readonly string[]): Promise<Buffer> {
       reject(err)
       return
     }
-    const argv = [...SAFE_CONFIG, ...args]
-    execFile(bin, argv, { cwd, env: gitEnv(), encoding: 'buffer', maxBuffer: MAX_BUFFER, windowsHide: true }, (err, stdout, stderr) => {
+    const argv = [...(literal ? SAFE_CONFIG : SAFE_CONFIG.filter((a) => a !== '--literal-pathspecs')), ...args]
+    execFile(bin, argv, { cwd, env: gitEnv(literal), encoding: 'buffer', maxBuffer: MAX_BUFFER, windowsHide: true }, (err, stdout, stderr) => {
       if (err) {
-        const code = (err as NodeJS.ErrnoException).code
-        reject(code === 'ENOENT' ? new GitError(args, 'git is not installed or not on PATH') : new GitError(args, stderr.toString()))
+        const code = (err as { code?: string | number }).code
+        reject(code === 'ENOENT' ? new GitError(args, 'git is not installed or not on PATH') : new GitError(args, stderr.toString(), typeof code === 'number' ? code : null))
       } else {
         resolve(stdout)
       }
@@ -250,6 +257,25 @@ export function streamHistory(root: string, opts: HistoryOptions, onFile: (f: Fi
       resolve(commits)
     })
   })
+}
+
+/** True when git tracks `file` (repository- or cwd-relative). */
+export async function isTracked(cwd: string, file: string): Promise<boolean> {
+  return nulList(await text(cwd, ['ls-files', '-z', '--cached', '--', file])).length > 0
+}
+
+/**
+ * True when git's ignore rules (every .gitignore level, info/exclude, global)
+ * match the root `.env`. `git check-ignore` does not support literal pathspecs.
+ */
+export async function isEnvIgnored(cwd: string): Promise<boolean> {
+  try {
+    await runGit(cwd, ['check-ignore', '-q', '--no-index', '--', '.env'], { literalPathspecs: false })
+    return true
+  } catch (err) {
+    if (err instanceof GitError && err.exitCode === 1) return false
+    throw err
+  }
 }
 
 /** True for a shallow clone, whose history scan cannot see the omitted commits. */

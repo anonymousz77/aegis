@@ -56,6 +56,30 @@ describe('moveToEnv', () => {
     expect(fs.readFileSync(path.join(root, '.env'), 'utf8')).toBe(`PAY_KEY=${KEY}\n`)
   })
 
+  it('refuses to write a secret into a .env that git tracks', async () => {
+    const git = (...args: string[]): string => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
+    git('init', '-q', '-b', 'main')
+    fs.writeFileSync(path.join(root, '.env'), 'A=1\n')
+    git('add', '-f', '.env')
+    const text = `const stripeKey = "${KEY}"\n`
+    const doc = createMockTextDocument(text, path.join(root, 'a.ts'))
+    const start = text.indexOf(KEY)
+    await expect(moveToEnv(doc, start, start + KEY.length)).rejects.toThrow(/tracked by git/)
+    expect(workspace.applyEdit).not.toHaveBeenCalled()
+    expect(fs.readFileSync(path.join(root, '.env'), 'utf8')).toBe('A=1\n')
+  })
+
+  it('asks git whether .env is ignored, so a later negation cannot expose it', async () => {
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: root })
+    fs.writeFileSync(path.join(root, '.gitignore'), '.env\n!.e*\n')
+    const text = `const stripeKey = "${KEY}"\n`
+    const doc = createMockTextDocument(text, path.join(root, 'a.ts'))
+    const start = text.indexOf(KEY)
+    const r = await moveToEnv(doc, start, start + KEY.length)
+    expect(r.gitignoreUpdated).toBe(true)
+    expect(fs.readFileSync(path.join(root, '.gitignore'), 'utf8')).toBe('.env\n!.e*\n.env\n')
+  })
+
   it('writes nothing when the editor rejects the edit, and refuses files outside the workspace', async () => {
     workspace.applyEdit.mockResolvedValueOnce(false)
     const text = `const stripeKey = "${KEY}"\n`
