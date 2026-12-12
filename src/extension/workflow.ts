@@ -12,7 +12,7 @@ import { sha256Hex, utf8 } from '../core/hash'
 import { LineIndex } from '../core/suppress'
 import type { Stage2Model } from '../core/secrets/stage2'
 import { createEngine } from '../cli/engine'
-import { commitCount, gitCommonDir, hooksDir, isEnvIgnored, isTracked, repoRoot, rootCommit } from '../cli/git'
+import { commitCount, gitCommonDir, hooksDir, insideRepository, isEnvIgnored, isEnvTracked, repoRoot, rootCommit } from '../cli/git'
 import { scanHistory } from '../cli/history'
 import { installHook, uninstallHook } from '../cli/hook'
 import { safe } from '../cli/report'
@@ -71,8 +71,8 @@ export async function moveToEnv(document: vscode.TextDocument, start: number, en
   if (!root) throw new Error('Open the file inside a workspace folder to move its secret to .env.')
   const envFile = path.join(root, '.env')
   if (isSymlink(envFile)) throw new Error('.env is a symbolic link; refusing to write a secret through it.')
-  const inRepo = (await repoRoot(root).catch(() => null)) !== null
-  if (inRepo && (await isTracked(root, '.env'))) {
+  const inRepo = await insideRepository(root)
+  if (inRepo && (await isEnvTracked(root))) {
     throw new Error('.env is tracked by git, so the secret would be committed. Run "git rm --cached .env" first.')
   }
 

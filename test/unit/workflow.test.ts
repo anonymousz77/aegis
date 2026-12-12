@@ -71,6 +71,27 @@ describe('moveToEnv', () => {
     expect(fs.readFileSync(path.join(root, '.env'), 'utf8')).toBe('A=1\n')
   })
 
+  it('refuses when git tracks a differently-cased .env (the same file on Windows and macOS)', async () => {
+    const git = (...args: string[]): string => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
+    git('init', '-q', '-b', 'main')
+    fs.writeFileSync(path.join(root, '.Env'), 'A=1\n')
+    git('add', '-f', '.Env')
+    const text = `const stripeKey = "${KEY}"\n`
+    const doc = createMockTextDocument(text, path.join(root, 'a.ts'))
+    const start = text.indexOf(KEY)
+    await expect(moveToEnv(doc, start, start + KEY.length)).rejects.toThrow(/tracked by git/)
+  })
+
+  it('aborts before editing when git cannot read the repository, instead of assuming there is none', async () => {
+    fs.writeFileSync(path.join(root, '.git'), 'garbage\n')
+    const text = `const stripeKey = "${KEY}"\n`
+    const doc = createMockTextDocument(text, path.join(root, 'a.ts'))
+    const start = text.indexOf(KEY)
+    await expect(moveToEnv(doc, start, start + KEY.length)).rejects.toThrow()
+    expect(workspace.applyEdit).not.toHaveBeenCalled()
+    expect(fs.existsSync(path.join(root, '.env'))).toBe(false)
+  })
+
   it('asks git whether .env is ignored, so a later negation cannot expose it', async () => {
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: root })
     fs.writeFileSync(path.join(root, '.gitignore'), '.env\n!.e*\n')

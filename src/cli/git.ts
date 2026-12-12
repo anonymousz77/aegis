@@ -259,9 +259,36 @@ export function streamHistory(root: string, opts: HistoryOptions, onFile: (f: Fi
   })
 }
 
-/** True when git tracks `file` (repository- or cwd-relative). */
-export async function isTracked(cwd: string, file: string): Promise<boolean> {
-  return nulList(await text(cwd, ['ls-files', '-z', '--cached', '--', file])).length > 0
+/** True when git tracks `.env` in `cwd` under any casing (one file on case-insensitive file systems). */
+export async function isEnvTracked(cwd: string): Promise<boolean> {
+  const out = await runGit(cwd, ['ls-files', '-z', '--cached', '--', ':(icase).env'], { literalPathspecs: false })
+  return nulList(out.toString('utf8')).length > 0
+}
+
+/**
+ * Whether `dir` is inside a git repository. Throws when a `.git` entry exists
+ * but git cannot answer (missing binary, corrupt or untrusted repository), so
+ * callers never mistake an unreadable repository for "no repository".
+ */
+export async function insideRepository(dir: string): Promise<boolean> {
+  let root: string | null
+  try {
+    root = await repoRoot(dir)
+  } catch (err) {
+    if (!hasGitAncestor(dir)) return false
+    throw err
+  }
+  if (root === null && hasGitAncestor(dir)) throw new GitError(['rev-parse'], 'git cannot read the repository containing this folder')
+  return root !== null
+}
+
+function hasGitAncestor(dir: string): boolean {
+  for (let cur = path.resolve(dir); ; ) {
+    if (fs.existsSync(path.join(cur, '.git'))) return true
+    const parent = path.dirname(cur)
+    if (parent === cur) return false
+    cur = parent
+  }
 }
 
 /**
