@@ -179,5 +179,61 @@ describe('hardening against hostile repositories', () => {
     await streamHistory(r, {}, (f) => seen.push(f))
     const texts = seen.flatMap((f) => f.lines.map((l) => l.text))
     expect(texts).toContain('RESOLVED_WITH_NEW_LINE')
+  }, 30_000)
+
+  it('never runs commands from repository config (fsmonitor, signature programs)', async () => {
+    fresh()
+    const marker = path.join(r, 'pwned').split(path.sep).join('/')
+    const script = path.join(r, 'hook.sh').split(path.sep).join('/')
+    fs.writeFileSync(script, `#!/bin/sh\ntouch "${marker}"\n`, { mode: 0o755 })
+    put('x.txt', 'x\n')
+    g('add', '-A') // before the hostile config: plain git would run it too
+    g('config', 'core.fsmonitor', script)
+    g('config', 'log.showSignature', 'true')
+    g('config', 'gpg.program', script)
+    await listFiles(r, [])
+    await stagedAddedLines(r)
+    await streamHistory(r, {}, () => undefined)
+    expect(fs.existsSync(marker)).toBe(false)
+  })
+
+  it('shows the root commit even when the repository hides it', async () => {
+    fresh()
+    g('config', 'log.showRoot', 'false')
+    const seen: FileAdditions[] = []
+    await streamHistory(r, {}, (f) => seen.push(f))
+    expect(seen.map((f) => f.file)).toContain('base.txt')
+  })
+
+  it('reads the stage-0 blob even for a file whose name looks like a stage number', async () => {
+    fresh()
+    put('1:x.txt', 'real content\n')
+    put('x.txt', 'decoy\n')
+    g('add', '-A')
+    if (process.platform === 'win32') return // ':' is not a valid file-name character on Windows
+    expect((await stagedBlob(r, '1:x.txt')).toString('utf8')).toBe('real content\n')
+  })
+
+  it('treats paths as literal, never as pathspec magic', async () => {
+    fresh()
+    put('src/a.ts', 'a\n')
+    expect(await listFiles(r, [':(exclude)src'])).toEqual([])
+    expect(await listFiles(r, ['src'])).toEqual(['src/a.ts'])
+    expect((await listFiles(r, [''])).sort()).toEqual(['base.txt', 'src/a.ts'])
+  })
+
+  it('ignores PATH entries anywhere inside the enclosing repository, including "..name" directories', () => {
+    fresh()
+    const sub = path.join(r, 'deep', 'er')
+    fs.mkdirSync(sub, { recursive: true })
+    const planted = path.join(r, '..evil')
+    fs.mkdirSync(path.join(r, 'tools'), { recursive: true })
+    fs.mkdirSync(planted, { recursive: true })
+    for (const d of [path.join(r, 'tools'), planted]) {
+      fs.writeFileSync(path.join(d, process.platform === 'win32' ? 'git.exe' : 'git'), '', { mode: 0o755 })
+    }
+    const env = { PATH: [path.join(r, 'tools'), planted, process.env.PATH ?? process.env.Path ?? ''].join(path.delimiter) }
+    const resolved = gitBinary(env, sub)
+    expect(resolved.startsWith(fs.realpathSync(r))).toBe(false)
   })
 })

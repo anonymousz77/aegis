@@ -9,6 +9,7 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import type { FailOn } from './engine'
+import { isSymlink } from './fsutil'
 
 export const BEGIN = '# >>> aegis pre-commit >>>'
 export const END = '# <<< aegis pre-commit <<<'
@@ -40,8 +41,14 @@ function split(body: string): { before: string; after: string } | null {
   return { before: body.slice(0, b), after: tail }
 }
 
+/** A hook path inside the repository (husky's `.husky/`) could be a link to any file. */
+function refuseSymlink(file: string): void {
+  if (isSymlink(file)) throw new Error(`${file} is a symbolic link; refusing to edit it`)
+}
+
 export function installHook(dir: string, opts: { failOn: FailOn }): InstallResult {
   const file = path.join(dir, 'pre-commit')
+  refuseSymlink(file)
   fs.mkdirSync(dir, { recursive: true })
   const existing = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null
   let result: InstallResult
@@ -70,6 +77,7 @@ export function installHook(dir: string, opts: { failOn: FailOn }): InstallResul
 
 export function uninstallHook(dir: string): UninstallResult {
   const file = path.join(dir, 'pre-commit')
+  refuseSymlink(file)
   if (!fs.existsSync(file)) return 'absent'
   const parts = split(fs.readFileSync(file, 'utf8'))
   if (!parts) return 'absent'

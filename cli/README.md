@@ -1,0 +1,61 @@
+# aegis-secretscan
+
+The `aegis` command-line scanner from [Aegis](https://github.com/anonymousz77/aegis). It finds hard-coded credentials using vendor rules and, when a stage-2 model is bundled, an on-device classifier. It runs fully offline: no network module is imported, and a test enforces this.
+
+```sh
+npm install -g aegis-secretscan     # or: npx aegis-secretscan scan
+aegis scan                          # working tree (respects .gitignore)
+```
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `aegis scan [paths…]` | Scans files: tracked and untracked, not ignored. Outside a git repository it walks the directory and skips `node_modules`, VCS and virtualenv folders. |
+| `aegis scan --staged` | Scans lines added in the index (for pre-commit hooks). The full staged blob gives the detector its context, but only added lines are reported. |
+| `aegis scan --history [--since <date>]` | Scans every line ever added on the current branch, including merge resolutions. Reports each secret once, at the oldest commit that added it. |
+| `aegis baseline create` / `update` | Records current findings in `.aegis-baseline.json` so later scans report only new ones. `update` keeps the salt, so existing fingerprints stay valid. |
+| `aegis hook install` / `uninstall` | Adds or removes a marked block in the repository's `pre-commit` hook. Honours `core.hooksPath` (husky) and chains into an existing hook. |
+| `aegis version` | Prints the version. |
+
+### Options for `scan`
+
+| Option | Default | |
+|---|---|---|
+| `--format text\|json\|sarif` | `text` | SARIF 2.1.0 carries `partialFingerprints`, so GitHub code scanning de-duplicates alerts across runs. |
+| `--output <file>` | stdout | Writes the report to a file and prints a one-line summary on stderr. |
+| `--fail-on low\|medium\|high\|never` | `medium` | Exit code 1 when any finding is at or above this severity. |
+| `--baseline <file>` / `--no-baseline` | `.aegis-baseline.json` if present | |
+| `--allowlist <file>` | `.aegis/allowlist.json` if present | Same format as the baseline. Use it for values that are intentionally committed. |
+| `--max-file-size <bytes>` | 1 MiB | Larger files and binary files (a NUL in the first 8 KB) are skipped. |
+| `--no-stage2` | | Vendor rules and the entropy check only. |
+| `--verbose` | | Reports skipped files and timings on stderr. |
+
+Exit codes: `0` clean, `1` findings at or above `--fail-on`, `2` usage or runtime error.
+
+## Suppressing findings
+
+- **On the line:** put `aegis-allow` in a comment on the finding's line, or `aegis-allow-next-line` on the line above. This works with any comment syntax.
+- **Baseline:** accepts what exists today. It stores `HMAC-SHA256(salt, ruleId + ":" + value)` with a random 32-byte salt, never the value. A baselined secret stays suppressed when lines move.
+
+## Pre-commit framework
+
+```yaml
+repos:
+  - repo: https://github.com/anonymousz77/aegis
+    rev: v0.0.1
+    hooks:
+      - id: aegis
+```
+
+The hook runs the `aegis` binary from your PATH, so install the CLI first.
+
+## GitHub Action
+
+```yaml
+- uses: anonymousz77/aegis@v0.0.1
+  with:
+    fail-on: high
+```
+
+The action writes SARIF and uploads it to code scanning. See [`action.yml`](../action.yml) for every input.

@@ -148,6 +148,31 @@ describe('aegis scan', () => {
       fs.rmSync(plain, { recursive: true, force: true })
     }
   })
+
+  it.skipIf(process.platform === 'win32')('replaces a symlinked baseline instead of writing through it', async () => {
+    const outside = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aegis-victim-')))
+    try {
+      const victim = path.join(outside, 'victim.json')
+      await run('baseline', 'create')
+      fs.copyFileSync(path.join(repo, '.aegis-baseline.json'), victim)
+      const before = fs.readFileSync(victim, 'utf8')
+      fs.rmSync(path.join(repo, '.aegis-baseline.json'))
+      fs.symlinkSync(victim, path.join(repo, '.aegis-baseline.json'))
+      write('src/more.ts', `const t = "${PAT2}"\n`)
+      expect((await run('baseline', 'update')).code).toBe(0)
+      expect(fs.readFileSync(victim, 'utf8')).toBe(before)
+      expect(fs.lstatSync(path.join(repo, '.aegis-baseline.json')).isSymbolicLink()).toBe(false)
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true })
+    }
+  })
+
+  it.skipIf(process.platform === 'win32')('escapes control characters in file names printed on stderr', async () => {
+    write('evil\u001b[2Jname.bin', `\u0000${PAT}`)
+    const r = await run('scan', '--verbose')
+    expect(r.err).toContain('evil\\x1b[2Jname.bin')
+    expect(r.err).not.toContain('\u001b')
+  })
 })
 
 describe('aegis hook / version / usage', () => {

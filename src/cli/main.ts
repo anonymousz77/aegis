@@ -19,8 +19,9 @@ import { sha256Hex, utf8 } from '../core/hash'
 import type { Stage2Model } from '../core/secrets/stage2'
 import { createEngine, meetsThreshold, type CliFinding, type Engine, type FailOn, type Suppressed } from './engine'
 import { GitError, hooksDir, listFiles, repoRoot, rootCommit, stagedAddedLines, stagedBlob, stagedFiles, streamHistory } from './git'
+import { writeFileAtomic } from './fsutil'
 import { installHook, uninstallHook } from './hook'
-import { formatReport, type OutputFormat, type ReportData, type Stage2Status } from './report'
+import { formatReport, safe, type OutputFormat, type ReportData, type Stage2Status } from './report'
 
 declare const __AEGIS_CLI_VERSION__: string | undefined
 export const VERSION = typeof __AEGIS_CLI_VERSION__ === 'string' ? __AEGIS_CLI_VERSION__ : '0.0.0-dev'
@@ -82,12 +83,13 @@ export async function main(argv: readonly string[], io: CliIo): Promise<number> 
         throw new UsageError(command === undefined ? 'missing command' : `unknown command "${command}"`)
     }
   } catch (err) {
+    // Messages can carry repository-controlled text (paths, git stderr): escape control characters.
     if (err instanceof UsageError || (err as { code?: string }).code?.startsWith('ERR_PARSE_ARGS')) {
-      io.stderr(`aegis: ${(err as Error).message}\n\n${USAGE}`)
+      io.stderr(`aegis: ${safeLines((err as Error).message)}\n\n${USAGE}`)
     } else if (err instanceof BaselineError || err instanceof GitError) {
-      io.stderr(`aegis: ${err.message}\n`)
+      io.stderr(`aegis: ${safeLines(err.message)}\n`)
     } else {
-      io.stderr(`aegis: ${(err as Error).stack ?? String(err)}\n`)
+      io.stderr(`aegis: ${safeLines((err as Error).stack ?? String(err))}\n`)
     }
     return 2
   }
@@ -131,9 +133,9 @@ async function scanCommand(args: readonly string[], io: CliIo): Promise<number> 
     baseline,
     allowlist,
     stage2: stage2?.model ?? null,
-    onStage2Error: (err) => io.stderr(`aegis: stage-2 scoring failed, continuing with stage-1 decisions: ${(err as Error).message}\n`),
+    onStage2Error: (err) => io.stderr(`aegis: stage-2 scoring failed, continuing with stage-1 decisions: ${safe((err as Error).message)}\n`),
   })
-  const verbose = values.verbose ? (s: string): void => io.stderr(`${s}\n`) : (): void => undefined
+  const verbose = values.verbose ? (s: string): void => io.stderr(`${safe(s)}\n`) : (): void => undefined
 
   let result: ScanTotals
   if (values.history) {
@@ -160,10 +162,9 @@ async function scanCommand(args: readonly string[], io: CliIo): Promise<number> 
   const report = formatReport(data, format, { color: io.color && format === 'text' && !values.output })
   if (values.output) {
     const out = path.resolve(io.cwd, values.output)
-    fs.mkdirSync(path.dirname(out), { recursive: true })
-    fs.writeFileSync(out, report)
+    writeFileAtomic(out, report)
     const summary = formatReport(data, 'text', { color: false }).trimEnd().split('\n').at(-1) ?? ''
-    io.stderr(`${summary}\nReport written to ${path.relative(io.cwd, out) || out}\n`)
+    io.stderr(`${summary}\nReport written to ${safe(path.relative(io.cwd, out) || out)}\n`)
   } else {
     io.stdout(report)
   }
@@ -371,9 +372,8 @@ async function baselineCommand(args: readonly string[], io: CliIo): Promise<numb
   const own = toPosix(path.relative(ctx.root, file))
   const entries = collected.filter((e) => e.file !== own)
   const baseline = buildBaseline(entries, existing ? { salt: existing.salt } : {})
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, serializeBaseline(baseline))
-  io.stdout(`${action === 'create' ? 'Created' : 'Updated'} ${path.relative(io.cwd, file)}: ${baseline.findings.length} findings from ${totals.files} files\n`)
+  writeFileAtomic(file, serializeBaseline(baseline))
+  io.stdout(`${action === 'create' ? 'Created' : 'Updated'} ${safe(path.relative(io.cwd, file))}: ${baseline.findings.length} findings from ${totals.files} files\n`)
   return 0
 }
 
@@ -413,3 +413,6 @@ function positiveInt(value: string, flag: string): number {
 }
 
 const toPosix = (p: string): string => p.split(path.sep).join('/')
+
+/** `safe()` per line, keeping the line breaks of multi-line messages. */
+const safeLines = (s: string): string => s.split('\n').map(safe).join('\n')

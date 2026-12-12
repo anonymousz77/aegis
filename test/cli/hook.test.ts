@@ -62,4 +62,14 @@ describe('pre-commit hook installer', () => {
     expect(() => installHook(dir, { failOn: 'high' })).toThrow(/marker/)
     expect(read()).not.toContain(END)
   })
+
+  // Symlink creation needs elevated rights on Windows; the check itself is platform-independent.
+  it.skipIf(process.platform === 'win32')('never writes through a symlinked hook (a repository could point it anywhere)', () => {
+    const target = path.join(dir, 'elsewhere.sh')
+    fs.writeFileSync(target, '#!/bin/sh\necho victim\n')
+    fs.symlinkSync(target, hook)
+    expect(() => installHook(dir, { failOn: 'high' })).toThrow(/symbolic link/)
+    expect(() => uninstallHook(dir)).toThrow(/symbolic link/)
+    expect(fs.readFileSync(target, 'utf8')).toBe('#!/bin/sh\necho victim\n')
+  })
 })

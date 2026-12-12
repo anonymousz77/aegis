@@ -10,6 +10,9 @@
  *   `--no-textconv` (a `-diff` or textconv attribute must not hide content),
  *   no external diff drivers, no colour.
  * - Output is split on LF bytes only; a bare CR inside a line stays in it.
+ * - Repository config cannot run commands or hide content: fsmonitor, commit
+ *   signature verification and lazy fetches are disabled, the root commit is
+ *   always shown, and paths are literal (no pathspec magic).
  */
 import { execFile, spawn } from 'node:child_process'
 import * as fs from 'node:fs'
@@ -17,6 +20,24 @@ import * as path from 'node:path'
 import { COMMIT_MARKER, DiffParser, addedLinesByFile, type FileAdditions } from './gitdiff'
 
 const MAX_BUFFER = 512 * 1024 * 1024
+
+/** Overrides applied to every git invocation (see the module comment). */
+const SAFE_CONFIG = [
+  '--literal-pathspecs',
+  '-c',
+  'core.fsmonitor=false',
+  '-c',
+  'log.showSignature=false',
+  '-c',
+  'log.showRoot=true',
+]
+const SAFE_ENV: NodeJS.ProcessEnv = {
+  GIT_NO_LAZY_FETCH: '1',
+  GIT_TERMINAL_PROMPT: '0',
+  GIT_OPTIONAL_LOCKS: '0',
+  GIT_LITERAL_PATHSPECS: '1',
+}
+const gitEnv = (): NodeJS.ProcessEnv => ({ ...process.env, ...SAFE_ENV })
 
 /** Config overrides that keep diff output parseable regardless of repository settings. */
 const DIFF_CONFIG = ['-c', 'diff.noprefix=false', '-c', 'diff.mnemonicPrefix=false', '-c', 'diff.relative=false']
@@ -43,20 +64,42 @@ export class GitError extends Error {
 
 const inside = (dir: string, root: string): boolean => {
   const rel = path.relative(root, dir)
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
+  return rel === '' || !(rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel))
+}
+
+const realpath = (p: string): string => {
+  try {
+    return fs.realpathSync(p)
+  } catch {
+    return path.resolve(p)
+  }
+}
+
+/** The outermost ancestor of `dir` (or `dir` itself) that holds a `.git` entry. */
+function enclosingRepository(dir: string): string {
+  let guard = dir
+  for (let cur = dir; ; ) {
+    if (fs.existsSync(path.join(cur, '.git'))) guard = cur
+    const parent = path.dirname(cur)
+    if (parent === cur) return guard
+    cur = parent
+  }
 }
 
 /**
- * Absolute path of the git executable: the first absolute PATH entry, outside
- * `scanRoot`, that holds `git` (`git.exe` on Windows). Relative and empty PATH
- * entries are ignored because they resolve against the scanned directory.
+ * Absolute path of the git executable: the first absolute PATH entry that holds
+ * `git` (`git.exe` on Windows) and lies outside the repository enclosing
+ * `scanRoot`. Relative and empty PATH entries are ignored because they resolve
+ * against the scanned directory.
  */
 export function gitBinary(env: NodeJS.ProcessEnv = process.env, scanRoot: string = process.cwd()): string {
   const searchPath = env.PATH ?? env.Path ?? ''
   const name = process.platform === 'win32' ? 'git.exe' : 'git'
-  const root = path.resolve(scanRoot)
+  const guard = enclosingRepository(realpath(scanRoot))
+  // Scanning a filesystem root (a container's "/", a drive): the system's own git is the trusted one.
+  const guardIsFsRoot = path.parse(guard).root === guard
   for (const dir of searchPath.split(path.delimiter)) {
-    if (!dir || !path.isAbsolute(dir) || inside(path.resolve(dir), root)) continue
+    if (!dir || !path.isAbsolute(dir) || (!guardIsFsRoot && inside(realpath(dir), guard))) continue
     const candidate = path.join(dir, name)
     try {
       const st = fs.statSync(candidate)
@@ -88,7 +131,8 @@ export function runGit(cwd: string, args: readonly string[]): Promise<Buffer> {
       reject(err)
       return
     }
-    execFile(bin, [...args], { cwd, encoding: 'buffer', maxBuffer: MAX_BUFFER, windowsHide: true }, (err, stdout, stderr) => {
+    const argv = [...SAFE_CONFIG, ...args]
+    execFile(bin, argv, { cwd, env: gitEnv(), encoding: 'buffer', maxBuffer: MAX_BUFFER, windowsHide: true }, (err, stdout, stderr) => {
       if (err) {
         const code = (err as NodeJS.ErrnoException).code
         reject(code === 'ENOENT' ? new GitError(args, 'git is not installed or not on PATH') : new GitError(args, stderr.toString()))
@@ -114,7 +158,8 @@ export async function repoRoot(cwd: string): Promise<string | null> {
 
 /** Tracked and untracked, non-ignored files under `pathspecs` (repo-relative, forward slashes). */
 export async function listFiles(root: string, pathspecs: readonly string[]): Promise<string[]> {
-  const out = await text(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...pathspecs])
+  const specs = pathspecs.map((p) => p || '.')
+  const out = await text(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...specs])
   return [...new Set(nulList(out))]
 }
 
@@ -125,7 +170,8 @@ export async function stagedFiles(root: string): Promise<string[]> {
 }
 
 export function stagedBlob(root: string, file: string): Promise<Buffer> {
-  return runGit(root, ['cat-file', 'blob', `:${file}`])
+  // Explicit stage 0: a path such as "1:x" must not be read as "stage 1 of x".
+  return runGit(root, ['cat-file', 'blob', `:0:${file}`])
 }
 
 export async function stagedAddedLines(root: string): Promise<Map<string, Set<number>>> {
@@ -153,11 +199,12 @@ export function streamHistory(root: string, opts: HistoryOptions, onFile: (f: Fi
     ...DIFF_CONFIG,
     'log',
     '-p',
+    '--no-show-signature',
     ...DIFF_FLAGS,
     '--diff-merges=first-parent',
     `--format=%x00commit %H`,
     ...(opts.since ? [`--since=${opts.since}`] : []),
-    ...(opts.paths?.length ? ['--', ...opts.paths] : []),
+    ...(opts.paths?.length ? ['--', ...opts.paths.map((p) => p || '.')] : []),
   ]
   return new Promise((resolve, reject) => {
     if (opts.signal?.aborted) {
@@ -171,7 +218,7 @@ export function streamHistory(root: string, opts: HistoryOptions, onFile: (f: Fi
       reject(err)
       return
     }
-    const child = spawn(bin, args, { cwd: root, signal: opts.signal, windowsHide: true })
+    const child = spawn(bin, [...SAFE_CONFIG, ...args], { cwd: root, env: gitEnv(), signal: opts.signal, windowsHide: true })
     let commits = 0
     let stderr = ''
     const parser = new DiffParser(onFile)

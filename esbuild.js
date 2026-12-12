@@ -16,6 +16,31 @@ function stage2Sha256() {
   return sha
 }
 
+const cliVersion = JSON.parse(fs.readFileSync(path.join(__dirname, 'cli', 'package.json'), 'utf8')).version
+
+/** onnxruntime-web files the CLI needs for WASM inference in Node (ADR-0004). */
+const ORT_WEB_FILES = ['ort.node.min.js', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']
+
+/**
+ * Copies what the CLI package ships besides its bundle: the licence, and — only
+ * when a stage-2 model has been exported — the model plus the WASM runtime.
+ * A build without a model removes stale copies, so the package never carries a
+ * model its bundle was not compiled against.
+ */
+function stageCliAssets() {
+  const dist = path.join(__dirname, 'cli', 'dist')
+  fs.copyFileSync(path.join(__dirname, 'LICENSE'), path.join(__dirname, 'cli', 'LICENSE'))
+  for (const sub of ['models', 'ort']) fs.rmSync(path.join(dist, sub), { recursive: true, force: true })
+  if (!stage2Sha256()) return
+  fs.mkdirSync(path.join(dist, 'models'), { recursive: true })
+  for (const f of ['stage2.onnx', 'stage2.meta.json']) {
+    fs.copyFileSync(path.join(__dirname, 'models', f), path.join(dist, 'models', f))
+  }
+  const ortDist = path.join(path.dirname(require.resolve('onnxruntime-web/package.json')), 'dist')
+  fs.mkdirSync(path.join(dist, 'ort'), { recursive: true })
+  for (const f of ORT_WEB_FILES) fs.copyFileSync(path.join(ortDist, f), path.join(dist, 'ort', f))
+}
+
 /**
  * Bundle definitions shared by the build and by the static egress test
  * (test/egress/static.test.ts), so the test inspects exactly what ships.
@@ -56,6 +81,17 @@ const bundles = {
     outfile: 'out/tools/download-model.cjs',
     external: [],
   },
+  // The npm package `aegis-secretscan`: core bundled in, zero runtime dependencies (ADR-0014).
+  cli: {
+    ...sharedOptions,
+    entryPoints: ['src/cli/bin.ts'],
+    outfile: 'cli/dist/aegis.cjs',
+    // Referenced only by the extension's default loader; the CLI injects its own (src/cli/stage2.ts).
+    external: ['onnxruntime-node', 'onnxruntime-web'],
+    sourcemap: false,
+    banner: { js: '#!/usr/bin/env node' },
+    define: { ...sharedOptions.define, __AEGIS_CLI_VERSION__: JSON.stringify(cliVersion) },
+  },
 }
 
 async function main() {
@@ -68,6 +104,7 @@ async function main() {
     return
   }
   await Promise.all(configs.map((cfg) => esbuild.build(cfg)))
+  stageCliAssets()
 }
 
 module.exports = { bundles, sharedOptions }
