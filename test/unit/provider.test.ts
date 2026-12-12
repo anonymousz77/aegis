@@ -140,4 +140,38 @@ describe('SecretsDiagnosticProvider with stage-2', () => {
     await p1
     expect(provider.findingsFor(second.uri)).toHaveLength(0)
   })
+
+  function gatedProvider(): { provider: SecretsDiagnosticProvider; release: () => void } {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((r) => (release = r))
+    let calls = 0
+    const slow = async (): Promise<null> => {
+      if (++calls === 1) await gate
+      return null
+    }
+    return { provider: new SecretsDiagnosticProvider(new ConfigService(), slow), release: () => release() }
+  }
+
+  it('drops an in-flight result once the document grows past the size cap', async () => {
+    const { provider, release } = gatedProvider()
+    const first = createMockTextDocument(`const awsAccessKeyId = "${FAKE_AWS_KEY}"`, '/repo/src/big.ts', 1)
+    const huge = createMockTextDocument('x'.repeat(1_000_001), '/repo/src/big.ts', 2)
+    const p1 = provider.scanDocument(first)
+    await provider.scanDocument(huge)
+    release()
+    await p1
+    expect(provider.findingsFor(first.uri)).toHaveLength(0)
+    expect(latestCollection().get(first.uri)).toBeUndefined()
+  })
+
+  it('drops an in-flight result after the document is closed and reopened', async () => {
+    const { provider, release } = gatedProvider()
+    const first = createMockTextDocument(`const awsAccessKeyId = "${FAKE_AWS_KEY}"`, '/repo/src/reopen.ts', 1)
+    const p1 = provider.scanDocument(first)
+    provider.clear(first.uri)
+    await provider.scanDocument(createMockTextDocument('const nothing = 1', '/repo/src/reopen.ts', 1))
+    release()
+    await p1
+    expect(provider.findingsFor(first.uri)).toHaveLength(0)
+  })
 })
