@@ -31,24 +31,21 @@ describe('inference worker — thread contract (fake session)', () => {
     await worker.terminate()
   })
 
-  it('responds to embed with a 384-dim vector', async () => {
-    worker.postMessage({ type: 'embed', id: 'req-1', text: 'const apiKey = "sk_live_abc123"' })
-    const response = await waitForMessage(worker, (msg) => 'id' in msg && msg.id === 'req-1')
-
-    expect(response.type).toBe('embedResult')
-    if (response.type !== 'embedResult') throw new Error('unreachable')
-    expect(response.vector).toHaveLength(384)
+  it('answers a batch with one 384-value row per text', async () => {
+    worker.postMessage({ type: 'embedBatch', id: 2, texts: ['one', 'two', 'three'] })
+    const response = await waitForMessage(worker, (msg) => 'id' in msg && msg.id === 2)
+    if (response.type !== 'embedBatchResult') throw new Error(JSON.stringify(response))
+    expect(response.dim).toBe(384)
+    expect(response.vectors).toBeInstanceOf(Float32Array)
+    expect(response.vectors).toHaveLength(3 * 384)
     expect(response.durationMs).toBeGreaterThanOrEqual(0)
   })
 
-  it('responds to embedBatch with one vector per input', async () => {
-    worker.postMessage({ type: 'embedBatch', id: 'req-2', texts: ['one', 'two', 'three'] })
-    const response = await waitForMessage(worker, (msg) => 'id' in msg && msg.id === 'req-2')
-
-    expect(response.type).toBe('embedBatchResult')
-    if (response.type !== 'embedBatchResult') throw new Error('unreachable')
-    expect(response.vectors).toHaveLength(3)
-    for (const vector of response.vectors) expect(vector).toHaveLength(384)
+  it('answers a bad request with an error and keeps working', async () => {
+    worker.postMessage({ type: 'embedBatch', id: 3, texts: [] })
+    expect(await waitForMessage(worker, (msg) => 'id' in msg && msg.id === 3)).toMatchObject({ type: 'error' })
+    worker.postMessage({ type: 'embedBatch', id: 4, texts: ['fine'] })
+    expect(await waitForMessage(worker, (msg) => 'id' in msg && msg.id === 4)).toMatchObject({ type: 'embedBatchResult' })
   })
 })
 

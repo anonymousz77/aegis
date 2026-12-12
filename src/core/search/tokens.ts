@@ -10,6 +10,9 @@ const STOPWORDS = new Set(
   )
 )
 
+/** Longer "words" are encoded data; only their start is indexed. */
+const MAX_WORD = 128
+
 /** Plural folding only: stronger stemming merges unrelated identifiers. */
 function singular(w: string): string {
   if (w.length < 4 || !/^[a-z]+$/.test(w)) return w
@@ -22,10 +25,10 @@ function singular(w: string): string {
 export function codeTokens(text: string): string[] {
   const out: string[] = []
   for (const m of text.matchAll(/[A-Za-z_$][\w$]*|\d+/g)) {
-    const word = m[0]
+    const word = m[0].slice(0, MAX_WORD)
     const parts = word
       .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-      .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+      .replace(/([A-Z])(?=[A-Z][a-z])/g, '$1 ')
       .replace(/([A-Za-z])(\d)/g, '$1 $2')
       .replace(/(\d)([A-Za-z])/g, '$1 $2')
       .split(/[\s_$]+/)

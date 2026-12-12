@@ -69,6 +69,11 @@ const bundles = {
     entryPoints: ['src/workers/inference.worker.ts'],
     outfile: 'out/workers/inference.worker.js',
   },
+  searchWorker: {
+    ...sharedOptions,
+    entryPoints: ['src/workers/search.worker.ts'],
+    outfile: 'out/workers/search.worker.js',
+  },
   featurize: {
     ...sharedOptions,
     entryPoints: ['src/ml/featurize.ts'],

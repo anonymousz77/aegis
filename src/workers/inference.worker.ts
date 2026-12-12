@@ -1,36 +1,38 @@
+/**
+ * Embedding worker (ADR-0013): tokenizes, runs the sentence model on padded
+ * batches, mean-pools over real tokens and L2-normalises. One ORT thread per
+ * worker; the pool decides how many workers there are.
+ */
 import * as fs from 'node:fs'
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
-import { InferenceSession, Tensor } from 'onnxruntime-node'
 import { Tokenizer } from '@huggingface/tokenizers'
-import { loadSession } from './ortSession'
+import { loadEmbeddingSession, type EmbeddingSession, type OrtTensorFactory } from './ortSession'
 
 /** hidden_size from Xenova/all-MiniLM-L6-v2 config.json at the pinned revision. */
 export const EMBEDDING_DIM = 384
 /** vocab_size from the same config.json — the tokenizer must match this exactly. */
 export const EXPECTED_VOCAB_SIZE = 30522
-/** Reject absurdly large inputs before they ever reach the tokenizer. */
-const MAX_INPUT_CHARS = 100_000
+/** Longer inputs are truncated: the model was trained on up to 256 tokens. */
+export const MAX_TOKENS = 256
+/** No 256-token window needs more characters than this, so the rest is never tokenized. */
+const MAX_INPUT_CHARS = 4000
 
-/** The subset of onnxruntime-node's InferenceSession that inference actually needs. */
-export interface EmbeddingSession {
-  run: InferenceSession['run']
-}
-
-export type WorkerRequest =
-  | { type: 'embed'; id: string; text: string }
-  | { type: 'embedBatch'; id: string; texts: string[] }
+export type WorkerRequest = { type: 'embedBatch'; id: number; texts: string[] }
 
 export type WorkerResponse =
   | { type: 'ready' }
-  | { type: 'embedResult'; id: string; vector: number[]; durationMs: number }
-  | { type: 'embedBatchResult'; id: string; vectors: number[][]; durationMs: number }
-  | { type: 'error'; id: string; message: string }
+  /** `vectors` holds texts.length × dim values. */
+  | { type: 'embedBatchResult'; id: number; vectors: Float32Array; dim: number; durationMs: number }
+  | { type: 'error'; id: number | 'startup'; message: string }
 
-interface WorkerStartupData {
+export interface WorkerStartupData {
   onnxPath?: string
   tokenizerJsonPath: string
   tokenizerConfigPath: string
+  /** Test-only: deterministic vectors without a model. */
   fakeSession?: boolean
+  /** Test-only: exit when a text contains this marker. */
+  crashOn?: string
 }
 
 /** Throws loudly if the loaded tokenizer's vocab doesn't match the embedding model (§15). */
@@ -44,111 +46,79 @@ export function assertVocabSize(tokenizer: Tokenizer, expected: number = EXPECTE
   }
 }
 
-function meanPool(hidden: Float32Array, dims: readonly number[], attentionMask: readonly number[]): Float32Array {
-  const seqLen = dims[1]
-  const hiddenSize = dims[2]
-  const pooled = new Float32Array(hiddenSize)
-  let count = 0
-  for (let t = 0; t < seqLen; t++) {
-    if (attentionMask[t] === 0) continue
-    count++
-    const base = t * hiddenSize
-    for (let h = 0; h < hiddenSize; h++) {
-      pooled[h] += hidden[base + h]
-    }
-  }
-  const denom = count || 1
-  for (let h = 0; h < hiddenSize; h++) pooled[h] /= denom
-  return pooled
+/** Token ids of one text, at most MAX_TOKENS long, always ending with the separator token. */
+export function encodeTruncated(tokenizer: Tokenizer, text: string): number[] {
+  const ids = tokenizer.encode(text.slice(0, MAX_INPUT_CHARS)).ids
+  return ids.length <= MAX_TOKENS ? ids : [...ids.slice(0, MAX_TOKENS - 1), ids[ids.length - 1]]
 }
 
-function l2Normalize(vec: Float32Array): Float32Array {
-  let normSq = 0
-  for (const v of vec) normSq += v * v
-  const norm = Math.sqrt(normSq) || 1
-  const out = new Float32Array(vec.length)
-  for (let i = 0; i < vec.length; i++) out[i] = vec[i] / norm
+/** Mean over each row's real tokens, then unit length; rows × hidden values. */
+export function poolRows(hidden: Float32Array, rows: number, seqLen: number, dim: number, lengths: readonly number[]): Float32Array {
+  const out = new Float32Array(rows * dim)
+  for (let r = 0; r < rows; r++) {
+    const base = r * dim
+    for (let t = 0; t < lengths[r]; t++) {
+      const at = (r * seqLen + t) * dim
+      for (let h = 0; h < dim; h++) out[base + h] += hidden[at + h]
+    }
+    let normSq = 0
+    for (let h = 0; h < dim; h++) normSq += out[base + h] * out[base + h]
+    const norm = Math.sqrt(normSq) || 1
+    for (let h = 0; h < dim; h++) out[base + h] /= norm
+  }
   return out
 }
 
-function assertValidText(text: unknown): asserts text is string {
-  if (typeof text !== 'string' || text.length === 0) {
-    throw new Error('embed: text must be a non-empty string')
+export async function embedBatch(
+  session: EmbeddingSession,
+  tensor: OrtTensorFactory,
+  tokenizer: Tokenizer,
+  texts: readonly string[]
+): Promise<{ vectors: Float32Array; dim: number }> {
+  if (!Array.isArray(texts) || texts.length === 0) throw new Error('embedBatch: texts must be a non-empty array')
+  if (!texts.every((t) => typeof t === 'string' && t.length > 0)) throw new Error('embedBatch: every text must be a non-empty string')
+  const encoded = texts.map((t) => encodeTruncated(tokenizer, t))
+  const rows = texts.length
+  const seqLen = Math.max(...encoded.map((e) => e.length))
+  const ids = new BigInt64Array(rows * seqLen)
+  const mask = new BigInt64Array(rows * seqLen)
+  encoded.forEach((e, r) =>
+    e.forEach((id, t) => {
+      ids[r * seqLen + t] = BigInt(id)
+      mask[r * seqLen + t] = 1n
+    })
+  )
+  const outputs = await session.run({
+    input_ids: tensor(ids, [rows, seqLen]),
+    attention_mask: tensor(mask, [rows, seqLen]),
+    token_type_ids: tensor(new BigInt64Array(rows * seqLen), [rows, seqLen]),
+  })
+  const output = outputs[Object.keys(outputs)[0]]
+  const dim = output.dims[2]
+  if (output.dims.length !== 3 || output.dims[0] !== rows || output.dims[1] !== seqLen) {
+    throw new Error(`embedding model returned shape [${output.dims.join(', ')}] for ${rows} texts of ${seqLen} tokens`)
   }
-  if (text.length > MAX_INPUT_CHARS) {
-    throw new Error(`embed: text exceeds max length of ${MAX_INPUT_CHARS} characters`)
-  }
+  return { vectors: poolRows(output.data as Float32Array, rows, seqLen, dim, encoded.map((e) => e.length)), dim }
 }
 
 /**
- * Tokenizes one string, runs it through the model, mean-pools over the
- * attention mask, and L2-normalizes the result to a unit vector.
+ * Test-only stand-in for the model: every token contributes a fixed
+ * pseudo-random direction, so texts sharing words get similar vectors.
  */
-export async function handleEmbed(
-  session: EmbeddingSession,
-  tokenizer: Tokenizer,
-  text: string
-): Promise<{ vector: number[]; durationMs: number }> {
-  const start = performance.now()
-  assertValidText(text)
-
-  const encoding = tokenizer.encode(text)
-  const seqLen = encoding.ids.length
-  const tokenTypeIds = new Array<number>(seqLen).fill(0)
-
-  const feeds: InferenceSession.FeedsType = {
-    input_ids: new Tensor('int64', encoding.ids, [1, seqLen]),
-    attention_mask: new Tensor('int64', encoding.attention_mask, [1, seqLen]),
-    token_type_ids: new Tensor('int64', tokenTypeIds, [1, seqLen]),
-  }
-
-  const outputs = await session.run(feeds)
-  const outputName = Object.keys(outputs)[0]
-  const output = outputs[outputName] as Tensor
-
-  const pooled =
-    output.dims.length === 3
-      ? meanPool(output.data as Float32Array, output.dims, encoding.attention_mask)
-      : new Float32Array(output.data as Float32Array)
-  const normalized = l2Normalize(pooled)
-
-  return { vector: Array.from(normalized), durationMs: performance.now() - start }
-}
-
-/**
- * Embeds a batch of strings. Sequential per-string for M1 — a padded, single-
- * pass batch tensor is a later-phase optimization (§8 batching), not needed
- * to prove the pipeline works.
- */
-export async function handleEmbedBatch(
-  session: EmbeddingSession,
-  tokenizer: Tokenizer,
-  texts: string[]
-): Promise<{ vectors: number[][]; durationMs: number }> {
-  const start = performance.now()
-  if (!Array.isArray(texts) || texts.length === 0) {
-    throw new Error('embedBatch: texts must be a non-empty array')
-  }
-
-  const vectors: number[][] = []
-  for (const text of texts) {
-    const { vector } = await handleEmbed(session, tokenizer, text)
-    vectors.push(vector)
-  }
-
-  return { vectors, durationMs: performance.now() - start }
-}
-
-/** Test-only stand-in for a real ONNX session — never used outside workerData.fakeSession. */
-function createFakeSession(): EmbeddingSession {
+function fakeSession(): EmbeddingSession {
   return {
-    async run(feeds): Promise<InferenceSession.ReturnType> {
-      const inputIds = feeds['input_ids'] as Tensor
-      const seqLen = Number(inputIds.dims[1])
-      const data = new Float32Array(seqLen * EMBEDDING_DIM).fill(0.1)
-      return {
-        last_hidden_state: new Tensor('float32', data, [1, seqLen, EMBEDDING_DIM]),
+    run: async (feeds): ReturnType<EmbeddingSession['run']> => {
+      const t = feeds.input_ids as { data: BigInt64Array; dims: readonly number[] }
+      const [rows, seqLen] = t.dims
+      const data = new Float32Array(rows * seqLen * EMBEDDING_DIM)
+      for (let i = 0; i < rows * seqLen; i++) {
+        let s = (Number(t.data[i]) * 2654435761) >>> 0
+        for (let h = 0; h < EMBEDDING_DIM; h++) {
+          s = (Math.imul(s, 1664525) + 1013904223) >>> 0
+          data[i * EMBEDDING_DIM + h] = s / 2147483648 - 1
+        }
       }
+      return { last_hidden_state: { data, dims: [rows, seqLen, EMBEDDING_DIM] } }
     },
   }
 }
@@ -157,38 +127,36 @@ async function main(): Promise<void> {
   if (!parentPort) return
   const port = parentPort
   const data = workerData as WorkerStartupData
-
-  const tokenizerJson = JSON.parse(fs.readFileSync(data.tokenizerJsonPath, 'utf-8'))
-  const tokenizerConfig = JSON.parse(fs.readFileSync(data.tokenizerConfigPath, 'utf-8'))
-  const tokenizer = new Tokenizer(tokenizerJson, tokenizerConfig)
+  const tokenizer = new Tokenizer(
+    JSON.parse(fs.readFileSync(data.tokenizerJsonPath, 'utf-8')),
+    JSON.parse(fs.readFileSync(data.tokenizerConfigPath, 'utf-8'))
+  )
   assertVocabSize(tokenizer)
-
-  const session: EmbeddingSession = data.fakeSession ? createFakeSession() : await loadSession(data.onnxPath!)
-
-  port.postMessage({ type: 'ready' } satisfies WorkerResponse)
+  const { session, tensor } = data.fakeSession
+    ? { session: fakeSession(), tensor: (d: BigInt64Array, dims: readonly number[]): unknown => ({ data: d, dims }) }
+    : await loadEmbeddingSession(data.onnxPath as string)
 
   port.on('message', async (msg: WorkerRequest) => {
+    if (data.crashOn !== undefined && msg.texts.some((t) => t.includes(data.crashOn as string))) process.exit(9)
+    const started = performance.now()
     try {
-      if (msg.type === 'embed') {
-        const { vector, durationMs } = await handleEmbed(session, tokenizer, msg.text)
-        port.postMessage({ type: 'embedResult', id: msg.id, vector, durationMs } satisfies WorkerResponse)
-      } else if (msg.type === 'embedBatch') {
-        const { vectors, durationMs } = await handleEmbedBatch(session, tokenizer, msg.texts)
-        port.postMessage({ type: 'embedBatchResult', id: msg.id, vectors, durationMs } satisfies WorkerResponse)
-      }
+      const { vectors, dim } = await embedBatch(session, tensor, tokenizer, msg.texts)
+      const reply: WorkerResponse = { type: 'embedBatchResult', id: msg.id, vectors, dim, durationMs: performance.now() - started }
+      port.postMessage(reply, [vectors.buffer as ArrayBuffer])
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
-      port.postMessage({ type: 'error', id: msg.id, message } satisfies WorkerResponse)
+      port.postMessage({ type: 'error', id: msg.id, message: err instanceof Error ? err.message : String(err) } satisfies WorkerResponse)
     }
   })
+  port.postMessage({ type: 'ready' } satisfies WorkerResponse)
 }
 
 if (!isMainThread) {
   main().catch((err) => {
-    const message = err instanceof Error ? err.message : String(err)
-    if (parentPort) {
-      parentPort.postMessage({ type: 'error', id: 'startup', message } satisfies WorkerResponse)
-    }
+    parentPort?.postMessage({
+      type: 'error',
+      id: 'startup',
+      message: err instanceof Error ? err.message : String(err),
+    } satisfies WorkerResponse)
     throw err
   })
 }

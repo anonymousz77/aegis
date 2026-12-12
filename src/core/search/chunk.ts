@@ -30,6 +30,14 @@ export interface Chunk {
 /** Longest chunk. The embedding model reads 256 tokens, about 1,000 characters of code. */
 export const MAX_CHUNK_LINES = 60
 const OVERLAP_LINES = 10
+/** Longer chunks (minified or generated lines) are cut: the model would not read the rest. */
+export const MAX_CHUNK_CHARS = 6000
+/** One endless line must not use up the whole chunk. */
+const MAX_LINE_CHARS = 1000
+/** Chunks per file; what is left of an extreme file is not indexed. */
+export const MAX_CHUNKS_PER_FILE = 2000
+/** Syntax trees deeper than this are generated or hostile; their content is indexed as line windows. */
+const MAX_DEPTH = 200
 
 interface Grammar {
   functions: ReadonlySet<string>
@@ -169,16 +177,22 @@ export function chunkText(text: string, root: SyntaxNode | null, grammarName: st
   const grammar = grammarName ? GRAMMARS[grammarName] : undefined
   const out: Chunk[] = []
   const covered = new Uint8Array(lines.length)
+  const emitted = new Set<string>()
 
   const emit = (from: number, to: number, symbol: string | null, kind: Chunk['kind']): void => {
     covered.fill(1, from, to + 1)
     for (const [a, b] of windows(from, to)) {
-      const body = lines.slice(a, b + 1).join('\n')
+      // Several definitions on one line share its text: index it once.
+      const key = `${a}:${b}`
+      if (emitted.has(key) || emitted.size >= MAX_CHUNKS_PER_FILE) continue
+      emitted.add(key)
+      const body = joinLines(lines, a, b)
       if (body.trim() !== '') out.push({ startLine: a + 1, endLine: b + 1, symbol, kind, text: body })
     }
   }
 
-  const visit = (node: SyntaxNode, scope: string | null): void => {
+  const visit = (node: SyntaxNode, scope: string | null, depth: number): void => {
+    if (depth > MAX_DEPTH) return // its lines stay uncovered and become windows
     let commentStart = -1
     let commentEnd = -2
     for (const child of node.namedChildren) {
@@ -193,7 +207,7 @@ export function chunkText(text: string, root: SyntaxNode | null, grammarName: st
       const first = commentEnd + 1 === child.startPosition.row && commentStart >= 0 ? commentStart : child.startPosition.row
       commentEnd = -2
       if (!def) {
-        visit(child, scope)
+        visit(child, scope, depth + 1)
         continue
       }
       const last = lastRow(child)
@@ -204,7 +218,7 @@ export function chunkText(text: string, root: SyntaxNode | null, grammarName: st
       }
       // A large type: its members one by one, then what is left (header, fields) as one or more chunks.
       const before = out.length
-      visit(def.inner, symbol)
+      visit(def.inner, symbol, depth + 1)
       emitGaps(first, last, symbol, 'type', before)
     }
   }
@@ -223,16 +237,22 @@ export function chunkText(text: string, root: SyntaxNode | null, grammarName: st
     }
     const members = out.splice(insertAt)
     for (const [a, b] of gaps) {
-      const content = lines.slice(a, b + 1).join('\n')
-      if ((content.match(/[A-Za-z0-9_]/g) ?? []).length >= 12) emit(a, b, symbol, kind)
+      if ((joinLines(lines, a, b).match(/[A-Za-z0-9_]/g) ?? []).length >= 12) emit(a, b, symbol, kind)
       else covered.fill(1, a, b + 1)
     }
     out.push(...members)
   }
 
-  if (root && grammar) visit(root, null)
+  if (root && grammar) visit(root, null, 0)
   emitGaps(0, lines.length - 1, null, 'block')
   return out.sort((a, b) => a.startLine - b.startLine || a.endLine - b.endLine)
+}
+
+/** Text of a row range, at most MAX_CHUNK_CHARS long. */
+function joinLines(lines: readonly string[], from: number, to: number): string {
+  let body = lines[from].slice(0, MAX_LINE_CHARS)
+  for (let r = from + 1; r <= to && body.length < MAX_CHUNK_CHARS; r++) body += `\n${lines[r].slice(0, MAX_LINE_CHARS)}`
+  return body.slice(0, MAX_CHUNK_CHARS)
 }
 
 /** Row ranges of at most MAX_CHUNK_LINES, overlapping so nothing is cut without context. */

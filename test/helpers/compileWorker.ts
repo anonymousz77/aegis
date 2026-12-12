@@ -26,7 +26,7 @@ export function compileInferenceWorker(): string {
     platform: 'node',
     format: 'cjs',
     target: ['node18'],
-    external: ['onnxruntime-node'],
+    external: ['onnxruntime-node', 'onnxruntime-web'],
   })
 
   return outfile

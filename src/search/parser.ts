@@ -56,14 +56,18 @@ export class CodeParser {
     const name = grammarFor(filePath)
     const language = name && text.length <= MAX_PARSE_CHARS ? await this.grammar(name) : null
     if (!language) return chunkText(text, null, null)
-    this.parser.setLanguage(language)
-    const tree = this.parser.parse(text)
-    if (!tree) return chunkText(text, null, null)
+    let tree: ReturnType<Parser['parse']> = null
     try {
-      return chunkText(text, tree.rootNode as SyntaxNode, name)
+      this.parser.setLanguage(language)
+      tree = this.parser.parse(text)
+      if (tree) return chunkText(text, tree.rootNode as SyntaxNode, name)
+    } catch (err) {
+      // A parser or WASM failure must not stop the indexing run.
+      this.onError(`${filePath} was split without its syntax tree: ${(err as Error).message}`)
     } finally {
-      tree.delete()
+      tree?.delete()
     }
+    return chunkText(text, null, null)
   }
 
   dispose(): void {

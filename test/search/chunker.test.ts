@@ -2,6 +2,7 @@ import * as path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import { chunkDocument, chunkText, GRAMMAR_NAMES, grammarFor, MAX_CHUNK_LINES, type Chunk } from '../../src/core/search/chunk'
+import { codeTokens } from '../../src/core/search/tokens'
 import { CodeParser } from '../../src/search/parser'
 
 const WASM = path.join(process.cwd(), 'node_modules', '@vscode', 'tree-sitter-wasm', 'wasm')
@@ -101,6 +102,24 @@ describe('code chunks', () => {
       ),
       { numRuns: 100 }
     )
+  })
+
+  it('bounds what a hostile or generated file can produce', async () => {
+    const oneLine = Array.from({ length: 5000 }, (_, i) => `function f${i}(){return ${i}}`).join(';')
+    const chunks = await parser.chunk('min.js', oneLine)
+    expect(chunks).toHaveLength(1)
+    expect(chunks[0].text.length).toBeLessThanOrEqual(6000)
+    const nested = `${'['.repeat(20_000)}1${']'.repeat(20_000)}\nconst after = reallyImportant()\n`
+    const deep = await parser.chunk('deep.js', `const x = ${nested}`)
+    expect(deep.map((c) => c.text).join('\n')).toContain('reallyImportant')
+    const many = await parser.chunk('many.py', 'def f():\n    return 1\n'.repeat(5000))
+    expect(many.length).toBeLessThanOrEqual(2000)
+  }, 30_000)
+
+  it('tokenizes very long words in linear time', () => {
+    const started = performance.now()
+    expect(codeTokens('A'.repeat(500_000)).length).toBeLessThan(5)
+    expect(performance.now() - started).toBeLessThan(500)
   })
 
   it('puts path and symbol into the indexed document', () => {

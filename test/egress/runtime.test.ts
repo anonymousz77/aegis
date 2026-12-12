@@ -173,12 +173,12 @@ describe('egress — runtime interception', () => {
     try {
       const result = await new Promise<number>((resolve, reject) => {
         worker.on('error', reject)
-        worker.on('message', (msg: { type: string; vectors?: number[][] }) => {
+        worker.on('message', (msg: { type: string; vectors?: Float32Array }) => {
           if (msg.type === '__egress_attempt__') workerAttempts.push(msg)
           if (msg.type === 'ready') {
-            worker.postMessage({ type: 'embedBatch', id: 'b', texts: ['function retry() {}', 'const x = 1'] })
+            worker.postMessage({ type: 'embedBatch', id: 1, texts: ['function retry() {}', 'const x = 1'] })
           }
-          if (msg.type === 'embedBatchResult') resolve(msg.vectors?.length ?? 0)
+          if (msg.type === 'embedBatchResult') resolve((msg.vectors?.length ?? 0) / 384)
           if (msg.type === 'error') reject(new Error(JSON.stringify(msg)))
         })
       })
