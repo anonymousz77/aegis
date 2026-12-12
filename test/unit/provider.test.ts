@@ -1,4 +1,6 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest'
+import * as fs from 'node:fs'
+import * as path from 'node:path'
 import * as vscode from 'vscode'
 import { createMockTextDocument, resetMockConfig, setMockConfig } from '../__mocks__/vscode'
 import { ConfigService } from '../../src/extension/config'
@@ -99,6 +101,31 @@ describe('SecretsDiagnosticProvider', () => {
     await provider.scanDocument(doc)
     expect(suppress).toHaveBeenCalledOnce()
     expect(provider.findingsFor(doc.uri)).toEqual([])
+  })
+
+  it('keeps workspace-scan results when a document closes, re-reading the file from disk', async () => {
+    fs.mkdirSync(path.join(process.cwd(), '.vitest-tmp'), { recursive: true })
+    const dir = fs.mkdtempSync(path.join(process.cwd(), '.vitest-tmp', 'prov-'))
+    try {
+      const file = path.join(dir, 'a.ts')
+      const text = `const awsAccessKeyId = "${FAKE_AWS_KEY}"`
+      fs.writeFileSync(file, text)
+      const provider = new SecretsDiagnosticProvider(new ConfigService())
+      const uri = vscode.Uri.file(file)
+      await provider.scanText(uri, text) // workspace scan
+      const doc = createMockTextDocument('const unsaved = 1', file)
+      await provider.scanDocument(doc)
+      expect(provider.findingsFor(uri)).toHaveLength(0)
+      await provider.documentClosed(uri)
+      expect(provider.findingsFor(uri)).toHaveLength(1)
+
+      const other = createMockTextDocument(text, path.join(dir, 'only-open.ts'))
+      await provider.scanDocument(other)
+      await provider.documentClosed(other.uri)
+      expect(provider.findingsFor(other.uri)).toHaveLength(0)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('scans text that is not open in an editor (workspace scan), computing positions itself', async () => {

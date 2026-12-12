@@ -8,13 +8,13 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import * as vscode from 'vscode'
 import { parseBaseline, type Baseline } from '../core/baseline'
-import { sha256Hex, utf8 } from '../core/hash'
 import { LineIndex } from '../core/suppress'
 import type { Stage2Model } from '../core/secrets/stage2'
 import { createEngine } from '../cli/engine'
-import { commitCount, gitCommonDir, hooksDir, insideRepository, isEnvIgnored, isEnvTracked, repoRoot, rootCommit } from '../cli/git'
+import { commitCount, gitCommonDir, hooksDir, insideRepository, isEnvIgnored, isEnvTracked, repoRoot } from '../cli/git'
 import { scanHistory } from '../cli/history'
 import { installHook, uninstallHook } from '../cli/hook'
+import { fingerprintSalt } from '../cli/salt'
 import { safe } from '../cli/report'
 import { decodeText, isSymlink, writeFileAtomic } from '../runtime/fsutil'
 import type { SecretsDiagnosticProvider } from './diagnostics/provider'
@@ -23,10 +23,9 @@ import {
   appendGitignore,
   dotenvKeys,
   dotenvValue,
-  envAccess,
+  envReplacement,
   envVarName,
   gitignoreCoversEnv,
-  literalSpan,
   pythonImportOsLine,
 } from './quickfix'
 import { ALLOWLIST_FILE, BASELINE_FILE, type SuppressionStore } from './suppressions'
@@ -45,11 +44,28 @@ export function notificationText(message: string): string {
   return safe(message).replace(/[[\]()]/g, ' ')
 }
 
-function readOrNull(file: string): string | null {
+/**
+ * Where a file's baseline and allowlist live: the root of its repository, like
+ * for the CLI and the pre-commit hook, or the workspace folder without one.
+ */
+export function suppressionRootFor(fsPath: string): string | undefined {
+  const folder = workspaceRootFor(fsPath)
+  if (!folder) return undefined
+  for (let dir = path.dirname(fsPath); ; ) {
+    if (fs.existsSync(path.join(dir, '.git'))) return dir
+    const parent = path.dirname(dir)
+    if (parent === dir) return folder
+    dir = parent
+  }
+}
+
+/** File text, or null when the file does not exist. Any other error is thrown: the file must not be replaced. */
+function readIfExists(file: string): string | null {
   try {
     return fs.readFileSync(file, 'utf8')
-  } catch {
-    return null
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw err
   }
 }
 
@@ -78,7 +94,9 @@ export async function moveToEnv(document: vscode.TextDocument, start: number, en
 
   const text = document.getText()
   const secret = text.slice(start, end)
-  const existingEnv = readOrNull(envFile)
+  const existingEnv = readIfExists(envFile)
+  const gitignore = path.join(root, '.gitignore')
+  const ignoreText = readIfExists(gitignore)
   const keys = dotenvKeys(existingEnv ?? '')
   const index = new LineIndex(text)
   const pos = index.position(start)
@@ -88,15 +106,13 @@ export async function moveToEnv(document: vscode.TextDocument, start: number, en
   // Reuse a variable that already holds exactly this value.
   const reuse = [...keys].find((k) => (existingEnv ?? '').split(/\r?\n/).includes(`${k}=${dotenvValue(secret)}`))
   const name = reuse ?? envVarName(lineText, col, keys)
-  const access = envAccess(document.languageId, name)
-  if (access === null) throw new Error(`Moving secrets to .env is not supported for ${document.languageId} files.`)
+  const change = envReplacement(document.languageId, lineText, col, col + (end - start), name)
+  if (change === null) throw new Error(`This ${document.languageId} code cannot read the value from the environment directly; edit it by hand.`)
 
-  const span = literalSpan(lineText, col, col + (end - start))
   const lineStart = start - col
-  const from = span ? lineStart + span.start : start
-  const to = span ? lineStart + span.end : end
+  const range = new vscode.Range(document.positionAt(lineStart + change.start), document.positionAt(lineStart + change.end))
   const edit = new vscode.WorkspaceEdit()
-  edit.replace(document.uri, new vscode.Range(document.positionAt(from), document.positionAt(to)), access)
+  edit.replace(document.uri, range, change.text)
   if (document.languageId === 'python') {
     const at = pythonImportOsLine(text)
     if (at !== null) {
@@ -107,8 +123,6 @@ export async function moveToEnv(document: vscode.TextDocument, start: number, en
   if (!(await vscode.workspace.applyEdit(edit))) throw new Error('The editor rejected the change; nothing was written to .env.')
 
   if (!reuse) writeFileAtomic(envFile, appendDotenv(existingEnv, name, secret), 0o600, [root])
-  const gitignore = path.join(root, '.gitignore')
-  const ignoreText = readOrNull(gitignore)
   let gitignoreUpdated = false
   const ignored = inRepo ? await isEnvIgnored(root).catch(() => false) : gitignoreCoversEnv(ignoreText ?? '')
   if (!ignored) {
@@ -139,6 +153,13 @@ export async function scanWorkspace(
     if (token.isCancellationRequested) return { files, findings, cancelled: true }
     for (const uri of uris.slice(i, i + WORKSPACE_BATCH)) {
       if (uri.scheme !== 'file') continue
+      // An open document may have unsaved edits: scan what the editor shows.
+      const open = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString())
+      if (open) {
+        files++
+        findings += await provider.scanText(uri, open.getText())
+        continue
+      }
       let bytes: Buffer
       try {
         const st = fs.lstatSync(uri.fsPath)
@@ -169,10 +190,9 @@ export interface HistoryReport {
 }
 
 function loadFingerprints(root: string, rel: string): Baseline | null {
-  const raw = readOrNull(path.join(root, rel))
-  if (raw === null) return null
   try {
-    return parseBaseline(JSON.parse(raw))
+    const raw = readIfExists(path.join(root, rel))
+    return raw === null ? null : parseBaseline(JSON.parse(raw))
   } catch {
     return null // the diagnostics path already warned about an invalid file
   }
@@ -190,17 +210,20 @@ export async function scanGitHistory(
   const total = await commitCount(root).catch(() => 0)
   const ac = new AbortController()
   const sub = token.onCancellationRequested(() => ac.abort())
-  const anchor = (await rootCommit(root)) ?? root
+  const baseline = loadFingerprints(root, BASELINE_FILE)
+  const allowlist = loadFingerprints(root, ALLOWLIST_FILE)
+  const skip = new Set([...(baseline ? [BASELINE_FILE] : []), ...(allowlist ? [ALLOWLIST_FILE.split(path.sep).join('/')] : [])])
   const engine = createEngine({
-    salt: sha256Hex(utf8(`aegis-fingerprint-salt-v1:${anchor}`)),
-    baseline: loadFingerprints(root, BASELINE_FILE),
-    allowlist: loadFingerprints(root, ALLOWLIST_FILE),
+    salt: await fingerprintSalt(root),
+    baseline,
+    allowlist,
     stage2: model,
   })
   let last = 0
   try {
     const result = await scanHistory(engine, root, {
       signal: ac.signal,
+      skip,
       onProgress: (n) => {
         const pct = total ? (100 * n) / total : 0
         progress.report({ message: `${n} / ${total || '?'} commits`, increment: pct - last })

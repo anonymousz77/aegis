@@ -2,12 +2,11 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { randomBytes } from 'node:crypto'
 
-/**
- * Writes `data` to a new file next to `file` and renames it into place. The
- * rename replaces a symbolic link at `file` rather than following it, so a
- * repository cannot redirect Aegis's writes (baseline, report) to another file.
- */
-const within = (child: string, parent: string): boolean => {
+/** `n` random bytes from the operating system (Node 18 has no global Web Crypto). */
+export const nodeRandom = (n: number): Uint8Array => new Uint8Array(randomBytes(n))
+
+/** True when `child` is `parent` or lies below it. */
+export const within = (child: string, parent: string): boolean => {
   const rel = path.relative(parent, child)
   return rel === '' || !(rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel))
 }
@@ -29,7 +28,27 @@ export function assertResolvesInside(target: string, roots: readonly string[]): 
   }
 }
 
+/** True for an existing device, pipe or socket: renaming a file over it would destroy it. */
+function isSpecialFile(file: string): boolean {
+  try {
+    const st = fs.lstatSync(file)
+    return !st.isFile() && !st.isDirectory() && !st.isSymbolicLink()
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Writes `data` to a new file next to `file` and renames it into place. The
+ * rename replaces a symbolic link at `file` rather than following it, so a
+ * repository cannot redirect Aegis's writes (baseline, report) to another file.
+ * Devices and pipes (`--output /dev/null`) are written to directly.
+ */
 export function writeFileAtomic(file: string, data: string, mode = 0o644, confineTo: readonly string[] = []): void {
+  if (isSpecialFile(file)) {
+    fs.writeFileSync(file, data)
+    return
+  }
   const dir = path.dirname(file)
   assertResolvesInside(dir, confineTo)
   fs.mkdirSync(dir, { recursive: true })

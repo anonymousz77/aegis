@@ -28,8 +28,8 @@ inputs:
     description: Upload the report to GitHub code scanning (needs the security-events write permission).
     default: 'true'
   version:
-    description: Version of the aegis-secretscan npm package to run.
-    default: latest
+    description: Version of the aegis-secretscan npm package to run. Defaults to the one released with this action, so pinning the action pins the scanner; "latest" opts out.
+    default: '0.0.1'
   cli:
     description: Path to a local aegis.cjs to run instead of the npm package (used to test unreleased builds).
     default: ''

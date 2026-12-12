@@ -41,8 +41,11 @@ const SAFE_ENV: NodeJS.ProcessEnv = {
   GIT_LITERAL_PATHSPECS: '1',
   // Refuse every transport (older git has no GIT_NO_LAZY_FETCH): a scan never fetches.
   GIT_ALLOW_PROTOCOL: 'none',
+  // Error messages are matched below, so they must not be translated.
+  LC_ALL: 'C',
+  LANGUAGE: '',
 }
-const gitEnv = (literal = true): NodeJS.ProcessEnv => {
+export const gitEnv = (literal = true): NodeJS.ProcessEnv => {
   const env: NodeJS.ProcessEnv = { ...process.env, ...SAFE_ENV }
   if (!literal) delete env.GIT_LITERAL_PATHSPECS
   return env
@@ -178,10 +181,24 @@ export async function listFiles(root: string, pathspecs: readonly string[]): Pro
   return [...new Set(nulList(out))]
 }
 
-/** Files added, copied, modified or renamed in the index. */
-/** Every staged path except deletions (includes type changes such as symlink -> file). */
+const GITLINK = '160000'
+
+/**
+ * Every staged path with content: all changes except deletions (type changes
+ * such as symlink -> file included) and submodule entries, which have no blob.
+ */
 export async function stagedFiles(root: string): Promise<string[]> {
-  return nulList(await text(root, ['diff', '--cached', '--name-only', '-z', '--diff-filter=d', '--no-renames']))
+  // `:<old mode> <new mode> <old id> <new id> <status>` NUL `<path>` NUL …
+  const fields = nulList(await text(root, ['diff', '--cached', '--raw', '-z', '--diff-filter=d', '--no-renames', '--ignore-submodules=none']))
+  const out: string[] = []
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    if (fields[i].split(' ')[1] !== GITLINK) out.push(fields[i + 1])
+  }
+  return out
+}
+
+export async function stagedDeletions(root: string): Promise<string[]> {
+  return nulList(await text(root, ['diff', '--cached', '--name-only', '-z', '--diff-filter=D', '--no-renames']))
 }
 
 export function stagedBlob(root: string, file: string): Promise<Buffer> {
@@ -193,6 +210,10 @@ export async function stagedAddedLines(root: string): Promise<Map<string, Set<nu
   const diff = await text(root, [...DIFF_CONFIG, 'diff', '--cached', ...DIFF_FLAGS, '--diff-filter=d'])
   return addedLinesByFile(diff)
 }
+
+/** Unscanned files at which git is paused, and below which it resumes. */
+const PAUSE_ABOVE = 400
+const RESUME_BELOW = 100
 
 export interface HistoryOptions {
   /** Passed to `git log --since` (a date or a relative time such as "2 weeks ago"). */
@@ -207,9 +228,11 @@ export interface HistoryOptions {
  * without buffering the whole log. Merge commits are diffed against their
  * first parent, so lines written while resolving a conflict are seen (lines
  * merged in from the other branch appear twice; callers de-duplicate).
- * Resolves with the number of commits seen.
+ * When `onFile` returns promises, git is paused while too many are unsettled,
+ * so a long history is never held in memory. Resolves with the number of
+ * commits seen.
  */
-export function streamHistory(root: string, opts: HistoryOptions, onFile: (f: FileAdditions) => void): Promise<number> {
+export function streamHistory(root: string, opts: HistoryOptions, onFile: (f: FileAdditions) => unknown): Promise<number> {
   const args = [
     ...DIFF_CONFIG,
     'log',
@@ -236,7 +259,18 @@ export function streamHistory(root: string, opts: HistoryOptions, onFile: (f: Fi
     const child = spawn(bin, [...SAFE_CONFIG, ...args], { cwd: root, env: gitEnv(), signal: opts.signal, windowsHide: true })
     let commits = 0
     let stderr = ''
-    const parser = new DiffParser(onFile)
+    let pending = 0
+    const settled = (): void => {
+      pending--
+      if (pending < RESUME_BELOW && child.stdout.isPaused()) child.stdout.resume()
+    }
+    const parser = new DiffParser((f) => {
+      const work = onFile(f)
+      if (!(work instanceof Promise)) return
+      pending++
+      work.then(settled, settled)
+      if (pending > PAUSE_ABOVE) child.stdout.pause()
+    })
     child.stderr.on('data', (d: Buffer) => (stderr += d.toString('utf8')))
     const onLine = (line: string): void => {
       if (line.startsWith(COMMIT_MARKER)) commits++
@@ -316,15 +350,6 @@ export async function commitCount(root: string, since?: string): Promise<number>
   return Number(out.trim()) || 0
 }
 
-/** First root commit of HEAD; a stable per-repository value (used to derive the SARIF salt). */
-export async function rootCommit(root: string): Promise<string | null> {
-  try {
-    return (await text(root, ['rev-list', '--max-parents=0', 'HEAD'])).trim().split('\n')[0] || null
-  } catch {
-    return null
-  }
-}
-
 /** Directory git runs hooks from (honours `core.hooksPath`, worktrees and submodules). */
 /** The repository's git directory shared by all worktrees (absolute). */
 export async function gitCommonDir(root: string): Promise<string> {
@@ -333,7 +358,10 @@ export async function gitCommonDir(root: string): Promise<string> {
 
 export async function hooksDir(root: string): Promise<string> {
   const rel = (await text(root, ['rev-parse', '--git-path', 'hooks'])).trim()
-  return path.resolve(root, rel)
+  const dir = path.resolve(root, rel)
+  // Husky v9 points core.hooksPath at `.husky/_`, which it regenerates on every
+  // install and git-ignores; the hooks people edit and commit live in `.husky`.
+  return path.basename(dir) === '_' && path.basename(path.dirname(dir)) === '.husky' ? path.dirname(dir) : dir
 }
 
 /** Splits a byte stream on LF (0x0A) only and decodes each line as UTF-8. */

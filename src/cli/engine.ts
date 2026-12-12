@@ -50,7 +50,7 @@ export interface EngineOptions {
 }
 
 export interface ScanTextOptions {
-  /** Keep only findings that start on these 1-based lines (staged and history scans). */
+  /** Keep only findings that touch one of these 1-based lines (staged and history scans). */
   lines?: ReadonlySet<number>
   commit?: string
   /** Receives raw values for `baseline create|update`; never part of the findings. */
@@ -73,6 +73,12 @@ export function meetsThreshold(severity: Severity, failOn: FailOn): boolean {
   return failOn !== 'never' && SEVERITY_RANK[severity] >= SEVERITY_RANK[failOn]
 }
 
+/** A multi-line finding (a PEM block) counts as new when any of its lines is. */
+function touches(lines: ReadonlySet<number>, first: number, last: number): boolean {
+  for (let l = first; l <= last; l++) if (lines.has(l)) return true
+  return false
+}
+
 export function createEngine(opts: EngineOptions): Engine {
   const salt = opts.baseline?.salt ?? opts.salt
   let stage2 = opts.stage2 ?? null
@@ -93,7 +99,8 @@ export function createEngine(opts: EngineOptions): Engine {
       const findings: CliFinding[] = []
       for (const f of raw) {
         const start = index.position(f.startOffset)
-        if (scanOpts.lines && !scanOpts.lines.has(start.line)) continue
+        const end = index.position(f.endOffset)
+        if (scanOpts.lines && !touches(scanOpts.lines, start.line, end.line)) continue
         const secret = text.slice(f.startOffset, f.endOffset)
         if (isInlineAllowed(text, f.startOffset, index)) {
           suppressed.inline++
@@ -108,7 +115,6 @@ export function createEngine(opts: EngineOptions): Engine {
           suppressed.baseline++
           continue
         }
-        const end = index.position(f.endOffset)
         const out: CliFinding = {
           file,
           line: start.line,

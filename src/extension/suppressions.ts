@@ -9,6 +9,7 @@ import * as path from 'node:path'
 import {
   addEntries,
   buildBaseline,
+  newSalt,
   parseBaseline,
   serializeBaseline,
   type Baseline,
@@ -16,7 +17,7 @@ import {
 } from '../core/baseline'
 import { LineIndex, isInlineAllowed } from '../core/suppress'
 import { safe } from '../cli/report'
-import { writeFileAtomic } from '../runtime/fsutil'
+import { nodeRandom, writeFileAtomic } from '../runtime/fsutil'
 
 export const BASELINE_FILE = '.aegis-baseline.json'
 export const ALLOWLIST_FILE = path.join('.aegis', 'allowlist.json')
@@ -37,7 +38,7 @@ export class SuppressionStore {
   private readonly warned = new Set<string>()
 
   constructor(
-    /** Workspace folder that owns a file, or undefined outside every folder. */
+    /** Directory holding a file's fingerprint files (its repository root), or undefined outside every workspace folder. */
     private readonly rootFor: (fsPath: string) => string | undefined,
     /** `message` is fixed text, safe for a notification; `detail` may quote the file and belongs in the log. */
     private readonly warn: (message: string, detail: string) => void
@@ -50,6 +51,7 @@ export class SuppressionStore {
     const secret = text.slice(f.startOffset, f.endOffset)
     for (const rel of [ALLOWLIST_FILE, BASELINE_FILE]) {
       const store = this.load(path.join(root, rel))
+      if (store && path.resolve(fsPath) === path.resolve(root, rel)) return true // its own salt and fingerprints
       if (store?.has(store.fingerprintOf({ ruleId: f.ruleId, secret }))) return true
     }
     return false
@@ -77,7 +79,7 @@ export class SuppressionStore {
     if (fs.existsSync(target) && existing === null) {
       throw new Error(`${rel} is not a valid Aegis fingerprint file; fix or remove it first`)
     }
-    const next = existing ? addEntries(existing, [entry]) : buildBaseline([entry])
+    const next = existing ? addEntries(existing, [entry]) : buildBaseline([entry], { salt: newSalt(nodeRandom) })
     writeFileAtomic(target, serializeBaseline(next), 0o644, [root])
     this.cache.delete(target)
   }

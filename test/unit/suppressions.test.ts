@@ -76,6 +76,16 @@ describe('SuppressionStore', () => {
     expect(s.isSuppressed(file, text, finding)).toBe(true)
   })
 
+  it('never flags the valid baseline file itself', async () => {
+    const s = store()
+    await s.addToBaseline(file, text, finding)
+    const own = path.join(root, '.aegis-baseline.json')
+    const raw = fs.readFileSync(own, 'utf8')
+    const salt = /"salt": "([0-9a-f]+)"/.exec(raw)![1]
+    const at = raw.indexOf(salt)
+    expect(s.isSuppressed(own, raw, { ruleId: null, startOffset: at, endOffset: at + 64 })).toBe(true)
+  })
+
   it('adds values to the allowlist in .aegis/allowlist.json', async () => {
     const s = store()
     await s.addToAllowlist(file, text, finding)

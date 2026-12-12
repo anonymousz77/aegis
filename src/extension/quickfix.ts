@@ -90,6 +90,69 @@ export function literalSpan(line: string, start: number, end: number): { start: 
   return null
 }
 
+export interface Replacement {
+  start: number
+  end: number
+  text: string
+}
+
+/** Quote a shell word is inside of at the end of `before`. */
+function shellQuote(before: string): 'none' | 'single' | 'double' {
+  let q: 'none' | 'single' | 'double' = 'none'
+  for (let i = 0; i < before.length; i++) {
+    const c = before[i]
+    if (c === '\\' && q !== 'single') i++
+    else if (c === "'" && q !== 'double') q = q === 'single' ? 'none' : 'single'
+    else if (c === '"' && q !== 'single') q = q === 'double' ? 'none' : 'double'
+  }
+  return q
+}
+
+/** Declarations and places that need a compile-time constant, per language. */
+const CONSTANT_ONLY: Record<string, RegExp> = {
+  go: /^\s*const\b/,
+  rust: /\b(const|static)\s+[A-Z_]/,
+  csharp: /\bconst\b|\[\w+\([^\]]*$/,
+  java: /@\w+\([^)]*$/,
+  kotlin: /\bconst\s+val\b|@\w+\([^)]*$/,
+  scala: /@\w+\([^)]*$/,
+}
+
+/**
+ * The edit on one line that reads the secret at [start, end) from the
+ * environment, or null where no simple replacement compiles (bytes literals,
+ * JSX attributes, object keys, constants, a secret inside a larger string, …).
+ */
+export function envReplacement(languageId: string, line: string, start: number, end: number, name: string): Replacement | null {
+  const access = envAccess(languageId, name)
+  if (access === null) return null
+  const lit = literalSpan(line, start, end)
+  if (languageId === 'shellscript') {
+    if (lit) return { ...lit, text: access }
+    const quote = shellQuote(line.slice(0, start))
+    if (quote === 'single') return null
+    return { start, end, text: quote === 'double' ? `\${${name}}` : access }
+  }
+  if (!lit) return null
+  const before = line.slice(0, lit.start)
+  const quote = line[lit.start]
+  if (before.endsWith(quote) || line[lit.end] === quote) return null // triple-quoted
+  if (/^\s*:/.test(line.slice(lit.end))) return null // object or dictionary key
+  if (CONSTANT_ONLY[languageId]?.test(before)) return null
+  if (JS_LIKE.includes(languageId) && /[\w:-]=$/.test(before)) return null // JSX / template attribute
+  let from = lit.start
+  if (languageId === 'python') {
+    const prefix = /(?:^|\W)([A-Za-z]{1,2})$/.exec(before)?.[1] ?? ''
+    if (/b/i.test(prefix)) return null // bytes: os.environ holds str
+    from -= prefix.length
+  } else if (languageId === 'csharp') {
+    from -= /[$@]*$/.exec(before)?.[0].length ?? 0
+  } else if (/[\w$]$/.test(before)) {
+    return null // tagged template, raw or byte string
+  }
+  return { start: from, end: lit.end, text: access }
+}
+
 const SLASH = new Set([
   ...JS_LIKE,
   'java',
@@ -209,12 +272,18 @@ export function appendGitignore(existing: string | null): string {
  * encoding line or `from __future__` imports; null when `os` is already imported.
  */
 export function pythonImportOsLine(text: string): number | null {
-  if (/^\s*import\s+(?:[\w.]+\s*,\s*)*os\b(?!\.)/m.test(text)) return null
+  // Unindented only: an import inside a function does not bind `os` for the module.
+  if (/^import\s+(?:[\w.]+\s*,\s*)*os\b(?!\.)(?!\s+as\b)/m.test(text)) return null
   const lines = text.split(/\r?\n/)
   let at = 0
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i]
-    if ((i === 0 && l.startsWith('#!')) || /^#.*coding[:=]/.test(l) || /^from\s+__future__\s+import\b/.test(l)) at = i + 1
+    if ((i === 0 && l.startsWith('#!')) || (i < 2 && /^#.*coding[:=]/.test(l))) at = i + 1
+    if (/^from\s+__future__\s+import\b/.test(l)) {
+      // A parenthesised import continues to its closing bracket.
+      if (l.includes('(')) while (i < lines.length - 1 && !lines[i].includes(')')) i++
+      at = i + 1
+    }
   }
   return at
 }

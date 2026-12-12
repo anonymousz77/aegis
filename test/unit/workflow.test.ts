@@ -6,7 +6,7 @@ import * as vscode from 'vscode'
 import { createMockTextDocument, resetMockConfig, workspace } from '../__mocks__/vscode'
 import { ConfigService } from '../../src/extension/config'
 import { SecretsDiagnosticProvider } from '../../src/extension/diagnostics/provider'
-import { installPreCommitHook, moveToEnv, scanGitHistory, scanWorkspace } from '../../src/extension/workflow'
+import { installPreCommitHook, moveToEnv, scanGitHistory, scanWorkspace, suppressionRootFor } from '../../src/extension/workflow'
 import { FAKE_AWS_KEY } from '../helpers/fakeSecrets'
 
 const KEY = ['sk', '_live_', 'Q'.repeat(24)].join('')
@@ -103,6 +103,15 @@ describe('moveToEnv', () => {
     expect(fs.readFileSync(path.join(root, '.gitignore'), 'utf8')).toBe('.env\n!.e*\n.env\n')
   })
 
+  it('aborts when an existing .env cannot be read, instead of replacing it', async () => {
+    fs.mkdirSync(path.join(root, '.env')) // reading a directory fails with EISDIR, not ENOENT
+    const text = `const stripeKey = "${KEY}"\n`
+    const doc = createMockTextDocument(text, path.join(root, 'a.ts'))
+    const start = text.indexOf(KEY)
+    await expect(moveToEnv(doc, start, start + KEY.length)).rejects.toThrow()
+    expect(workspace.applyEdit).not.toHaveBeenCalled()
+  })
+
   it('writes nothing when the editor rejects the edit, and refuses files outside the workspace', async () => {
     workspace.applyEdit.mockResolvedValueOnce(false)
     const text = `const stripeKey = "${KEY}"\n`
@@ -134,11 +143,42 @@ describe('scanWorkspace', () => {
     expect(report).toHaveBeenCalledTimes(2)
   })
 
+  it('scans the editor text, not the disk, for files with unsaved edits', async () => {
+    const file = path.join(root, 'open.ts')
+    const secretLine = `const awsAccessKeyId = "${FAKE_AWS_KEY}"`
+    fs.writeFileSync(file, `${secretLine}\n`)
+    const doc = createMockTextDocument(`\n\n\n${secretLine}\n`, file)
+    workspace.textDocuments = [doc]
+    workspace.findFiles.mockResolvedValueOnce([vscode.Uri.file(file)])
+    try {
+      const provider = new SecretsDiagnosticProvider(new ConfigService())
+      const token = { isCancellationRequested: false, onCancellationRequested: vi.fn() }
+      const r = await scanWorkspace(provider, { report: vi.fn() }, token as never)
+      expect(r.findings).toBe(1)
+      expect(provider.findingsFor(doc.uri)[0].startOffset).toBe(doc.getText().indexOf(FAKE_AWS_KEY))
+    } finally {
+      workspace.textDocuments = []
+    }
+  })
+
   it('stops between batches when cancelled', async () => {
     workspace.findFiles.mockResolvedValueOnce(Array.from({ length: 120 }, (_, i) => vscode.Uri.file(path.join(root, `missing${i}.ts`))))
     const token = { isCancellationRequested: true, onCancellationRequested: vi.fn() }
     const r = await scanWorkspace(new SecretsDiagnosticProvider(new ConfigService()), { report: vi.fn() }, token as never)
     expect(r.cancelled).toBe(true)
+  })
+})
+
+describe('suppressionRootFor', () => {
+  it('is the repository root, which the CLI and the hook use, when a subfolder is open', () => {
+    const repo = path.join(root, 'mono')
+    const folder = path.join(repo, 'packages', 'api')
+    fs.mkdirSync(path.join(folder, 'src'), { recursive: true })
+    fs.mkdirSync(path.join(repo, '.git'))
+    workspace.getWorkspaceFolder.mockImplementation(() => ({ uri: vscode.Uri.file(folder), name: 'api', index: 0 }) as never)
+    expect(suppressionRootFor(path.join(folder, 'src', 'a.ts'))).toBe(repo)
+    workspace.getWorkspaceFolder.mockImplementation(() => undefined)
+    expect(suppressionRootFor(path.join(folder, 'src', 'a.ts'))).toBeUndefined()
   })
 })
 

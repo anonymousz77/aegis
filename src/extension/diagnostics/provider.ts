@@ -1,8 +1,10 @@
+import * as fs from 'node:fs'
 import * as vscode from 'vscode'
 import { SEVERITY_RANK, type Finding } from '../../core/secrets/pipeline'
 import { scanWithStage2, type Stage2Model } from '../../core/secrets/stage2'
 import type { Severity } from '../../core/secrets/rules'
 import { LineIndex, isInlineAllowed } from '../../core/suppress'
+import { decodeText } from '../../runtime/fsutil'
 import type { ConfigService } from '../config'
 
 /** §8's stated hard cap — never scan a file bigger than this. */
@@ -22,6 +24,8 @@ export class SecretsDiagnosticProvider implements vscode.Disposable {
   /** Latest scan request per URI; results of superseded scans are dropped. */
   private readonly generation = new Map<string, number>()
   private scanSeq = 0
+  /** Files reported by a workspace scan: their diagnostics outlive the editor tab. */
+  private readonly fromWorkspaceScan = new Set<string>()
 
   constructor(
     private readonly config: ConfigService,
@@ -52,6 +56,7 @@ export class SecretsDiagnosticProvider implements vscode.Disposable {
    */
   async scanText(uri: vscode.Uri, text: string, positionAt?: (offset: number) => vscode.Position): Promise<number> {
     const key = uri.toString()
+    if (!positionAt) this.fromWorkspaceScan.add(key)
     // Every scan takes a number from one counter, so an in-flight result is dropped
     // after any newer scan, an oversized edit, or a close-and-reopen of the document.
     const gen = ++this.scanSeq
@@ -103,7 +108,26 @@ export class SecretsDiagnosticProvider implements vscode.Disposable {
     return surfaced.length
   }
 
+  /**
+   * The editor tab closed. Diagnostics of a document that was only open go
+   * away; those of a file the workspace scan reported are recomputed from disk,
+   * so working through the Problems list does not empty it.
+   */
+  async documentClosed(uri: vscode.Uri): Promise<void> {
+    const keep = this.fromWorkspaceScan.has(uri.toString())
+    this.clear(uri)
+    if (!keep) return
+    let text: string | null = null
+    try {
+      text = decodeText(await fs.promises.readFile(uri.fsPath), MAX_FILE_SIZE_BYTES)
+    } catch {
+      // deleted meanwhile
+    }
+    if (text !== null) await this.scanText(uri, text)
+  }
+
   clear(uri: vscode.Uri): void {
+    this.fromWorkspaceScan.delete(uri.toString())
     this.collection.delete(uri)
     this.findingsByUri.delete(uri.toString())
     this.scannedVersion.delete(uri.toString())

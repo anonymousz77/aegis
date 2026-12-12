@@ -14,8 +14,8 @@ aegis scan                          # working tree (respects .gitignore)
 | `aegis scan [paths…]` | Scans files: tracked and untracked, not ignored. Outside a git repository it walks the directory and skips `node_modules`, VCS and virtualenv folders. |
 | `aegis scan --staged` | Scans lines added in the index (for pre-commit hooks). The full staged blob gives the detector its context, but only added lines are reported. |
 | `aegis scan --history [--since <date>]` | Scans every line ever added on the current branch, including merge resolutions. Reports each secret once, at the oldest commit that added it. |
-| `aegis baseline create` / `update` | Records current findings in `.aegis-baseline.json` so later scans report only new ones. `update` keeps the salt, so existing fingerprints stay valid. |
-| `aegis hook install` / `uninstall` | Adds or removes a marked block in the repository's `pre-commit` hook. Honours `core.hooksPath` (husky) and chains into an existing hook. |
+| `aegis baseline create` / `update [paths…]` | Records current findings in `.aegis-baseline.json` so later scans report only new ones. `update` keeps the salt, and with paths it refreshes only those. |
+| `aegis hook install` / `uninstall` | Adds or removes a marked block in the repository's `pre-commit` hook. Honours `core.hooksPath` and husky, and chains into an existing shell hook. |
 | `aegis version` | Prints the version. |
 
 ### Options for `scan`
@@ -25,13 +25,13 @@ aegis scan                          # working tree (respects .gitignore)
 | `--format text\|json\|sarif` | `text` | SARIF 2.1.0 carries `partialFingerprints`, so GitHub code scanning de-duplicates alerts across runs. |
 | `--output <file>` | stdout | Writes the report to a file and prints a one-line summary on stderr. |
 | `--fail-on low\|medium\|high\|never` | `medium` | Exit code 1 when any finding is at or above this severity. |
-| `--baseline <file>` / `--no-baseline` | `.aegis-baseline.json` if present | |
+| `--baseline <file>` / `--no-baseline` | `.aegis-baseline.json` at the repository root, if present | A path you give is relative to the current directory. |
 | `--allowlist <file>` | `.aegis/allowlist.json` if present | Same format as the baseline. Use it for values that are intentionally committed. |
 | `--max-file-size <bytes>` | 1 MiB | Larger files and binary files (a NUL in the first 8 KB) are skipped. |
 | `--no-stage2` | | Vendor rules and the entropy check only. |
 | `--verbose` | | Reports skipped files and timings on stderr. |
 
-Exit codes: `0` clean, `1` findings at or above `--fail-on`, `2` usage or runtime error.
+Exit codes: `0` clean, `1` findings at or above `--fail-on`, `2` usage or runtime error. A path that does not exist is an error, not a clean scan.
 
 ## Suppressing findings
 

@@ -43,10 +43,14 @@ export function fingerprint(saltHex: string, ruleId: string, secret: string): st
   return hmacSha256Hex(hexToBytes(saltHex), utf8(`${ruleId}:${secret}`))
 }
 
-export function newSalt(): string {
-  const bytes = new Uint8Array(32)
-  globalThis.crypto.getRandomValues(bytes)
-  return toHex(bytes)
+/** Source of `n` random bytes. */
+export type RandomSource = (n: number) => Uint8Array
+
+/** Web Crypto, which Node 18 does not expose as a global: Node callers inject `node:crypto` instead. */
+const webCrypto: RandomSource = (n) => globalThis.crypto.getRandomValues(new Uint8Array(n))
+
+export function newSalt(random: RandomSource = webCrypto): string {
+  return toHex(random(32))
 }
 
 export class Baseline {
@@ -94,6 +98,12 @@ export function addEntries(b: Baseline, entries: readonly BaselineInput[]): Base
     const fp = fingerprint(b.salt, ruleId, e.secret)
     if (!byFp.has(fp)) byFp.set(fp, { fingerprint: fp, ruleId, file: e.file, line: e.line })
   }
+  return new Baseline(b.createdAt, b.salt, sortFindings([...byFp.values()]))
+}
+
+/** Returns `b` plus already fingerprinted findings (which must use `b`'s salt); `b`'s entries win. */
+export function withFindings(b: Baseline, findings: readonly BaselineFinding[]): Baseline {
+  const byFp = new Map([...findings, ...b.findings].map((f) => [f.fingerprint, f]))
   return new Baseline(b.createdAt, b.salt, sortFindings([...byFp.values()]))
 }
 

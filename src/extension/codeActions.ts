@@ -5,7 +5,7 @@
  * other files (.env, .gitignore, the fingerprint files) run as commands.
  */
 import * as vscode from 'vscode'
-import { allowNextLineComment, envAccess, envVarName, literalSpan } from './quickfix'
+import { allowNextLineComment, envReplacement, envVarName } from './quickfix'
 
 export const MOVE_TO_ENV = 'aegis.moveToEnv'
 export const ADD_TO_BASELINE = 'aegis.addToBaseline'
@@ -32,8 +32,7 @@ export class SecretCodeActionProvider implements vscode.CodeActionProvider {
       const colEnd = d.range.end.line === d.range.start.line ? d.range.end.character : line.length
 
       const name = envVarName(line, col, new Set())
-      const movable = (literalSpan(line, col, colEnd) !== null || document.languageId === 'shellscript') && envAccess(document.languageId, name) !== null
-      if (movable) {
+      if (envReplacement(document.languageId, line, col, colEnd, name) !== null) {
         const move = new vscode.CodeAction(`Move to environment variable ${name} (.env)`, vscode.CodeActionKind.QuickFix)
         move.command = { command: MOVE_TO_ENV, title: move.title, arguments: args }
         move.diagnostics = [d]

@@ -46,6 +46,8 @@ function refuseSymlink(file: string): void {
   if (isSymlink(file)) throw new Error(`${file} is a symbolic link; refusing to edit it`)
 }
 
+const SHELL_SHEBANG = /^#!\s*(?:\S*\/)?(?:env\s+(?:-S\s+)?)?(?:\S*\/)?(?:sh|bash|dash|ash|zsh|ksh)(?:\s|$)/
+
 /** `confineTo`: the repository and git directories; the hooks directory must resolve inside one of them. */
 export function installHook(dir: string, opts: { failOn: FailOn; confineTo?: readonly string[] }): InstallResult {
   const file = path.join(dir, 'pre-commit')
@@ -66,6 +68,11 @@ export function installHook(dir: string, opts: { failOn: FailOn; confineTo?: rea
     } else {
       const nl = existing.indexOf('\n')
       const hasShebang = existing.startsWith('#!')
+      if (hasShebang && !SHELL_SHEBANG.test(existing.split(/\r?\n/, 1)[0])) {
+        throw new Error(
+          `the existing pre-commit hook is not a shell script (${existing.split(/\r?\n/, 1)[0]}); run "aegis scan --staged --fail-on ${opts.failOn}" from it instead`
+        )
+      }
       const head = hasShebang ? (nl === -1 ? `${existing}\n` : existing.slice(0, nl + 1)) : '#!/bin/sh\n'
       const rest = hasShebang ? (nl === -1 ? '' : existing.slice(nl + 1)) : existing
       body = `${head}${block(opts.failOn)}\n${rest}`

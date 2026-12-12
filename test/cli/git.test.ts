@@ -7,7 +7,6 @@ import {
   hooksDir,
   listFiles,
   repoRoot,
-  rootCommit,
   stagedAddedLines,
   stagedBlob,
   stagedFiles,
@@ -78,8 +77,7 @@ describe('git helpers', () => {
     await expect(streamHistory(repo, { signal: ac.signal }, () => undefined)).rejects.toThrow(/abort/i)
   })
 
-  it('reports the root commit and the hooks directory (honouring core.hooksPath)', async () => {
-    expect(await rootCommit(repo)).toMatch(/^[0-9a-f]{40}$/)
+  it('reports the hooks directory (honouring core.hooksPath)', async () => {
     expect(await hooksDir(repo)).toBe(path.join(repo, '.git', 'hooks'))
     git('config', 'core.hooksPath', '.husky')
     expect(await hooksDir(repo)).toBe(path.join(repo, '.husky'))

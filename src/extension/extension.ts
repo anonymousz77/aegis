@@ -1,3 +1,4 @@
+import * as path from 'node:path'
 import * as vscode from 'vscode'
 import { ConfigService } from './config'
 import { AegisStatusBar } from './statusBar'
@@ -16,8 +17,8 @@ import {
   scanGitHistory,
   scanWorkspace,
   suppress,
+  suppressionRootFor,
   uninstallPreCommitHook,
-  workspaceRootFor,
 } from './workflow'
 
 let statusBar: AegisStatusBar | undefined
@@ -41,7 +42,7 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
   stage2 = new Stage2Service({ modelDir: context.asAbsolutePath('models') }, log, () => config.get().stage2Enabled)
   const stage2Service = stage2
   context.subscriptions.push(stage2.onDidChangeState((s) => statusBar?.setStage2(s)))
-  const suppressions = new SuppressionStore(workspaceRootFor, (message, detail) => {
+  const suppressions = new SuppressionStore(suppressionRootFor, (message, detail) => {
     log.warn(`${message} ${detail}`)
     void vscode.window.showWarningMessage(`Aegis: ${message}`)
   })
@@ -55,7 +56,20 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
   const rescanOpen = (): void => {
     for (const document of vscode.workspace.textDocuments) void provider.scanDocument(document, { force: true })
   }
-  const fingerprintWatcher = vscode.workspace.createFileSystemWatcher('**/{.aegis-baseline.json,.aegis/allowlist.json}')
+  // Inside the workspace, and at the repository root when only a subfolder is open.
+  const fingerprintGlob = '{.aegis-baseline.json,.aegis/allowlist.json}'
+  const outerRoots = new Set(
+    (vscode.workspace.workspaceFolders ?? [])
+      .map((f) => ({ folder: f.uri.fsPath, root: suppressionRootFor(path.join(f.uri.fsPath, 'x')) }))
+      .filter((x) => x.root !== undefined && x.root !== x.folder)
+      .map((x) => x.root as string)
+  )
+  const fingerprintWatchers = [
+    vscode.workspace.createFileSystemWatcher(`**/${fingerprintGlob}`),
+    ...[...outerRoots].map((root) =>
+      vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(root), fingerprintGlob))
+    ),
+  ]
   const report = (err: unknown): void => {
     log.error('command failed', err)
     void vscode.window.showErrorMessage(`Aegis: ${notificationText((err as Error).message)}`)
@@ -66,10 +80,7 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
   context.subscriptions.push(
     log,
     history,
-    fingerprintWatcher,
-    fingerprintWatcher.onDidChange(rescanOpen),
-    fingerprintWatcher.onDidCreate(rescanOpen),
-    fingerprintWatcher.onDidDelete(rescanOpen),
+    ...fingerprintWatchers.flatMap((w) => [w, w.onDidChange(rescanOpen), w.onDidCreate(rescanOpen), w.onDidDelete(rescanOpen)]),
     vscode.languages.registerCodeActionsProvider({ scheme: 'file' }, new SecretCodeActionProvider(), {
       providedCodeActionKinds: SecretCodeActionProvider.kinds,
     }),
@@ -158,7 +169,7 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
     vscode.languages.registerHoverProvider({ scheme: 'file' }, new SecretsHoverProvider(diagnosticsProvider)),
     vscode.workspace.onDidOpenTextDocument((document) => void diagnosticsProvider?.scanDocument(document)),
     vscode.workspace.onDidSaveTextDocument((document) => void diagnosticsProvider?.scanDocument(document)),
-    vscode.workspace.onDidCloseTextDocument((document) => diagnosticsProvider?.clear(document.uri)),
+    vscode.workspace.onDidCloseTextDocument((document) => void diagnosticsProvider?.documentClosed(document.uri)),
     vscode.window.onDidChangeActiveTextEditor((editor) => {
       if (editor) void diagnosticsProvider?.scanDocument(editor.document)
     })

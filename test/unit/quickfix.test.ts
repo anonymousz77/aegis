@@ -5,6 +5,7 @@ import {
   appendGitignore,
   dotenvKeys,
   envAccess,
+  envReplacement,
   envVarName,
   gitignoreCoversEnv,
   literalSpan,
@@ -84,6 +85,44 @@ describe('literalSpan', () => {
   })
 })
 
+describe('envReplacement', () => {
+  const apply = (lang: string, line: string): string | null => {
+    const s = line.indexOf(KEY)
+    const r = envReplacement(lang, line, s, s + KEY.length, 'K')
+    return r && line.slice(0, r.start) + r.text + line.slice(r.end)
+  }
+
+  it('replaces a whole literal together with its prefix', () => {
+    expect(apply('typescript', `const k = "${KEY}"`)).toBe('const k = process.env.K')
+    expect(apply('python', `k = r"${KEY}"`)).toBe('k = os.environ["K"]')
+    expect(apply('python', `k = f'${KEY}'`)).toBe('k = os.environ["K"]')
+    expect(apply('csharp', `var k = @"${KEY}";`)).toBe('var k = Environment.GetEnvironmentVariable("K");')
+  })
+
+  it.each([
+    ['python', `k = b"${KEY}"`, 'a str is not bytes'],
+    ['python', `k = """${KEY}"""`, 'triple quotes'],
+    ['typescriptreact', `<Api apiKey="${KEY}" />`, 'JSX attribute'],
+    ['javascript', `  apiKey="${KEY}"`, 'JSX attribute on its own line'],
+    ['typescript', `const m = { "${KEY}": 1 }`, 'object key'],
+    ['typescript', 'const k = tag`' + KEY + '`', 'tagged template'],
+    ['go', `const key = "${KEY}"`, 'Go constant'],
+    ['rust', `static KEY: &str = "${KEY}";`, 'Rust static'],
+    ['csharp', `private const string Key = "${KEY}";`, 'C# constant'],
+    ['java', `@Value("${KEY}")`, 'Java annotation'],
+    ['typescript', `const url = "https://u:${KEY}@h"`, 'embedded in a larger string'],
+  ])('offers nothing where the result would not compile: %s %s (%s)', (lang, line) => {
+    expect(apply(lang, line)).toBeNull()
+  })
+
+  it('follows shell quoting', () => {
+    expect(apply('shellscript', `export K=${KEY}`)).toBe('export K="${K}"')
+    expect(apply('shellscript', `K='${KEY}'`)).toBe('K="${K}"')
+    expect(apply('shellscript', `curl -H "Authorization: Bearer ${KEY}"`)).toBe('curl -H "Authorization: Bearer ${K}"')
+    expect(apply('shellscript', `curl -H 'Authorization: Bearer ${KEY}'`)).toBeNull()
+  })
+})
+
 describe('allowNextLineComment', () => {
   it.each([
     ['typescript', '  ', '  // aegis-allow-next-line'],
@@ -144,5 +183,8 @@ describe('pythonImportOsLine', () => {
     expect(pythonImportOsLine('x = 1\n')).toBe(0)
     expect(pythonImportOsLine('#!/usr/bin/env python\nx = 1\n')).toBe(1)
     expect(pythonImportOsLine('#!/usr/bin/env python\nfrom __future__ import annotations\nx = 1\n')).toBe(2)
+    // An import inside a function does not bind the name at module level.
+    expect(pythonImportOsLine('def f():\n    import os\nk = 1\n')).toBe(0)
+    expect(pythonImportOsLine('from __future__ import (\n    annotations,\n)\nx = 1\n')).toBe(3)
   })
 })
