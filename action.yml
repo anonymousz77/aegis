@@ -1,0 +1,115 @@
+name: Aegis secret scan
+description: Offline secret scanning (vendor rules plus an on-device classifier) with SARIF upload to GitHub code scanning.
+author: anonymousz77
+branding:
+  icon: shield
+  color: green
+
+inputs:
+  path:
+    description: Space-separated paths to scan, relative to the repository root.
+    default: '.'
+  mode:
+    description: '"files" scans the checked-out tree; "history" scans every line ever added (needs fetch-depth: 0).'
+    default: files
+  since:
+    description: With mode "history", only commits after this date (git --since syntax).
+    default: ''
+  fail-on:
+    description: Fail the job when a finding is at or above this severity (low, medium, high, never).
+    default: high
+  baseline:
+    description: Baseline file. Empty uses .aegis-baseline.json when it exists.
+    default: ''
+  sarif-file:
+    description: Where to write the SARIF report.
+    default: aegis.sarif
+  upload-sarif:
+    description: Upload the report to GitHub code scanning (needs the security-events write permission).
+    default: 'true'
+  version:
+    description: Version of the aegis-secretscan npm package to run. Defaults to the one released with this action, so pinning the action pins the scanner; "latest" opts out.
+    default: '0.0.1'
+  cli:
+    description: Path to a local aegis.cjs to run instead of the npm package (used to test unreleased builds).
+    default: ''
+
+outputs:
+  sarif-file:
+    description: Path of the SARIF report.
+    value: ${{ inputs.sarif-file }}
+  exit-code:
+    description: 'CLI exit code: 0 clean, 1 findings at or above fail-on, 2 error.'
+    value: ${{ steps.scan.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - name: Run Aegis
+      id: scan
+      shell: bash
+      # Inputs reach the script only through the environment, never through
+      # expression interpolation inside `run`, so they cannot inject shell code.
+      env:
+        AEGIS_PATH: ${{ inputs.path }}
+        AEGIS_MODE: ${{ inputs.mode }}
+        AEGIS_SINCE: ${{ inputs.since }}
+        AEGIS_FAIL_ON: ${{ inputs.fail-on }}
+        AEGIS_BASELINE: ${{ inputs.baseline }}
+        AEGIS_SARIF: ${{ inputs.sarif-file }}
+        AEGIS_VERSION: ${{ inputs.version }}
+        AEGIS_CLI: ${{ inputs.cli }}
+      run: |
+        set -euo pipefail
+        if [ -n "$AEGIS_CLI" ]; then
+          cmd=(node "$AEGIS_CLI")
+        else
+          if ! [[ "$AEGIS_VERSION" =~ ^(latest|[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?)$ ]]; then
+            echo "::error::version must be 'latest' or an exact semver version"; exit 2
+          fi
+          # Installed outside the workspace from the public registry, scripts off: the scanned
+          # repository's node_modules, .npmrc or package.json cannot substitute the scanner.
+          tool_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/aegis-cli.XXXXXX")"
+          (cd "$tool_dir" && npm install --silent --no-audit --no-fund --ignore-scripts \
+            --registry=https://registry.npmjs.org/ "aegis-secretscan@$AEGIS_VERSION")
+          cmd=(node "$tool_dir/node_modules/aegis-secretscan/dist/aegis.cjs")
+        fi
+        args=(scan --format sarif --output "$AEGIS_SARIF" --fail-on "$AEGIS_FAIL_ON")
+        case "$AEGIS_MODE" in
+          files) ;;
+          history)
+            # A shallow clone (actions/checkout defaults to depth 1) would silently scan one commit.
+            if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+              echo "::error::mode 'history' needs the full history: set 'fetch-depth: 0' on actions/checkout"; exit 2
+            fi
+            args+=(--history)
+            if [ -n "$AEGIS_SINCE" ]; then args+=(--since "$AEGIS_SINCE"); fi
+            ;;
+          *) echo "::error::mode must be 'files' or 'history'"; exit 2 ;;
+        esac
+        if [ -n "$AEGIS_BASELINE" ]; then args+=(--baseline "$AEGIS_BASELINE"); fi
+        # Split on any whitespace, newlines included (a multi-line input must not drop paths).
+        read -r -d '' -a paths <<< "$AEGIS_PATH" || true
+        if [ "${#paths[@]}" -eq 0 ]; then paths=(.); fi
+        set +e
+        "${cmd[@]}" "${args[@]}" -- "${paths[@]}"
+        code=$?
+        set -e
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        if [ "$code" -ge 2 ]; then exit "$code"; fi
+
+    - name: Upload SARIF to code scanning
+      if: ${{ inputs.upload-sarif == 'true' && steps.scan.outputs.exit-code != '' && steps.scan.outputs.exit-code != '2' }}
+      uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: ${{ inputs.sarif-file }}
+        category: aegis
+
+    - name: Fail on findings
+      if: ${{ steps.scan.outputs.exit-code == '1' }}
+      shell: bash
+      env:
+        AEGIS_FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        echo "::error::Aegis found secrets at or above severity '$AEGIS_FAIL_ON'. See the code scanning alerts or the SARIF report."
+        exit 1
