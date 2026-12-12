@@ -1,0 +1,157 @@
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from aegis_ml.dataset import Data, assemble, check_no_leakage, subset
+from aegis_ml.models import design_matrix, vendor_identity_columns
+
+
+def make_data(neg_splits: dict[str, list[str]]) -> Data:
+    rows = []
+    for repo, splits in neg_splits.items():
+        for s in splits:
+            rows.append(
+                {
+                    "split": s,
+                    "label": 0,
+                    "family": "negative",
+                    "set": "negative",
+                    "group": repo,
+                    "rule": 0,
+                    "pfx": "abcd",
+                    "x0": 0.0,
+                }
+            )
+    rows += [
+        {
+            "split": "train",
+            "label": 1,
+            "family": "vcs",
+            "set": "provider",
+            "group": "p1",
+            "rule": 1,
+            "pfx": "ghp_",
+            "x0": 1.0,
+        },
+        {
+            "split": "train",
+            "label": 1,
+            "family": "chat",
+            "set": "provider",
+            "group": "p2",
+            "rule": 0,
+            "pfx": "xoxb",
+            "x0": 1.0,
+        },
+        {
+            "split": "train",
+            "label": 1,
+            "family": "novel",
+            "set": "novel_aug",
+            "group": "p3",
+            "rule": 0,
+            "pfx": "qqq_",
+            "x0": 1.0,
+        },
+        {
+            "split": "test",
+            "label": 1,
+            "family": "chat",
+            "set": "provider",
+            "group": "p4",
+            "rule": 0,
+            "pfx": "xoxp",
+            "x0": 1.0,
+        },
+    ]
+    df = pd.DataFrame(rows)
+    return Data(["f0"], df, pd.DataFrame(), {"train": 1, "val": 1, "test": 1}, {"train": 1, "val": 1, "test": 1})
+
+
+def test_leakage_check_accepts_clean_splits() -> None:
+    data = make_data({"a/a": ["train"], "b/b": ["test"]})
+    hosts = pd.DataFrame({"host_repo": ["a/a", None, "b/b"], "split": ["train", "val", "test"]})
+    check_no_leakage(data, hosts)
+
+
+def test_leakage_check_rejects_repo_in_two_splits() -> None:
+    data = make_data({"a/a": ["train", "test"]})
+    with pytest.raises(AssertionError, match="more than one split"):
+        check_no_leakage(data, pd.DataFrame({"host_repo": [], "split": []}))
+
+
+def test_leakage_check_rejects_positive_hosted_in_other_split() -> None:
+    data = make_data({"a/a": ["train"]})
+    with pytest.raises(AssertionError, match="another split"):
+        check_no_leakage(data, pd.DataFrame({"host_repo": ["a/a"], "split": ["test"]}))
+
+
+def test_subset_family_and_set_filters() -> None:
+    data = make_data({"a/a": ["train"], "b/b": ["test"]})
+    tr = subset(data, "train")
+    assert set(tr["set"]) == {"negative", "provider"}
+    tr_aug = subset(data, "train", sets=("provider", "novel_aug"))
+    assert "novel_aug" in set(tr_aug["set"])
+    lofo_train = subset(data, "train", exclude_family="chat")
+    assert "chat" not in set(lofo_train.loc[lofo_train["label"] == 1, "family"])
+    assert (lofo_train["label"] == 0).sum() == 1  # negatives kept
+    lofo_test = subset(data, "test", only_family="chat")
+    assert set(lofo_test.loc[lofo_test["label"] == 1, "family"]) == {"chat"}
+
+
+def test_vendor_identity_design_matrix_appends_rule_and_prefix_onehot() -> None:
+    data = make_data({"a/a": ["train"]})
+    tr = subset(data, "train")
+    vocab = vendor_identity_columns(tr)
+    X = design_matrix(tr, ["x0"], "vendor_identity", vocab)
+    assert X.shape == (len(tr), 1 + 1 + len(vocab))
+    agn = design_matrix(tr, ["x0"], "agnostic")
+    assert agn.shape == (len(tr), 1)
+    assert np.all(X[:, 0] == agn[:, 0])
+
+
+def _frames(with_rule: bool) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    neg = pd.DataFrame(
+        {
+            "repo": ["o/r", "o/r"],
+            "split": ["train", "train"],
+            "origin": ["string", "assignment"],
+            "s1": [-1, -1],
+            "pfx": ["abcd", "efgh"],
+            "x0": [0.1, 0.2],
+        }
+    )
+    if with_rule:
+        neg["rule"] = 0
+    pos = pd.DataFrame(
+        {
+            "id": ["p1", "p2"],
+            "kind": ["cand", "miss"],
+            "split": ["train", "train"],
+            "family": ["vcs", "vcs"],
+            "format": ["github_pat", "github_pat"],
+            "set": ["provider", "provider"],
+            "origin": ["string", None],
+            "rule": [1, 0],
+            "s1": [2, -1],
+            "pfx": ["ghp_", None],
+            "x0": [0.9, None],
+        }
+    )
+    files = pd.DataFrame({"split": ["train"], "bytes": [100]})
+    return neg, pos, files
+
+
+def test_assemble_keeps_rule_as_an_integer_flag() -> None:
+    data = assemble(*_frames(with_rule=True), names=["f0"])
+    assert data.cands["rule"].tolist() == [0, 0, 1]
+    assert not data.cands["rule"].isna().any()
+
+
+def test_assemble_rejects_candidates_with_missing_model_inputs() -> None:
+    # A missing column would become NaN for one class only: a perfect label leak
+    # for NaN-aware learners and a wrong `rule` flag in the end-to-end metrics.
+    with pytest.raises(ValueError, match="rule"):
+        assemble(*_frames(with_rule=False), names=["f0"])

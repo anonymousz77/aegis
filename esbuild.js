@@ -28,6 +28,12 @@ const bundles = {
     entryPoints: ['src/workers/inference.worker.ts'],
     outfile: 'out/workers/inference.worker.js',
   },
+  featurize: {
+    ...sharedOptions,
+    entryPoints: ['src/ml/featurize.ts'],
+    outfile: 'out/ml/featurize.cjs',
+    external: [],
+  },
   downloadModel: {
     ...sharedOptions,
     entryPoints: ['src/tools/downloadModel.ts'],

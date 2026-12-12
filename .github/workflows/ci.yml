@@ -50,3 +50,34 @@ jobs:
           name: aegis-vsix
           path: '*.vsix'
           if-no-files-found: error
+
+  ml:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ml
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: '3.11'
+          enable-cache: true
+          cache-dependency-glob: ml/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Format
+        run: uv run ruff format --check .
+
+      - name: Typecheck
+        run: uv run mypy aegis_ml
+
+      - name: Test
+        run: uv run pytest -q
