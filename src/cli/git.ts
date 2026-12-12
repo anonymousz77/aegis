@@ -252,6 +252,11 @@ export function streamHistory(root: string, opts: HistoryOptions, onFile: (f: Fi
   })
 }
 
+/** True for a shallow clone, whose history scan cannot see the omitted commits. */
+export async function isShallow(root: string): Promise<boolean> {
+  return (await text(root, ['rev-parse', '--is-shallow-repository'])).trim() === 'true'
+}
+
 /** `git rev-list --count HEAD`, for progress reporting. */
 export async function commitCount(root: string, since?: string): Promise<number> {
   const out = await text(root, ['rev-list', '--count', ...(since ? [`--since=${since}`] : []), 'HEAD'])

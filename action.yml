@@ -64,23 +64,33 @@ runs:
         if [ -n "$AEGIS_CLI" ]; then
           cmd=(node "$AEGIS_CLI")
         else
-          case "$AEGIS_VERSION" in
-            latest|[0-9]*) ;;
-            *) echo "::error::version must be 'latest' or a semver version"; exit 2 ;;
-          esac
-          cmd=(npx --yes "aegis-secretscan@$AEGIS_VERSION")
+          if ! [[ "$AEGIS_VERSION" =~ ^(latest|[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?)$ ]]; then
+            echo "::error::version must be 'latest' or an exact semver version"; exit 2
+          fi
+          # Installed outside the workspace from the public registry, scripts off: the scanned
+          # repository's node_modules, .npmrc or package.json cannot substitute the scanner.
+          tool_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/aegis-cli.XXXXXX")"
+          (cd "$tool_dir" && npm install --silent --no-audit --no-fund --ignore-scripts \
+            --registry=https://registry.npmjs.org/ "aegis-secretscan@$AEGIS_VERSION")
+          cmd=(node "$tool_dir/node_modules/aegis-secretscan/dist/aegis.cjs")
         fi
         args=(scan --format sarif --output "$AEGIS_SARIF" --fail-on "$AEGIS_FAIL_ON")
         case "$AEGIS_MODE" in
           files) ;;
           history)
+            # A shallow clone (actions/checkout defaults to depth 1) would silently scan one commit.
+            if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+              echo "::error::mode 'history' needs the full history: set 'fetch-depth: 0' on actions/checkout"; exit 2
+            fi
             args+=(--history)
             if [ -n "$AEGIS_SINCE" ]; then args+=(--since "$AEGIS_SINCE"); fi
             ;;
           *) echo "::error::mode must be 'files' or 'history'"; exit 2 ;;
         esac
         if [ -n "$AEGIS_BASELINE" ]; then args+=(--baseline "$AEGIS_BASELINE"); fi
-        read -r -a paths <<< "$AEGIS_PATH"
+        # Split on any whitespace, newlines included (a multi-line input must not drop paths).
+        read -r -d '' -a paths <<< "$AEGIS_PATH" || true
+        if [ "${#paths[@]}" -eq 0 ]; then paths=(.); fi
         set +e
         "${cmd[@]}" "${args[@]}" -- "${paths[@]}"
         code=$?

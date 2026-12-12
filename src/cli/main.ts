@@ -18,7 +18,7 @@ import { BaselineError, buildBaseline, parseBaseline, serializeBaseline, type Ba
 import { sha256Hex, utf8 } from '../core/hash'
 import type { Stage2Model } from '../core/secrets/stage2'
 import { createEngine, meetsThreshold, type CliFinding, type Engine, type FailOn, type Suppressed } from './engine'
-import { GitError, gitCommonDir, hooksDir, listFiles, repoRoot, rootCommit, stagedAddedLines, stagedBlob, stagedFiles, streamHistory } from './git'
+import { GitError, gitCommonDir, hooksDir, isShallow, listFiles, repoRoot, rootCommit, stagedAddedLines, stagedBlob, stagedFiles, streamHistory } from './git'
 import { writeFileAtomic } from './fsutil'
 import { installHook, uninstallHook } from './hook'
 import { formatReport, safe, type OutputFormat, type ReportData, type Stage2Status } from './report'
@@ -140,7 +140,13 @@ async function scanCommand(args: readonly string[], io: CliIo): Promise<number> 
   let result: ScanTotals
   if (values.history) {
     if (!ctx.isRepo) throw new UsageError('--history needs a git repository')
+    if (await isShallow(ctx.root)) {
+      io.stderr(
+        'aegis: warning: this is a shallow clone; commits before the clone depth are not scanned (fetch the full history, e.g. fetch-depth: 0)\n'
+      )
+    }
     result = await scanHistory(ctx, engine, values.since, verbose)
+    if (result.commits === 0) io.stderr('aegis: warning: no commits matched; nothing was scanned\n')
   } else if (values.staged) {
     if (!ctx.isRepo) throw new UsageError('--staged needs a git repository')
     result = await scanStaged(ctx, engine, maxFileSize, verbose)

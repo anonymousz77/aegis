@@ -111,6 +111,22 @@ describe('aegis scan', () => {
     expect(r.out).not.toContain('src/app.ts:1:')
   })
 
+  it('--history warns when the clone is shallow (older commits are not scanned)', async () => {
+    write('src/app.ts', 'export const token = process.env.TOKEN\n')
+    git('commit', '-q', '-am', 'remove secret')
+    const shallow = fs.realpathSync(fs.mkdtempSync(path.join(process.cwd(), '.vitest-tmp', 'shallow-')))
+    try {
+      fs.rmSync(shallow, { recursive: true })
+      execFileSync('git', ['clone', '-q', '--depth', '1', `file://${repo.split(path.sep).join('/')}`, shallow])
+      let err = ''
+      const code = await main(['scan', '--history'], { cwd: shallow, stdout: () => undefined, stderr: (s) => (err += s), color: false, env: {} })
+      expect(code).toBe(0)
+      expect(err).toMatch(/shallow clone/)
+    } finally {
+      fs.rmSync(shallow, { recursive: true, force: true })
+    }
+  })
+
   it('--history finds a secret that was later removed', async () => {
     write('src/app.ts', 'export const token = process.env.TOKEN\n')
     git('commit', '-q', '-am', 'remove secret')

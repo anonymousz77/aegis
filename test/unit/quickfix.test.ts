@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest'
+import {
+  allowNextLineComment,
+  appendDotenv,
+  appendGitignore,
+  dotenvKeys,
+  envAccess,
+  envVarName,
+  gitignoreCoversEnv,
+  literalSpan,
+  pythonImportOsLine,
+  toEnvName,
+} from '../../src/extension/quickfix'
+
+const KEY = ['sk', '_live_', 'Q'.repeat(24)].join('')
+
+describe('toEnvName', () => {
+  it.each([
+    ['stripeKey', 'STRIPE_KEY'],
+    ['stripeAPIKey', 'STRIPE_API_KEY'],
+    ['api-key', 'API_KEY'],
+    ['DB_PASSWORD', 'DB_PASSWORD'],
+    ['config.github.token', 'TOKEN'],
+    ['x', 'X'],
+    ['2fa', '_2FA'],
+  ])('%s → %s', (id, name) => {
+    expect(toEnvName(id)).toBe(name)
+  })
+})
+
+describe('envVarName', () => {
+  it('derives the name from the identifier the literal is assigned to', () => {
+    const line = `const stripeKey = "${KEY}"`
+    expect(envVarName(line, line.indexOf(KEY), new Set())).toBe('STRIPE_KEY')
+    const py = `    settings['githubToken'] = '${KEY}'`
+    expect(envVarName(py, py.indexOf(KEY), new Set())).toBe('GITHUB_TOKEN')
+    const obj = `  apiKey: "${KEY}",`
+    expect(envVarName(obj, obj.indexOf(KEY), new Set())).toBe('API_KEY')
+    const go = `var slackToken string = "${KEY}"`
+    expect(envVarName(go, go.indexOf(KEY), new Set())).toBe('SLACK_TOKEN')
+  })
+
+  it('falls back to a generic name and keeps names unique', () => {
+    const call = `connect("${KEY}")`
+    expect(envVarName(call, call.indexOf(KEY), new Set())).toBe('AEGIS_SECRET')
+    const line = `const stripeKey = "${KEY}"`
+    expect(envVarName(line, line.indexOf(KEY), new Set(['STRIPE_KEY', 'STRIPE_KEY_2']))).toBe('STRIPE_KEY_3')
+  })
+})
+
+describe('envAccess', () => {
+  it.each([
+    ['typescript', 'process.env.STRIPE_KEY'],
+    ['javascriptreact', 'process.env.STRIPE_KEY'],
+    ['python', 'os.environ["STRIPE_KEY"]'],
+    ['go', 'os.Getenv("STRIPE_KEY")'],
+    ['java', 'System.getenv("STRIPE_KEY")'],
+    ['kotlin', 'System.getenv("STRIPE_KEY")'],
+    ['ruby', 'ENV["STRIPE_KEY"]'],
+    ['rust', 'std::env::var("STRIPE_KEY").expect("STRIPE_KEY must be set")'],
+    ['csharp', 'Environment.GetEnvironmentVariable("STRIPE_KEY")'],
+    ['php', "getenv('STRIPE_KEY')"],
+    ['shellscript', '"${STRIPE_KEY}"'],
+  ])('%s', (lang, expected) => {
+    expect(envAccess(lang, 'STRIPE_KEY')).toBe(expected)
+  })
+
+  it('offers nothing for data formats', () => {
+    for (const lang of ['json', 'yaml', 'dotenv', 'properties', 'plaintext']) expect(envAccess(lang, 'X')).toBeNull()
+  })
+})
+
+describe('literalSpan', () => {
+  it('widens the token to its enclosing quotes when it is the whole literal', () => {
+    const line = `const k = "${KEY}"`
+    const s = line.indexOf(KEY)
+    expect(literalSpan(line, s, s + KEY.length)).toEqual({ start: s - 1, end: s + KEY.length + 1 })
+  })
+
+  it('keeps the token when it is only part of a literal', () => {
+    const line = `const url = "https://user:${KEY}@host"`
+    const s = line.indexOf(KEY)
+    expect(literalSpan(line, s, s + KEY.length)).toBeNull()
+  })
+})
+
+describe('allowNextLineComment', () => {
+  it.each([
+    ['typescript', '  ', '  // aegis-allow-next-line'],
+    ['python', '', '# aegis-allow-next-line'],
+    ['sql', '', '-- aegis-allow-next-line'],
+    ['html', '\t', '\t<!-- aegis-allow-next-line -->'],
+    ['dotenv', '', '# aegis-allow-next-line'],
+    ['yaml', '    ', '    # aegis-allow-next-line'],
+  ])('%s', (lang, indent, expected) => {
+    expect(allowNextLineComment(lang, indent)).toBe(expected)
+  })
+
+  it('returns null where the format has no comments', () => {
+    expect(allowNextLineComment('json', '')).toBeNull()
+  })
+})
+
+describe('.env and .gitignore edits', () => {
+  it('appends a variable, quoting values that need it', () => {
+    expect(appendDotenv(null, 'A', 'plain')).toBe('A=plain\n')
+    expect(appendDotenv('X=1', 'A', 'has space#hash')).toBe('X=1\nA="has space#hash"\n')
+    expect(appendDotenv('X=1\n', 'A', 'q"uote')).toBe('X=1\nA="q\\"uote"\n')
+  })
+
+  it('reads existing keys, ignoring comments and export prefixes', () => {
+    expect(dotenvKeys('# c\nA=1\nexport B=2\n  C = 3\n')).toEqual(new Set(['A', 'B', 'C']))
+  })
+
+  it('knows when .env is already ignored', () => {
+    expect(gitignoreCoversEnv('node_modules/\n.env\n')).toBe(true)
+    expect(gitignoreCoversEnv('/.env')).toBe(true)
+    expect(gitignoreCoversEnv('.env*')).toBe(true)
+    expect(gitignoreCoversEnv('*.env')).toBe(false) // matches "x.env", not ".env" on every git version
+    expect(gitignoreCoversEnv('.envrc\n# .env\n')).toBe(false)
+    expect(appendGitignore('dist')).toBe('dist\n.env\n')
+    expect(appendGitignore(null)).toBe('.env\n')
+  })
+})
+
+describe('pythonImportOsLine', () => {
+  it('returns where to add "import os", or null when os is already imported', () => {
+    expect(pythonImportOsLine('import os\nx = 1\n')).toBeNull()
+    expect(pythonImportOsLine('from os import environ\n')).toBe(0)
+    expect(pythonImportOsLine('x = 1\n')).toBe(0)
+    expect(pythonImportOsLine('#!/usr/bin/env python\nx = 1\n')).toBe(1)
+    expect(pythonImportOsLine('#!/usr/bin/env python\nfrom __future__ import annotations\nx = 1\n')).toBe(2)
+  })
+})
