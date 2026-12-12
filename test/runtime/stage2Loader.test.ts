@@ -11,6 +11,7 @@ import {
   Stage2LoadError,
   type OrtBackend,
   type OrtModule,
+  type OrtSession,
 } from '../../src/runtime/stage2Loader'
 
 const FIXTURES = path.join(__dirname, '..', 'fixtures', 'stage2')
@@ -114,6 +115,33 @@ describe('stage-2 loader', () => {
     await expect(loadStage2({ modelDir: dir, expectedSha256: null, loadModule })).rejects.toThrow(
       /native: native unavailable; wasm: wasm unavailable/
     )
+  })
+
+  it('releases a session whose probe inference fails before trying the next backend', async () => {
+    writeModel(dir, tiny)
+    const released: OrtBackend[] = []
+    const loadModule = (b: OrtBackend): OrtModule => {
+      const real = defaultLoadModule('native')
+      return {
+        ...real,
+        InferenceSession: {
+          async create(model: Uint8Array): Promise<OrtSession> {
+            const session = await real.InferenceSession.create(model)
+            return {
+              inputNames: session.inputNames,
+              outputNames: session.outputNames,
+              run: async () => Promise.reject(new Error(`${b} probe failed`)),
+              release: async (): Promise<void> => {
+                released.push(b)
+                await session.release?.()
+              },
+            }
+          },
+        },
+      }
+    }
+    await expect(loadStage2({ modelDir: dir, expectedSha256: null, loadModule })).rejects.toThrow(/native probe failed/)
+    expect(released).toEqual(['native', 'wasm'])
   })
 
   it('checks the declared input/output names and the feature buffer size', async () => {
