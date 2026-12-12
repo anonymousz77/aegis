@@ -44,3 +44,5 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# aegis_ml is not installed (tool.uv package = false); import it from the project root.
+pythonpath = ["."]

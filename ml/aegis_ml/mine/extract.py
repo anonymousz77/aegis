@@ -290,6 +290,7 @@ def main(argv: list[str] | None = None) -> int:
                 "start": row["start"],
                 "end": row["end"],
                 "origin": row["origin"],
+                "rule": 0,  # rule-overlapping candidates were dropped above
                 "s1": row["s1"],
                 "pfx": row["pfx"],
                 "tok": row["tok"],

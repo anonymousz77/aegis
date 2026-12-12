@@ -20,6 +20,7 @@ export class SecretsDiagnosticProvider implements vscode.Disposable {
   private readonly scannedVersion = new Map<string, number>()
   /** Latest scan request per URI; results of superseded scans are dropped. */
   private readonly generation = new Map<string, number>()
+  private scanSeq = 0
 
   constructor(
     private readonly config: ConfigService,
@@ -35,6 +36,11 @@ export class SecretsDiagnosticProvider implements vscode.Disposable {
     if (!opts.force && typeof document.version === 'number' && this.scannedVersion.get(key) === document.version) return
     if (typeof document.version === 'number') this.scannedVersion.set(key, document.version)
 
+    // Every scan takes a number from one counter, so an in-flight result is dropped
+    // after any newer scan, an oversized edit, or a close-and-reopen of the document.
+    const gen = ++this.scanSeq
+    this.generation.set(key, gen)
+
     const text = document.getText()
     if (text.length > MAX_FILE_SIZE_BYTES) {
       this.collection.set(document.uri, undefined)
@@ -42,8 +48,6 @@ export class SecretsDiagnosticProvider implements vscode.Disposable {
       return
     }
 
-    const gen = (this.generation.get(key) ?? 0) + 1
-    this.generation.set(key, gen)
     let findings: Finding[]
     try {
       findings = await scanWithStage2(text, { filePath: document.uri.fsPath }, await this.stage2())

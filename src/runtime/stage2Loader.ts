@@ -128,15 +128,19 @@ export async function loadStage2(opts: LoadOptions): Promise<LoadedStage2> {
   const load = opts.loadModule ?? defaultLoadModule
   const causes: string[] = []
   for (const backend of opts.backends ?? (['native', 'wasm'] as const)) {
+    let session: OrtSession | undefined
     try {
       const ort = load(backend)
-      const session = await ort.InferenceSession.create(bytes)
+      session = await ort.InferenceSession.create(bytes)
       const scorer = scorerFromSession(ort, session, meta)
       // One probe row proves the backend can actually execute the graph.
       await scorer.scoreRaw(new Float32Array(FEATURE_COUNT), 1)
-      return { meta, scorer, backend, dispose: async () => session.release?.() }
+      const accepted = session
+      return { meta, scorer, backend, dispose: async () => accepted.release?.() }
     } catch (err) {
       causes.push(`${backend}: ${(err as Error).message}`)
+      // A session that was created but cannot be used must not keep its native memory.
+      await session?.release?.().catch(() => undefined)
     }
   }
   throw new Stage2LoadError('no ONNX Runtime backend could run the stage-2 model', causes)

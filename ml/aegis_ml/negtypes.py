@@ -10,7 +10,9 @@ _INTEGRITY = re.compile(r"^(sha(1|256|384|512)|md5)-[A-Za-z0-9+/=]+$")
 _B64 = re.compile(r"^[A-Za-z0-9+/]+={0,2}$")
 _JWT = re.compile(r"^ey[A-Za-z0-9_-]+\.ey[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$")
 _VERSION = re.compile(r"^v?\d+(\.\d+){1,3}([-+][\w.]+)?$")
-_WORDY = re.compile(r"^[A-Za-z][a-z]+([A-Z_.\-/]?[A-Za-z][a-z]+)+[0-9]*$")
+# Every repetition must start with an upper-case letter or a separator, so a run of
+# lower-case letters can be split only one way (no catastrophic backtracking).
+_WORDY = re.compile(r"^[A-Za-z][a-z]+(?:[_.\-/]?[A-Z][a-z]+|[_.\-/][a-z]+)+[0-9]*$")
 
 TYPES = (
     "uuid",
