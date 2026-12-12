@@ -30,7 +30,11 @@ export class DiffParser {
   private lines: AddedLine[] = []
   private next = 0
 
-  constructor(private readonly emit: (f: FileAdditions) => void) {}
+  /** `emitEmpty`: also report files whose diff adds no lines (removals, mode changes). */
+  constructor(
+    private readonly emit: (f: FileAdditions) => void,
+    private readonly opts: { emitEmpty?: boolean } = {}
+  ) {}
 
   push(raw: string): void {
     if (raw.startsWith(COMMIT_MARKER)) {
@@ -80,7 +84,7 @@ export class DiffParser {
   }
 
   private flush(): void {
-    if (this.file !== null && this.lines.length > 0) {
+    if (this.file !== null && (this.lines.length > 0 || this.opts.emitEmpty)) {
       const out: FileAdditions = { file: this.file, lines: this.lines }
       if (this.commit !== undefined) out.commit = this.commit
       this.emit(out)
@@ -91,14 +95,20 @@ export class DiffParser {
   }
 }
 
-/** Added line numbers per file for a single (staged) diff. */
+/**
+ * Added line numbers per file for a single (staged) diff. Every file the diff
+ * describes is present, with an empty set when it only removes lines.
+ */
 export function addedLinesByFile(diff: string): Map<string, Set<number>> {
   const out = new Map<string, Set<number>>()
-  const parser = new DiffParser((f) => {
-    const set = out.get(f.file) ?? new Set<number>()
-    for (const l of f.lines) set.add(l.line)
-    out.set(f.file, set)
-  })
+  const parser = new DiffParser(
+    (f) => {
+      const set = out.get(f.file) ?? new Set<number>()
+      for (const l of f.lines) set.add(l.line)
+      out.set(f.file, set)
+    },
+    { emitEmpty: true }
+  )
   for (const line of diff.split('\n')) parser.push(line)
   parser.end()
   return out

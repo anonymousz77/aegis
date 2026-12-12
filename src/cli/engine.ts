@@ -70,7 +70,7 @@ export function createEngine(opts: EngineOptions): Engine {
   let stage2 = opts.stage2 ?? null
 
   return {
-    async scanText(text, file, scanOpts = {}) {
+    async scanText(text, file, scanOpts = {}): Promise<TextScanResult> {
       let raw
       try {
         raw = await scanWithStage2(text, { filePath: file }, stage2)

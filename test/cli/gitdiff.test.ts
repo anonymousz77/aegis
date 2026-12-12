@@ -105,4 +105,9 @@ describe('addedLinesByFile', () => {
       ])
     )
   })
+
+  it('lists files whose staged change only removes lines, with no added lines', () => {
+    const diff = ['diff --git a/c.ts b/c.ts', '--- a/c.ts', '+++ b/c.ts', '@@ -3 +2,0 @@', '-gone'].join('\n')
+    expect(addedLinesByFile(diff)).toEqual(new Map([['c.ts', new Set()]]))
+  })
 })

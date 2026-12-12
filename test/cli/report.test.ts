@@ -61,4 +61,13 @@ describe('formatReport', () => {
     expect(parsed.runs[0].results).toHaveLength(2)
     expect(parsed.runs[0].tool.driver.semanticVersion).toBe('0.3.0')
   })
+
+  it('text: escapes control characters from repository-controlled fields', () => {
+    const evil = 'src/\u001b[2J\u001b]8;;http://x\u0007a\r\nfake.ts'
+    const out = formatReport(data([finding({ file: evil })]), 'text', { color: false })
+    // eslint-disable-next-line no-control-regex
+    expect(out).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/)
+    expect(out.split('\n')).toHaveLength(3) // one finding line, the summary, the final newline
+    expect(out).toContain('src/\\x1b[2J')
+  })
 })

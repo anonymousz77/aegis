@@ -1,0 +1,175 @@
+import { execFileSync } from 'node:child_process'
+import * as fs from 'node:fs'
+import * as os from 'node:os'
+import * as path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { main, type CliIo } from '../../src/cli/main'
+import { parseBaseline } from '../../src/core/baseline'
+
+// Assembled from parts so no scanner (or push protection) sees a literal token.
+const PAT = ['ghp', '_', 'aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5'].join('')
+const PAT2 = ['ghp', '_', 'Zx9Yw8Vu7Ts6Rq5Po4Nm3Lk2Jh1Gf0Ed9Cb8A'].join('')
+
+let repo: string
+const git = (...args: string[]): string =>
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], { cwd: repo, encoding: 'utf8' })
+const write = (rel: string, text: string): void => {
+  fs.mkdirSync(path.dirname(path.join(repo, rel)), { recursive: true })
+  fs.writeFileSync(path.join(repo, rel), text)
+}
+
+async function run(...argv: string[]): Promise<{ code: number; out: string; err: string }> {
+  let out = ''
+  let err = ''
+  const io: CliIo = { cwd: repo, stdout: (s) => (out += s), stderr: (s) => (err += s), color: false, env: {} }
+  const code = await main(argv, io)
+  return { code, out, err }
+}
+
+beforeEach(() => {
+  fs.mkdirSync(path.join(process.cwd(), '.vitest-tmp'), { recursive: true })
+  repo = fs.realpathSync(fs.mkdtempSync(path.join(process.cwd(), '.vitest-tmp', 'cli-')))
+  git('init', '-q', '-b', 'main')
+  git('config', 'core.autocrlf', 'false')
+  write('README.md', '# demo\n')
+  write('src/app.ts', `export const token = "${PAT}"\n`)
+  git('add', '-A')
+  git('commit', '-q', '-m', 'init')
+})
+afterEach(() => fs.rmSync(repo, { recursive: true, force: true }))
+
+describe('aegis scan', () => {
+  it('reports a secret with a masked preview and exits 1', async () => {
+    const r = await run('scan')
+    expect(r.code).toBe(1)
+    expect(r.out).toContain('src/app.ts:1:23  high')
+    expect(r.out).toContain('[github-pat]')
+    expect(r.out + r.err).not.toContain(PAT)
+  })
+
+  it('exits 0 below the --fail-on threshold and with --fail-on never', async () => {
+    expect((await run('scan', '--fail-on', 'never')).code).toBe(0)
+    write('src/app.ts', 'export const x = 1\n')
+    expect((await run('scan')).code).toBe(0)
+  })
+
+  it('writes SARIF to --output and keeps stdout for the summary', async () => {
+    const r = await run('scan', '--format', 'sarif', '--output', 'out/aegis.sarif')
+    const sarif = JSON.parse(fs.readFileSync(path.join(repo, 'out', 'aegis.sarif'), 'utf8'))
+    expect(sarif.runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri).toBe('src/app.ts')
+    expect(r.err).toContain('1 finding')
+    expect(fs.readFileSync(path.join(repo, 'out', 'aegis.sarif'), 'utf8')).not.toContain(PAT)
+  })
+
+  it('limits the scan to the given paths', async () => {
+    expect((await run('scan', 'README.md')).code).toBe(0)
+  })
+
+  it('accepts existing findings via the baseline and catches new ones', async () => {
+    const created = await run('baseline', 'create')
+    expect(created.code).toBe(0)
+    const baseline = fs.readFileSync(path.join(repo, '.aegis-baseline.json'), 'utf8')
+    expect(baseline).not.toContain(PAT)
+    expect(parseBaseline(JSON.parse(baseline)).findings).toHaveLength(1)
+    expect((await run('scan')).code).toBe(0)
+
+    write('src/more.ts', `const t = "${PAT2}"\n`)
+    const again = await run('scan')
+    expect(again.code).toBe(1)
+    expect(again.out).toContain('src/more.ts')
+    expect(again.out).not.toContain('src/app.ts')
+  })
+
+  it('refuses to overwrite a baseline on create, and update keeps the salt', async () => {
+    await run('baseline', 'create')
+    const before = parseBaseline(JSON.parse(fs.readFileSync(path.join(repo, '.aegis-baseline.json'), 'utf8')))
+    const again = await run('baseline', 'create')
+    expect(again.code).toBe(2)
+    expect(again.err).toMatch(/already exists/)
+    write('src/more.ts', `const t = "${PAT2}"\n`)
+    expect((await run('baseline', 'update')).code).toBe(0)
+    const after = parseBaseline(JSON.parse(fs.readFileSync(path.join(repo, '.aegis-baseline.json'), 'utf8')))
+    expect(after.salt).toBe(before.salt)
+    expect(after.findings).toHaveLength(2)
+  })
+
+  it('rejects an invalid baseline file instead of silently ignoring it', async () => {
+    write('.aegis-baseline.json', '{"version": 9}')
+    const r = await run('scan')
+    expect(r.code).toBe(2)
+    expect(r.err).toMatch(/invalid baseline/)
+  })
+
+  it('--staged scans only lines added in the index', async () => {
+    expect((await run('scan', '--staged')).code).toBe(0) // nothing staged
+    write('src/app.ts', `export const token = "${PAT}"\nexport const other = "${PAT2}"\n`)
+    git('add', 'src/app.ts')
+    write('src/app.ts', 'unstaged edits are not scanned\n')
+    const r = await run('scan', '--staged')
+    expect(r.code).toBe(1)
+    expect(r.out).toContain('src/app.ts:2:')
+    expect(r.out).not.toContain('src/app.ts:1:')
+  })
+
+  it('--history finds a secret that was later removed', async () => {
+    write('src/app.ts', 'export const token = process.env.TOKEN\n')
+    git('commit', '-q', '-am', 'remove secret')
+    expect((await run('scan')).code).toBe(0)
+    const r = await run('scan', '--history', '--format', 'json')
+    expect(r.code).toBe(1)
+    const parsed = JSON.parse(r.out)
+    expect(parsed.stats.commits).toBe(2)
+    expect(parsed.findings).toHaveLength(1)
+    expect(parsed.findings[0]).toMatchObject({ file: 'src/app.ts', line: 1, ruleId: 'github-pat' })
+    expect(parsed.findings[0].commit).toMatch(/^[0-9a-f]{40}$/)
+  })
+
+  it('skips binary and oversized files', async () => {
+    write('bin.dat', `\u0000\u0001${PAT}`)
+    write('big.txt', `${'x'.repeat(2048)}\n${PAT2}\n`)
+    const r = await run('scan', 'bin.dat', 'big.txt', '--max-file-size', '1024')
+    expect(r.code).toBe(0)
+  })
+
+  it('scans a directory that is not a git repository', async () => {
+    // Outside the project checkout, so no enclosing repository is found.
+    const plain = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aegis-plain-')))
+    try {
+      fs.mkdirSync(path.join(plain, 'src'))
+      fs.mkdirSync(path.join(plain, 'node_modules', 'pkg'), { recursive: true })
+      fs.writeFileSync(path.join(plain, 'src', 'app.ts'), `export const token = "${PAT}"\n`)
+      fs.writeFileSync(path.join(plain, 'node_modules', 'pkg', 'index.js'), `const t = "${PAT2}"\n`)
+      let out = ''
+      const io: CliIo = { cwd: plain, stdout: (s) => (out += s), stderr: () => undefined, color: false, env: {} }
+      const code = await main(['scan', '--format', 'json'], io)
+      expect(code).toBe(1)
+      expect(JSON.parse(out).findings.map((f: { file: string }) => f.file)).toEqual(['src/app.ts'])
+    } finally {
+      fs.rmSync(plain, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('aegis hook / version / usage', () => {
+  it('installs and removes the pre-commit hook', async () => {
+    expect((await run('hook', 'install')).code).toBe(0)
+    const hook = path.join(repo, '.git', 'hooks', 'pre-commit')
+    expect(fs.readFileSync(hook, 'utf8')).toContain('scan --staged --fail-on high')
+    expect((await run('hook', 'uninstall')).code).toBe(0)
+    expect(fs.existsSync(hook)).toBe(false)
+  })
+
+  it('prints the version', async () => {
+    const r = await run('--version')
+    expect(r.code).toBe(0)
+    expect(r.out.trim()).toMatch(/^\d+\.\d+\.\d+/)
+  })
+
+  it('exits 2 with usage on bad arguments', async () => {
+    for (const argv of [['scan', '--format', 'xml'], ['scan', '--staged', '--history'], ['frobnicate'], ['scan', '--fail-on', 'urgent']]) {
+      const r = await run(...argv)
+      expect(r.code).toBe(2)
+      expect(r.err).toMatch(/usage|aegis/i)
+    }
+  })
+})

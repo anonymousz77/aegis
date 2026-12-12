@@ -36,7 +36,8 @@ export function formatReport(data: ReportData, format: OutputFormat, opts: { col
     return JSON.stringify(doc, null, 2) + '\n'
   }
   if (format === 'sarif') {
-    return JSON.stringify(toSarif(findings, { toolVersion: data.toolVersion }), null, 2) + '\n'
+    const results = findings.map(({ line, column, ...rest }) => ({ ...rest, startLine: line, startColumn: column }))
+    return JSON.stringify(toSarif(results, { toolVersion: data.toolVersion }), null, 2) + '\n'
   }
   return formatText(findings, data, opts.color ?? false)
 }
@@ -44,11 +45,11 @@ export function formatReport(data: ReportData, format: OutputFormat, opts: { col
 function formatText(findings: CliFinding[], data: ReportData, color: boolean): string {
   const paint = (s: string, code: string): string => (color ? `${code}${s}${RESET}` : s)
   const lines = findings.map((f) => {
-    const where = `${f.commit ? `${f.commit.slice(0, 8)} ` : ''}${f.file}:${f.line}:${f.column}`
+    const where = `${f.commit ? `${safe(f.commit.slice(0, 8))} ` : ''}${safe(f.file)}:${f.line}:${f.column}`
     const sev = paint(f.severity.padEnd(6), COLORS[f.severity])
-    const tags = [f.ruleId ?? GENERIC_RULE_ID]
+    const tags = [safe(f.ruleId ?? GENERIC_RULE_ID)]
     if (f.probability !== undefined) tags.push(`p=${f.probability.toFixed(2)}`)
-    return `${where}  ${sev}  ${f.vendor}  ${f.maskedPreview}  ${paint(`[${tags.join(', ')}]`, DIM)}`
+    return `${where}  ${sev}  ${safe(f.vendor)}  ${safe(f.maskedPreview)}  ${paint(`[${tags.join(', ')}]`, DIM)}`
   })
   const { stats } = data
   const s = stats.suppressed
@@ -67,3 +68,14 @@ function formatText(findings: CliFinding[], data: ReportData, color: boolean): s
 }
 
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
+/**
+ * File paths and previews come from the scanned repository; C0/C1 control
+ * characters (ESC, CR, LF, BEL, …) would let them rewrite the terminal or forge
+ * CI log lines, so they are shown as `\xNN` escapes.
+ */
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g
+export function safe(s: string): string {
+  return s.replace(CONTROL, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`)
+}

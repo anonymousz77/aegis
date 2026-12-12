@@ -1,14 +1,35 @@
 /**
- * Thin wrappers over the git CLI. Arguments are passed as an argv array (no
- * shell), user-supplied paths always follow `--`, and output is read as bytes
- * so file content is never re-encoded by the child-process layer.
+ * Thin wrappers over the git CLI, hardened for scanning untrusted repositories:
+ *
+ * - git is run by absolute path, resolved from absolute PATH entries outside the
+ *   scanned tree, so a `git.exe` planted in a repository is never executed
+ *   (Windows searches the working directory first).
+ * - Arguments are an argv array (no shell); user paths always follow `--`.
+ * - Diff output is forced into one parseable shape whatever the repository's
+ *   config or .gitattributes say: fixed `a/` `b/` prefixes, `--text` and
+ *   `--no-textconv` (a `-diff` or textconv attribute must not hide content),
+ *   no external diff drivers, no colour.
+ * - Output is split on LF bytes only; a bare CR inside a line stays in it.
  */
 import { execFile, spawn } from 'node:child_process'
+import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { createInterface } from 'node:readline'
 import { COMMIT_MARKER, DiffParser, addedLinesByFile, type FileAdditions } from './gitdiff'
 
 const MAX_BUFFER = 512 * 1024 * 1024
+
+/** Config overrides that keep diff output parseable regardless of repository settings. */
+const DIFF_CONFIG = ['-c', 'diff.noprefix=false', '-c', 'diff.mnemonicPrefix=false', '-c', 'diff.relative=false']
+const DIFF_FLAGS = [
+  '--no-color',
+  '--no-ext-diff',
+  '--no-textconv',
+  '--text',
+  '--unified=0',
+  '--no-renames',
+  '--src-prefix=a/',
+  '--dst-prefix=b/',
+]
 
 export class GitError extends Error {
   constructor(
@@ -20,9 +41,54 @@ export class GitError extends Error {
   }
 }
 
+const inside = (dir: string, root: string): boolean => {
+  const rel = path.relative(root, dir)
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
+}
+
+/**
+ * Absolute path of the git executable: the first absolute PATH entry, outside
+ * `scanRoot`, that holds `git` (`git.exe` on Windows). Relative and empty PATH
+ * entries are ignored because they resolve against the scanned directory.
+ */
+export function gitBinary(env: NodeJS.ProcessEnv = process.env, scanRoot: string = process.cwd()): string {
+  const searchPath = env.PATH ?? env.Path ?? ''
+  const name = process.platform === 'win32' ? 'git.exe' : 'git'
+  const root = path.resolve(scanRoot)
+  for (const dir of searchPath.split(path.delimiter)) {
+    if (!dir || !path.isAbsolute(dir) || inside(path.resolve(dir), root)) continue
+    const candidate = path.join(dir, name)
+    try {
+      const st = fs.statSync(candidate)
+      if (st.isFile() && (process.platform === 'win32' || (st.mode & 0o111) !== 0)) return candidate
+    } catch {
+      // not in this directory
+    }
+  }
+  throw new GitError(['--version'], 'git is not installed or not on PATH')
+}
+
+const resolvedGit = new Map<string, string>()
+function git(cwd: string): string {
+  const key = path.resolve(cwd)
+  let bin = resolvedGit.get(key)
+  if (!bin) {
+    bin = gitBinary(process.env, key)
+    resolvedGit.set(key, bin)
+  }
+  return bin
+}
+
 export function runGit(cwd: string, args: readonly string[]): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    execFile('git', [...args], { cwd, encoding: 'buffer', maxBuffer: MAX_BUFFER, windowsHide: true }, (err, stdout, stderr) => {
+    let bin: string
+    try {
+      bin = git(cwd)
+    } catch (err) {
+      reject(err)
+      return
+    }
+    execFile(bin, [...args], { cwd, encoding: 'buffer', maxBuffer: MAX_BUFFER, windowsHide: true }, (err, stdout, stderr) => {
       if (err) {
         const code = (err as NodeJS.ErrnoException).code
         reject(code === 'ENOENT' ? new GitError(args, 'git is not installed or not on PATH') : new GitError(args, stderr.toString()))
@@ -53,8 +119,9 @@ export async function listFiles(root: string, pathspecs: readonly string[]): Pro
 }
 
 /** Files added, copied, modified or renamed in the index. */
+/** Every staged path except deletions (includes type changes such as symlink -> file). */
 export async function stagedFiles(root: string): Promise<string[]> {
-  return nulList(await text(root, ['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR', '--no-renames']))
+  return nulList(await text(root, ['diff', '--cached', '--name-only', '-z', '--diff-filter=d', '--no-renames']))
 }
 
 export function stagedBlob(root: string, file: string): Promise<Buffer> {
@@ -62,46 +129,59 @@ export function stagedBlob(root: string, file: string): Promise<Buffer> {
 }
 
 export async function stagedAddedLines(root: string): Promise<Map<string, Set<number>>> {
-  const diff = await text(root, ['diff', '--cached', '--unified=0', '--no-color', '--no-ext-diff', '--no-renames', '--diff-filter=ACMR'])
+  const diff = await text(root, [...DIFF_CONFIG, 'diff', '--cached', ...DIFF_FLAGS, '--diff-filter=d'])
   return addedLinesByFile(diff)
 }
 
 export interface HistoryOptions {
   /** Passed to `git log --since` (a date or a relative time such as "2 weeks ago"). */
   since?: string
+  /** Repository-relative paths to limit the walk to. */
+  paths?: readonly string[]
   signal?: AbortSignal
 }
 
 /**
  * Streams the added lines of every commit reachable from HEAD (newest first)
- * without buffering the whole log. Resolves with the number of commits seen.
+ * without buffering the whole log. Merge commits are diffed against their
+ * first parent, so lines written while resolving a conflict are seen (lines
+ * merged in from the other branch appear twice; callers de-duplicate).
+ * Resolves with the number of commits seen.
  */
 export function streamHistory(root: string, opts: HistoryOptions, onFile: (f: FileAdditions) => void): Promise<number> {
   const args = [
+    ...DIFF_CONFIG,
     'log',
     '-p',
-    '--no-color',
-    '--no-ext-diff',
-    '--unified=0',
-    '--no-renames',
+    ...DIFF_FLAGS,
+    '--diff-merges=first-parent',
     `--format=%x00commit %H`,
     ...(opts.since ? [`--since=${opts.since}`] : []),
+    ...(opts.paths?.length ? ['--', ...opts.paths] : []),
   ]
   return new Promise((resolve, reject) => {
     if (opts.signal?.aborted) {
       reject(new Error('history scan aborted'))
       return
     }
-    const child = spawn('git', args, { cwd: root, signal: opts.signal, windowsHide: true })
+    let bin: string
+    try {
+      bin = git(root)
+    } catch (err) {
+      reject(err)
+      return
+    }
+    const child = spawn(bin, args, { cwd: root, signal: opts.signal, windowsHide: true })
     let commits = 0
     let stderr = ''
     const parser = new DiffParser(onFile)
     child.stderr.on('data', (d: Buffer) => (stderr += d.toString('utf8')))
-    const rl = createInterface({ input: child.stdout, crlfDelay: Infinity })
-    rl.on('line', (line) => {
+    const onLine = (line: string): void => {
       if (line.startsWith(COMMIT_MARKER)) commits++
       parser.push(line)
-    })
+    }
+    const splitter = new LfSplitter(onLine)
+    child.stdout.on('data', (d: Buffer) => splitter.push(d))
     child.on('error', (err) => reject(err.name === 'AbortError' ? new Error('history scan aborted') : err))
     child.on('close', (code) => {
       if (opts.signal?.aborted) return reject(new Error('history scan aborted'))
@@ -110,6 +190,7 @@ export function streamHistory(root: string, opts: HistoryOptions, onFile: (f: Fi
         if (/does not have any commits|bad default revision/i.test(stderr)) return resolve(0)
         return reject(new GitError(args, stderr))
       }
+      splitter.end()
       parser.end()
       resolve(commits)
     })
@@ -135,4 +216,27 @@ export async function rootCommit(root: string): Promise<string | null> {
 export async function hooksDir(root: string): Promise<string> {
   const rel = (await text(root, ['rev-parse', '--git-path', 'hooks'])).trim()
   return path.resolve(root, rel)
+}
+
+/** Splits a byte stream on LF (0x0A) only and decodes each line as UTF-8. */
+export class LfSplitter {
+  private carry: Buffer = Buffer.alloc(0)
+
+  constructor(private readonly onLine: (line: string) => void) {}
+
+  push(chunk: Buffer): void {
+    let buf = this.carry.length ? Buffer.concat([this.carry, chunk]) : chunk
+    let nl = buf.indexOf(0x0a)
+    while (nl !== -1) {
+      this.onLine(buf.subarray(0, nl).toString('utf8'))
+      buf = buf.subarray(nl + 1)
+      nl = buf.indexOf(0x0a)
+    }
+    this.carry = Buffer.from(buf)
+  }
+
+  end(): void {
+    if (this.carry.length) this.onLine(this.carry.toString('utf8'))
+    this.carry = Buffer.alloc(0)
+  }
 }
