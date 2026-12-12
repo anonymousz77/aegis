@@ -36,6 +36,7 @@ export const MAX_CHUNK_CHARS = 6000
 const MAX_LINE_CHARS = 1000
 /** Chunks per file; what is left of an extreme file is not indexed. */
 export const MAX_CHUNKS_PER_FILE = 2000
+const MAX_SYMBOL_CHARS = 200
 /** Syntax trees deeper than this are generated or hostile; their content is indexed as line windows. */
 const MAX_DEPTH = 200
 
@@ -211,7 +212,8 @@ export function chunkText(text: string, root: SyntaxNode | null, grammarName: st
         continue
       }
       const last = lastRow(child)
-      const symbol = def.name === null ? scope : scope === null ? def.name : `${scope}.${def.name}`
+      const name = def.name?.slice(0, MAX_SYMBOL_CHARS) ?? null
+      const symbol = name === null ? scope : scope === null ? name : `${scope}.${name}`.slice(0, MAX_SYMBOL_CHARS)
       if (def.isFunction || last - first < MAX_CHUNK_LINES / 2) {
         emit(first, last, symbol, def.isFunction ? 'function' : 'type')
         continue

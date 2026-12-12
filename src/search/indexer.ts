@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { listFiles, repoRoot } from '../cli/git'
+import { insideRepository, listFiles } from '../cli/git'
 import { chunkDocument, type Chunk } from '../core/search/chunk'
 import { decodeText, within } from '../runtime/fsutil'
 import type { CodeParser } from './parser'
@@ -52,11 +52,15 @@ export function isIndexable(rel: string): boolean {
   return !SKIP_FILES.test(rel) && !SECRET_FILES.test(rel) && !rel.split('/').some((part) => SKIP_DIRS.has(part))
 }
 
-/** Root-relative files worth indexing; .gitignore is respected inside a repository. */
-export async function workspaceFiles(root: string): Promise<string[]> {
+/**
+ * Root-relative files worth indexing, optionally only those among `only`.
+ * Inside a repository git decides what is ignored; when git cannot read that
+ * repository this throws, because ignored files must not slip into the index.
+ */
+export async function workspaceFiles(root: string, only: readonly string[] = []): Promise<string[]> {
   let files: string[]
-  if (await repoRoot(root).catch(() => null)) {
-    files = await listFiles(root, []) // relative to `root`, and limited to it
+  if (await insideRepository(root)) {
+    files = await listFiles(root, only) // relative to `root`, and limited to it
   } else {
     files = []
     const walk = (rel: string): void => {
@@ -68,7 +72,8 @@ export async function workspaceFiles(root: string): Promise<string[]> {
     }
     walk('')
   }
-  return files.filter(isIndexable).sort()
+  const wanted = only.length > 0 ? new Set(only) : null
+  return files.filter((f) => isIndexable(f) && (!wanted || wanted.has(f))).sort()
 }
 
 interface Pending {
@@ -108,11 +113,12 @@ export class Indexer {
   update(files: readonly string[]): Promise<IndexSummary> {
     return this.serial(async () => {
       const include = this.o.include ?? ((): boolean => true)
-      const gone = files.filter((f) => !fs.existsSync(path.join(this.o.root, f)))
+      const existing = files.filter((f) => fs.existsSync(path.join(this.o.root, f)))
+      // The same gate as a full build: deleted, ignored and excluded files leave the index.
+      const allowed = new Set(existing.length > 0 ? (await workspaceFiles(this.o.root, existing)).filter(include) : [])
       let removed = 0
-      for (const rel of gone) if (this.o.index.removeFile(rel)) removed++
-      const rest = files.filter((f) => !gone.includes(f) && isIndexable(f) && include(f))
-      return { ...(await this.apply(rest, () => undefined)), removed }
+      for (const rel of files) if (!allowed.has(rel) && this.o.index.removeFile(rel)) removed++
+      return { ...(await this.apply([...allowed], () => undefined)), removed }
     })
   }
 

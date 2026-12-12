@@ -61,8 +61,8 @@ async function main(): Promise<void> {
     root: d.root,
     index,
     parser,
-    embed: (texts, signal) => pool.embed(texts, signal),
-    include: (rel) => !exclude.some((e) => e.test(rel)),
+    embed: (texts, signal): Promise<Float32Array[]> => pool.embed(texts, signal),
+    include: (rel): boolean => !exclude.some((e) => e.test(rel)),
   })
   let building: AbortController | null = null
 
