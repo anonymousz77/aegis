@@ -28,6 +28,8 @@ const lastEdit = (): Edits => workspace.applyEdit.mock.calls.at(-1)![0] as unkno
 
 describe('moveToEnv', () => {
   it('replaces the literal with process.env.NAME, writes .env and ignores it', async () => {
+    // Its own repository: the enclosing checkout already ignores .vitest-tmp.
+    execFileSync('git', ['init', '-q'], { cwd: root })
     const file = path.join(root, 'src', 'pay.ts')
     const text = `const stripeKey = "${KEY}"\n`
     const doc = createMockTextDocument(text, file)
