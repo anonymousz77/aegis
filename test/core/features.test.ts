@@ -12,7 +12,7 @@ function features(text: string, path = '/repo/src/app.ts'): number[][] {
 describe('stage-2 features', () => {
   it('has a fixed, unique, ordered schema', () => {
     expect(new Set(FEATURE_NAMES).size).toBe(FEATURE_COUNT)
-    expect(tokenFeatures('abc').length + 23).toBe(FEATURE_COUNT)
+    expect(tokenFeatures('abc').length + 34).toBe(FEATURE_COUNT)
   })
 
   it('token shape: hex hash, uuid, jwt, version, path, placeholder', () => {
@@ -73,6 +73,56 @@ describe('stage-2 features', () => {
     expect(rows[0][idx('candidates_on_line')]).toBe(2)
     expect(rows[2][idx('candidates_on_line')]).toBe(1)
     expect(rows[0][idx('token_repeats')]).toBe(3)
+  })
+
+  it('measures how many look-alike tokens a file holds (IDs in data files vs a lone secret)', () => {
+    const ids = Array.from({ length: 32 }, (_, i) => `"id": "${(0x1234567890abc0 + i * 7919).toString(16).padStart(16, 'a')}"`)
+    const many = features(`[${ids.join(',\n')}]`, '/r/data.json')
+    expect(many[0][idx('same_shape_log2')]).toBe(5) // 32 tokens of one shape
+    expect(many[0][idx('same_shape_frac')]).toBe(1)
+    expect(many[0][idx('file_candidates_log2')]).toBeCloseTo(Math.log2(33))
+    const [lone] = features('const apiKey = "Zm9vYmFyYmF6cXV4cXV1eA"')
+    expect(lone[idx('same_shape_log2')]).toBe(0)
+  })
+
+  it('sees multi-line base64 blobs and PEM blocks', () => {
+    const l = (c: string): string => c.repeat(8) + 'Ab1+Xy9/'.repeat(6)
+    const cert = `x = \`-----BEGIN CERTIFICATE-----\nk = "${l('M')}"\nk = "${l('N')}"\nk = "${l('P')}"\n-----END CERTIFICATE-----\``
+    const rows = featurize(cert, '/r/a.ts', extractCandidates(cert).filter((c) => c.token.length === 56))
+    expect(rows.map((r) => r[idx('blob_neighbours')])).toEqual([1, 2, 1])
+    expect(rows[1][idx('pem_public')]).toBe(1)
+    expect(rows[1][idx('pem_private')]).toBe(0)
+    const key = cert.replaceAll('CERTIFICATE', 'RSA PRIVATE KEY')
+    const priv = featurize(key, '/r/a.ts', extractCandidates(key).filter((c) => c.token.length === 56))
+    expect(priv[1][idx('pem_private')]).toBe(1)
+    const after = `${cert}\nconst k = "${l('Q')}"`
+    const last = featurize(after, '/r/a.ts', extractCandidates(after)).at(-1)!
+    expect(last[idx('pem_public')]).toBe(0)
+  })
+
+  it('separates identifiers that name a credential from ones that only mention it', () => {
+    const tok = 'Zm9vYmFyYmF6cXV4cXV1eA'
+    const tail = (id: string): number => features(`${id} = "${tok}"`)[0][idx('ident_credential_tail')]
+    for (const id of ['apiKey', 'API_KEY', 'stripeSecret', 'db_password', 'githubToken', 'SECRET_KEY_BASE']) expect(tail(id)).toBe(1)
+    for (const id of ['tokenType', 'passwordField', 'authUrl', 'secretName', 'primaryKeyColumn', 'monkey']) expect(tail(id)).toBe(0)
+  })
+
+  it('token shape v3: word-like segments and sequential alphabets', () => {
+    expect(tokenFeatures('vscode-language-server-protocol')[idx('word_segment_frac')]).toBeGreaterThan(0.8)
+    expect(tokenFeatures('getUserAccountSettingsHandler')[idx('word_segment_frac')]).toBeGreaterThan(0.8)
+    expect(tokenFeatures('qX7zK9vB2mN4pL8wR3tY')[idx('word_segment_frac')]).toBeLessThan(0.2)
+    expect(tokenFeatures('ABCDEFGHIJKLMNOPQRSTUVWXYZ')[idx('sequential_run')]).toBe(26)
+    expect(tokenFeatures('qX7zK9vB2mN4pL8wR3tY')[idx('sequential_run')]).toBeLessThan(4)
+  })
+
+  it('context v3: assertions, codecs, neighbouring lines and data files', () => {
+    const tok = 'Zm9vYmFyYmF6cXV4cXV1eA'
+    expect(features(`assertEquals("${tok}", x)`)[0][idx('line_assert_kw')]).toBe(1)
+    expect(features(`Base64.decode("${tok}")`)[0][idx('line_codec_kw')]).toBe(1)
+    expect(features(`# api key for billing\nvalue = "${tok}"`)[0][idx('near_credential_kw')]).toBe(1)
+    expect(features(`# the answer\nvalue = "${tok}"`)[0][idx('near_credential_kw')]).toBe(0)
+    expect(features(`"${tok}"`, '/r/__snapshots__/a.test.ts.snap')[0][idx('path_data')]).toBe(1)
+    expect(features(`"${tok}"`, '/r/src/a.ts')[0][idx('path_data')]).toBe(0)
   })
 
   it('property: vectors are finite and fixed-length for arbitrary input', () => {

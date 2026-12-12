@@ -36,6 +36,24 @@ describe('extractCandidates', () => {
     expect(extractCandidates(`password = "short"`)).toEqual([])
   })
 
+  it('proposes the password of a URL with credentials, whatever its charset and length', () => {
+    const pw = 'p4$s!w0rd'
+    for (const text of [`const dsn = "postgres://admin:${pw}@db.internal:5432/app"`, `DATABASE_URL=mysql://root:${pw}@10.0.0.1/x`]) {
+      const c = extractCandidates(text).find((x) => x.token === pw)
+      expect(c?.origin).toBe('keyword')
+      expect(text.slice(c!.start, c!.end)).toBe(pw)
+    }
+    expect(extractCandidates('see https://example.com:8080/a@b').map((x) => x.token)).not.toContain('8080/a')
+  })
+
+  it('proposes symbol-rich random literals without a credential identifier (Django-style keys)', () => {
+    const key = ['x9$k2(m)w7_q', '!e4r&z8t*u3i', '=o5p^l6j#h1g', 'f+d0s-a@'].join('')
+    expect(extractCandidates(`value = "${key}"`).map((x) => x.token)).toContain(key)
+    for (const code of ['div.card > a:hover, div.card > b', '${user.name}-${user.id}-x9', 'https://example.com/a?b=c&d=1', 'Hello, world! How are you?']) {
+      expect(extractCandidates(`value = "${code}"`).map((x) => x.token)).not.toContain(code)
+    }
+  })
+
   it('ignores short tokens and multi-line strings', () => {
     expect(extractCandidates(`x = "abc123"`)).toEqual([])
     expect(extractCandidates(`x = "${'a'.repeat(MIN_CANDIDATE_LENGTH - 1)}"`)).toEqual([])

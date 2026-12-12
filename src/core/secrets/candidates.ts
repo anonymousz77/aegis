@@ -10,7 +10,11 @@ import { identifierHint } from './contextFeatures'
  *                   of it, e.g. "Bearer <token>") with a secret-like charset
  *   - `assignment`: bare right-hand side of `key = value` / `key: value`
  *   - `keyword`:    a value of any printable charset (length ≥ 8) assigned to
- *                   an identifier that names a credential (password, token, …)
+ *                   an identifier that names a credential (password, token, …),
+ *                   or the password of a `scheme://user:password@host` URL
+ *
+ * A quoted literal that mixes letters, digits and symbols like a generated key
+ * (Django's SECRET_KEY) is proposed whole, even without a telling identifier.
  */
 
 export type CandidateOrigin = 'string' | 'assignment' | 'keyword'
@@ -40,6 +44,24 @@ export const CREDENTIAL_IDENTIFIER =
   /(pass(word|wd|phrase)?|pwd|secret|token|api[-_]?key|apikey|access[-_]?key|auth|credential|private[-_]?key|client[-_]?secret|bearer|session[-_]?key|signing[-_]?key|webhook|conn(ection)?[-_]?str)/i
 
 const QUOTE_OF: Record<string, QuoteKind> = { '"': 1, "'": 2, '`': 3 }
+
+/** Length range and code-like patterns for symbol-rich literals proposed without any context. */
+const MIN_SYMBOL_LITERAL = 20
+const MAX_SYMBOL_LITERAL = 128
+const CODE_LIKE = /:\/\/|\$\{|\{\{|<\/|=>|&&|\|\||\(\)|\\[nrtxu0"'\\]|%[sdvq]|&[a-z]+[=;]|\.\*/
+const SYMBOL = /[^A-Za-z0-9]/g
+
+/** True for a printable literal that looks generated: several symbols, digits and letters, high diversity. */
+function looksGenerated(s: string): boolean {
+  if (s.length < MIN_SYMBOL_LITERAL || s.length > MAX_SYMBOL_LITERAL || !PRINTABLE.test(s) || CODE_LIKE.test(s)) return false
+  const symbols = s.match(SYMBOL) ?? []
+  return (
+    new Set(symbols).size >= 4 && /[0-9]/.test(s) && /[A-Za-z]/.test(s) && new Set(s).size >= s.length * 0.45 && !/[A-Za-z]{7}/.test(s)
+  )
+}
+
+/** `scheme://user:password@`; group 1 is everything before the password, group 2 the password. */
+const URL_PASSWORD = /([a-z][a-z0-9+.-]{1,20}:\/\/[^\s:@/'"`]{0,64}:)([^\s@/'"`]{6,128})@/gi
 
 export function extractCandidates(text: string): Candidate[] {
   const out: Candidate[] = []
@@ -73,6 +95,7 @@ export function extractCandidates(text: string): Candidate[] {
       add(content, start, quote, 'keyword')
       continue
     }
+    if (looksGenerated(content)) add(content, start, quote, 'string')
     // Otherwise propose each maximal secret-shaped run inside the literal:
     // "Bearer <token>", "postgres://user:<password>@host", "data:...;base64,<payload>".
     const runRe = /[A-Za-z0-9+/=_.~-]+/g
@@ -97,5 +120,11 @@ export function extractCandidates(text: string): Candidate[] {
     }
   }
 
-  return out.sort((a, b) => a.start - b.start)
+  for (const u of text.matchAll(URL_PASSWORD)) {
+    const start = u.index + u[1].length
+    // `${DB_PASSWORD}`, `%s`, `<password>` are references, not values.
+    if (!/^[$%<{]|[>}]$/.test(u[2])) add(u[2], start, 0, 'keyword')
+  }
+
+  return out.sort((a, b) => a.start - b.start || a.end - b.end)
 }

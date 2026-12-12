@@ -13,7 +13,7 @@ import { shannonEntropy } from './entropy'
  * Every feature is provider-agnostic: none encodes a vendor prefix or which
  * rule matched, so the classifier can generalise to unseen providers (G2).
  */
-export const FEATURE_SCHEMA_VERSION = 2
+export const FEATURE_SCHEMA_VERSION = 3
 
 export const FEATURE_NAMES = [
   // token shape
@@ -51,6 +51,8 @@ export const FEATURE_NAMES = [
   'single_case',
   'digits_only',
   'placeholder_like',
+  'word_segment_frac',
+  'sequential_run',
   // context
   'ident_present',
   'ident_credential',
@@ -75,6 +77,18 @@ export const FEATURE_NAMES = [
   'line_len_log2',
   'candidates_on_line',
   'token_repeats',
+  // context added in schema v3
+  'same_shape_log2',
+  'same_shape_frac',
+  'file_candidates_log2',
+  'blob_neighbours',
+  'pem_public',
+  'pem_private',
+  'ident_credential_tail',
+  'line_assert_kw',
+  'line_codec_kw',
+  'near_credential_kw',
+  'path_data',
 ] as const
 
 export type FeatureName = (typeof FEATURE_NAMES)[number]
@@ -90,6 +104,13 @@ const VOWELS = new Set(['a', 'e', 'i', 'o', 'u'])
 const BENIGN_IDENTIFIER =
   /(hash|sha\d*|md5|checksum|digest|integrity|etag|uuid|guid|nonce|hex|colou?r|version|commit|rev(ision)?|fingerprint|id$|_id\b|key[-_]?id|public[-_]?key|resolved|url|uri|path|file|name|class|style|mime|locale|lang)/i
 const LINE_CREDENTIAL = CREDENTIAL_IDENTIFIER
+const NEAR_CREDENTIAL = /(passw|pwd|secret|token|api[-_ ]?key|access[-_ ]?key|private[-_ ]?key|credential|auth)/i
+const LINE_ASSERT = /\b(assert\w*|expect\w*|should\w*|verify\w*|equals?|to_?eq\w*)\b/i
+const LINE_CODEC = /(decode|encode|hex|base64|hash|digest|checksum|signature|fingerprint|certificate|\bcert\b)/i
+/** Last word of an identifier that names the credential itself (`apiKey`), not something about it (`tokenType`). */
+const CREDENTIAL_TAIL =
+  /^(key|keys|secret|secrets|token|tokens|password|passwords|passwd|passphrase|pwd|pass|pat|credential|credentials|creds|bearer|apikey|dsn)$/
+const DATA_EXT = new Set(['.snap', '.svg', '.csv', '.tsv', '.map', '.har', '.ipynb', '.lock', '.sum', '.po', '.pot', '.dat'])
 const LINE_BENIGN = /(integrity|sha\d+|sha-\d+|hash|checksum|digest|resolved|version|commit|uuid|guid|etag|fingerprint)/i
 const PLACEHOLDER =
   /(x{4,}|\*{3,}|your[-_ ]?|example|sample|dummy|placeholder|changeme|change[-_]me|replace[-_]?me|insert[-_]|redacted|<[^>]*>|\$\{[^}]*\}|\{\{[^}]*\}\}|%\([^)]*\)s|^\$[A-Z_]+$|0{8,}|1234567)/i
@@ -177,6 +198,7 @@ export interface PathFeatures {
   config: number
   env: number
   minified: number
+  data: number
   source: number
 }
 
@@ -191,6 +213,7 @@ export function pathFeatures(filePath: string): PathFeatures {
     config: CONFIG_EXT.has(ext) || env ? 1 : 0,
     env,
     minified: /\.min\.(js|css|mjs)$/.test(name) ? 1 : 0,
+    data: DATA_EXT.has(ext) || LOCKFILE_NAMES.has(name) ? 1 : 0,
     source: SOURCE_EXT.has(ext) ? 1 : 0,
   }
 }
@@ -221,6 +244,72 @@ const isUpper = (c: string): boolean => c >= 'A' && c <= 'Z'
 const isLower = (c: string): boolean => c >= 'a' && c <= 'z'
 const isDigit = (c: string): boolean => c >= '0' && c <= '9'
 const isLetter = (c: string): boolean => isUpper(c) || isLower(c)
+
+/** Splits camelCase, snake_case, kebab-case and dotted names into words. */
+function words(name: string): string[] {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+}
+
+/** Share of the token made of pronounceable words (identifiers, slugs), 0 for random text. */
+function wordSegmentFraction(token: string): number {
+  let covered = 0
+  for (const w of words(token)) {
+    if (w.length < 3 || !/^[A-Za-z]+$/.test(w)) continue
+    const lower = w.toLowerCase()
+    const vowels = (lower.match(/[aeiouy]/g) ?? []).length / w.length
+    if (vowels >= 0.2 && vowels <= 0.75 && !/[^aeiouy]{5}/.test(lower)) covered += w.length
+  }
+  const alnum = token.replace(/[^A-Za-z0-9]/g, '').length
+  return alnum > 0 ? covered / alnum : 0
+}
+
+/** Longest run of consecutive code points, ascending or descending ("ABCDEF", "987654"). */
+function sequentialRun(token: string): number {
+  let best = token.length > 0 ? 1 : 0
+  let up = 1
+  let down = 1
+  for (let i = 1; i < token.length; i++) {
+    const d = token.charCodeAt(i) - token.charCodeAt(i - 1)
+    up = d === 1 ? up + 1 : 1
+    down = d === -1 ? down + 1 : 1
+    best = Math.max(best, up, down)
+  }
+  return best
+}
+
+/** Length and character class: tokens sharing it look alike (IDs, hashes, encoded rows). */
+function shapeKey(token: string): string {
+  const cls = /^[0-9a-fA-F]+$/.test(token) ? 'h' : /^[A-Za-z0-9]+$/.test(token) ? 'a' : /^[A-Za-z0-9+/=]+$/.test(token) ? 'b' : 'o'
+  return `${cls}${token.length}`
+}
+
+const isBlobLine = (token: string): boolean => token.length >= 40 && /^[A-Za-z0-9+/=]+$/.test(token)
+
+/** For each PEM armour line: its offset and whether it opens a private (2), other (1) or closes (0) block. */
+function pemMarkers(text: string): Array<{ at: number; kind: 0 | 1 | 2 }> {
+  if (!text.includes('-----BEGIN ')) return []
+  return [...text.matchAll(/-----(BEGIN|END) ([A-Z0-9 ]+)-----/g)].map((m) => ({
+    at: m.index,
+    kind: m[1] === 'END' ? 0 : m[2].includes('PRIVATE') ? 2 : 1,
+  }))
+}
+
+/** True when the identifier's last meaningful word names a credential. */
+function namesCredential(ident: string): boolean {
+  const w = words(ident).map((x) => x.toLowerCase())
+  while (w.length > 1 && /^(\d+|v\d+|base|value|str|string|env|default|prod|production|dev|test|old|new)$/.test(w[w.length - 1])) w.pop()
+  const last = w[w.length - 1] ?? ''
+  if (!CREDENTIAL_TAIL.test(last)) return false
+  // "key" alone is an identifier for anything: it needs a credential-ish qualifier.
+  if (last === 'key' || last === 'keys') {
+    return w.length > 1 && !/^(primary|foreign|cache|sort|partition|public|object|map|row|dict|json|query|route|react|index|unique|group)$/.test(w[w.length - 2])
+  }
+  return true
+}
 
 /** Pure token-shape features (no context). Exported for tests and the browser demo. */
 export function tokenFeatures(token: string): number[] {
@@ -312,6 +401,8 @@ export function tokenFeatures(token: string): number[] {
     letters > 0 && (upper === 0 || lower === 0) ? 1 : 0,
     digit === len ? 1 : 0,
     PLACEHOLDER.test(token) ? 1 : 0,
+    wordSegmentFraction(token),
+    sequentialRun(token),
   ]
 }
 
@@ -359,7 +450,23 @@ export function featurize(text: string, filePath: string, candidates: readonly C
   // rescanning the whole text per candidate, which cost ~0.2 ms per candidate
   // on a 500 KB lockfile.
   const repeats = new Map<string, number>()
-  for (const c of candidates) repeats.set(c.token, (repeats.get(c.token) ?? 0) + 1)
+  const shapes = new Map<string, number>()
+  const blobLines = new Set<number>()
+  candidates.forEach((c, i) => {
+    repeats.set(c.token, (repeats.get(c.token) ?? 0) + 1)
+    const k = shapeKey(c.token)
+    shapes.set(k, (shapes.get(k) ?? 0) + 1)
+    if (isBlobLine(c.token)) blobLines.add(lines[i])
+  })
+  const pem = pemMarkers(text)
+  const pemAt = (offset: number): 0 | 1 | 2 => {
+    let kind: 0 | 1 | 2 = 0
+    for (const m of pem) {
+      if (m.at > offset) break
+      kind = m.kind
+    }
+    return kind
+  }
 
   return candidates.map((c, i) => {
     const line = lineText(text, index, lines[i])
@@ -370,6 +477,13 @@ export function featurize(text: string, filePath: string, candidates: readonly C
     const before = text.slice(Math.max(0, c.start - 80), c.start)
     const urlSpans = [...line.matchAll(/[a-z][a-z0-9+.-]*:\/\/[^\s'"`<>]+/gi)]
     const inUrl = urlSpans.some((u) => u.index !== undefined && col >= u.index && col < u.index + u[0].length)
+
+    const sameShape = shapes.get(shapeKey(c.token)) ?? 1
+    const inPem = pemAt(c.start)
+    const neighbours =
+      (lines[i] > 0 ? lineText(text, index, lines[i] - 1).slice(0, 300) : '') +
+      '\n' +
+      (lines[i] + 1 < index.starts.length ? lineText(text, index, lines[i] + 1).slice(0, 300) : '')
 
     const context = [
       ident ? 1 : 0,
@@ -395,6 +509,17 @@ export function featurize(text: string, filePath: string, candidates: readonly C
       Math.log2(line.length + 1),
       perLine.get(lines[i]) ?? 1,
       Math.min(MAX_TOKEN_REPEATS, repeats.get(c.token) ?? 1),
+      Math.log2(sameShape),
+      sameShape / candidates.length,
+      Math.log2(candidates.length + 1),
+      isBlobLine(c.token) ? Number(blobLines.has(lines[i] - 1)) + Number(blobLines.has(lines[i] + 1)) : 0,
+      inPem === 1 ? 1 : 0,
+      inPem === 2 ? 1 : 0,
+      ident && namesCredential(ident) ? 1 : 0,
+      LINE_ASSERT.test(lineWithoutToken) ? 1 : 0,
+      LINE_CODEC.test(lineWithoutToken) ? 1 : 0,
+      NEAR_CREDENTIAL.test(neighbours) ? 1 : 0,
+      pf.data,
     ]
     return [...tokenFeatures(c.token), ...context]
   })
