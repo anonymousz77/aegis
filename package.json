@@ -120,7 +120,7 @@
     "build": "node esbuild.js",
     "watch": "node esbuild.js --watch",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src test",
+    "lint": "eslint --max-warnings 0 src test",
     "test": "vitest run",
     "test:integration": "vitest run test/integration/inference.worker.integration.test.ts",
     "download-model": "node esbuild.js && node out/tools/download-model.cjs",
@@ -132,6 +132,7 @@
     "onnxruntime-web": "1.31.1"
   },
   "devDependencies": {
+    "@eslint/compat": "2.1.1",
     "@eslint/js": "10.0.1",
     "@types/node": "22.20.0",
     "@types/vscode": "1.85.0",
@@ -139,16 +140,18 @@
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
     "eslint": "10.16.0",
-    "fast-check": "^4.11.0",
-    "globals": "17.15.0",
+    "fast-check": "4.11.0",
+    "globals": "17.14.0",
     "selfsigned": "^5.5.0",
     "typescript": "5.9.3",
     "typescript-eslint": "8.74.0",
     "vitest": "5.1.2"
   },
-  "overrides": {
-    "@vscode/vsce": {
-      "minimatch": "11.0.12"
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": ">=22.12.0",
+      "onFail": "error"
     }
   }
 }

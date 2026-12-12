@@ -39,35 +39,32 @@ class Data:
 
 
 def load() -> Data:
-    names: list[str] = schema()["names"]
     ds = data_dir() / "datasets"
-    neg = pd.read_parquet(ds / "negatives.parquet")
-    pos = pd.read_parquet(ds / "positives.parquet")
-    files = pd.read_parquet(ds / "files.parquet")
+    return assemble(
+        pd.read_parquet(ds / "negatives.parquet"),
+        pd.read_parquet(ds / "positives.parquet"),
+        pd.read_parquet(ds / "files.parquet"),
+        names=schema()["names"],
+    )
 
+
+def assemble(neg: pd.DataFrame, pos: pd.DataFrame, files: pd.DataFrame, *, names: list[str]) -> Data:
     neg = neg.assign(
         family="negative", format="negative", set="negative", secret_id=pd.NA, group=neg["repo"].astype(str), label=0
     )
     pcands = pos[pos["kind"] == "cand"].copy()
     pcands = pcands.assign(secret_id=pcands["id"], group=pcands["id"].astype(str), label=1)
-    keep = [
-        "split",
-        "label",
-        "family",
-        "format",
-        "set",
-        "secret_id",
-        "group",
-        "origin",
-        "rule",
-        "s1",
-        "pfx",
-        *[f"x{i}" for i in range(len(names))],
-    ]
+    model_inputs = ["origin", "rule", "s1", "pfx", *[f"x{i}" for i in range(len(names))]]
+    keep = ["split", "label", "family", "format", "set", "secret_id", "group", *model_inputs]
     for col in ("ntype", "repo", "path", "line", "ident_kind", "mode", "template", "tok"):
         if col in neg.columns or col in pcands.columns:
             keep.append(col)
     cands = pd.concat([neg.reindex(columns=keep), pcands.reindex(columns=keep)], ignore_index=True)
+    # A column missing from one side would be NaN for exactly one class.
+    missing = [c for c in model_inputs if cands[c].isna().any()]
+    if missing:
+        raise ValueError(f"candidates with missing model inputs: {missing}")
+    cands["rule"] = cands["rule"].astype(np.int8)
     for col in ("split", "family", "format", "set", "origin", "ntype", "ident_kind", "mode", "template"):
         if col in cands.columns:
             cands[col] = cands[col].astype("category")

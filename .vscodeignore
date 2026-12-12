@@ -1,16 +1,13 @@
-.vscode/**
-.vscode-test/**
-src/**
-test/**
-eval/**
-.github/**
-.gitignore
-.eslintrc.json
-esbuild.js
-tsconfig.json
-vitest.config.ts
-CONTRIBUTING.md
-node_modules/**
-*.vsix
-**/*.map
-coverage/**
+# Allowlist: exclude everything, then re-include only what the extension needs at
+# runtime. New files (test output, tool configs, docs) can never leak into the VSIX.
+**
+!package.json
+!README.md
+!LICENSE
+!CHANGELOG.md
+!SECURITY.md
+!out/extension.js
+!out/workers/inference.worker.js
+!models/*.onnx
+!models/*.json
+!media/**
