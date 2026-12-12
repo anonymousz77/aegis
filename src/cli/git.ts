@@ -30,12 +30,17 @@ const SAFE_CONFIG = [
   'log.showSignature=false',
   '-c',
   'log.showRoot=true',
+  // A submodule diffed in "diff" mode runs git inside it, under the submodule's own config.
+  '-c',
+  'diff.submodule=short',
 ]
 const SAFE_ENV: NodeJS.ProcessEnv = {
   GIT_NO_LAZY_FETCH: '1',
   GIT_TERMINAL_PROMPT: '0',
   GIT_OPTIONAL_LOCKS: '0',
   GIT_LITERAL_PATHSPECS: '1',
+  // Refuse every transport (older git has no GIT_NO_LAZY_FETCH): a scan never fetches.
+  GIT_ALLOW_PROTOCOL: 'none',
 }
 const gitEnv = (): NodeJS.ProcessEnv => ({ ...process.env, ...SAFE_ENV })
 
@@ -50,6 +55,7 @@ const DIFF_FLAGS = [
   '--no-renames',
   '--src-prefix=a/',
   '--dst-prefix=b/',
+  '--submodule=short',
 ]
 
 export class GitError extends Error {
@@ -79,9 +85,9 @@ const realpath = (p: string): string => {
 function enclosingRepository(dir: string): string {
   let guard = dir
   for (let cur = dir; ; ) {
-    if (fs.existsSync(path.join(cur, '.git'))) guard = cur
     const parent = path.dirname(cur)
-    if (parent === cur) return guard
+    if (parent === cur) return guard // a .git at the filesystem root never widens the guard
+    if (fs.existsSync(path.join(cur, '.git'))) guard = cur
     cur = parent
   }
 }
@@ -95,9 +101,11 @@ function enclosingRepository(dir: string): string {
 export function gitBinary(env: NodeJS.ProcessEnv = process.env, scanRoot: string = process.cwd()): string {
   const searchPath = env.PATH ?? env.Path ?? ''
   const name = process.platform === 'win32' ? 'git.exe' : 'git'
-  const guard = enclosingRepository(realpath(scanRoot))
-  // Scanning a filesystem root (a container's "/", a drive): the system's own git is the trusted one.
-  const guardIsFsRoot = path.parse(guard).root === guard
+  const scan = realpath(scanRoot)
+  const guard = enclosingRepository(scan)
+  // Only when the scan itself starts at a filesystem root (a container's "/", a drive) is the
+  // system's own git trusted without the containment check.
+  const guardIsFsRoot = path.parse(scan).root === scan
   for (const dir of searchPath.split(path.delimiter)) {
     if (!dir || !path.isAbsolute(dir) || (!guardIsFsRoot && inside(realpath(dir), guard))) continue
     const candidate = path.join(dir, name)
@@ -260,6 +268,11 @@ export async function rootCommit(root: string): Promise<string | null> {
 }
 
 /** Directory git runs hooks from (honours `core.hooksPath`, worktrees and submodules). */
+/** The repository's git directory shared by all worktrees (absolute). */
+export async function gitCommonDir(root: string): Promise<string> {
+  return path.resolve(root, (await text(root, ['rev-parse', '--git-common-dir'])).trim())
+}
+
 export async function hooksDir(root: string): Promise<string> {
   const rel = (await text(root, ['rev-parse', '--git-path', 'hooks'])).trim()
   return path.resolve(root, rel)

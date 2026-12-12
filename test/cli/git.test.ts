@@ -236,4 +236,33 @@ describe('hardening against hostile repositories', () => {
     const resolved = gitBinary(env, sub)
     expect(resolved.startsWith(fs.realpathSync(r))).toBe(false)
   })
+
+  it('never lets a submodule run its own diff configuration', async () => {
+    fresh()
+    const inner = fs.realpathSync(fs.mkdtempSync(path.join(process.cwd(), '.vitest-tmp', 'sub-')))
+    const run = (cwd: string, ...args: string[]): string =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'protocol.file.allow=always', ...args], {
+        cwd,
+        encoding: 'utf8',
+      })
+    run(inner, 'init', '-q', '-b', 'main')
+    fs.writeFileSync(path.join(inner, 'f.txt'), 'one\n')
+    run(inner, 'add', '-A')
+    run(inner, 'commit', '-q', '-m', 'one')
+    run(r, 'submodule', 'add', '-q', inner.split(path.sep).join('/'), 'sub')
+    run(r, 'commit', '-q', '-m', 'add sub')
+    const subDir = path.join(r, 'sub')
+    fs.writeFileSync(path.join(subDir, 'f.txt'), 'two\n')
+    run(subDir, 'commit', '-q', '-am', 'two')
+    run(r, 'add', 'sub')
+    const marker = path.join(r, 'pwned').split(path.sep).join('/')
+    const script = path.join(r, 'ext.sh').split(path.sep).join('/')
+    fs.writeFileSync(script, `#!/bin/sh\ntouch "${marker}"\n`, { mode: 0o755 })
+    run(r, 'config', 'diff.submodule', 'diff')
+    run(subDir, 'config', 'diff.external', script)
+    await stagedAddedLines(r)
+    await streamHistory(r, {}, () => undefined)
+    expect(fs.existsSync(marker)).toBe(false)
+    fs.rmSync(inner, { recursive: true, force: true })
+  }, 60_000)
 })

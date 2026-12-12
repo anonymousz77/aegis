@@ -18,7 +18,7 @@ import { BaselineError, buildBaseline, parseBaseline, serializeBaseline, type Ba
 import { sha256Hex, utf8 } from '../core/hash'
 import type { Stage2Model } from '../core/secrets/stage2'
 import { createEngine, meetsThreshold, type CliFinding, type Engine, type FailOn, type Suppressed } from './engine'
-import { GitError, hooksDir, listFiles, repoRoot, rootCommit, stagedAddedLines, stagedBlob, stagedFiles, streamHistory } from './git'
+import { GitError, gitCommonDir, hooksDir, listFiles, repoRoot, rootCommit, stagedAddedLines, stagedBlob, stagedFiles, streamHistory } from './git'
 import { writeFileAtomic } from './fsutil'
 import { installHook, uninstallHook } from './hook'
 import { formatReport, safe, type OutputFormat, type ReportData, type Stage2Status } from './report'
@@ -162,7 +162,7 @@ async function scanCommand(args: readonly string[], io: CliIo): Promise<number> 
   const report = formatReport(data, format, { color: io.color && format === 'text' && !values.output })
   if (values.output) {
     const out = path.resolve(io.cwd, values.output)
-    writeFileAtomic(out, report)
+    writeFileAtomic(out, report, 0o644, [ctx.root])
     const summary = formatReport(data, 'text', { color: false }).trimEnd().split('\n').at(-1) ?? ''
     io.stderr(`${summary}\nReport written to ${safe(path.relative(io.cwd, out) || out)}\n`)
   } else {
@@ -372,7 +372,7 @@ async function baselineCommand(args: readonly string[], io: CliIo): Promise<numb
   const own = toPosix(path.relative(ctx.root, file))
   const entries = collected.filter((e) => e.file !== own)
   const baseline = buildBaseline(entries, existing ? { salt: existing.salt } : {})
-  writeFileAtomic(file, serializeBaseline(baseline))
+  writeFileAtomic(file, serializeBaseline(baseline), 0o644, [ctx.root])
   io.stdout(`${action === 'create' ? 'Created' : 'Updated'} ${safe(path.relative(io.cwd, file))}: ${baseline.findings.length} findings from ${totals.files} files\n`)
   return 0
 }
@@ -385,14 +385,15 @@ async function hookCommand(args: readonly string[], io: CliIo): Promise<number> 
   const root = await repoRoot(io.cwd)
   if (!root) throw new UsageError('hook needs a git repository')
   const dir = await hooksDir(root)
+  const confineTo = [root, await gitCommonDir(root)]
   if (action === 'install') {
     const failOn = oneOf(values['fail-on'], FAIL_ON, '--fail-on')
-    const result = installHook(dir, { failOn })
+    const result = installHook(dir, { failOn, confineTo })
     io.stdout(`pre-commit hook ${result} in ${path.relative(io.cwd, dir) || dir}\n`)
     return 0
   }
   if (action === 'uninstall') {
-    const result = uninstallHook(dir)
+    const result = uninstallHook(dir, { confineTo })
     io.stdout(result === 'absent' ? 'no aegis pre-commit hook installed\n' : `pre-commit hook ${result}\n`)
     return 0
   }

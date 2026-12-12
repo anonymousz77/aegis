@@ -7,8 +7,31 @@ import { randomBytes } from 'node:crypto'
  * rename replaces a symbolic link at `file` rather than following it, so a
  * repository cannot redirect Aegis's writes (baseline, report) to another file.
  */
-export function writeFileAtomic(file: string, data: string, mode = 0o644): void {
+const within = (child: string, parent: string): boolean => {
+  const rel = path.relative(parent, child)
+  return rel === '' || !(rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel))
+}
+
+/**
+ * When `target` lies (lexically) inside one of `roots`, its nearest existing
+ * ancestor must also resolve inside that root: a directory symlinked out of
+ * the repository (`.husky -> ~/.config`) must not redirect a write.
+ */
+export function assertResolvesInside(target: string, roots: readonly string[]): void {
+  const abs = path.resolve(target)
+  const root = roots.map((r) => path.resolve(r)).find((r) => within(abs, r))
+  if (root === undefined) return
+  let existing = abs
+  while (!fs.existsSync(existing) && path.dirname(existing) !== existing) existing = path.dirname(existing)
+  const real = fs.realpathSync(existing)
+  if (!within(real, fs.realpathSync(root))) {
+    throw new Error(`${target} resolves outside ${root} through a symbolic link; refusing to write`)
+  }
+}
+
+export function writeFileAtomic(file: string, data: string, mode = 0o644, confineTo: readonly string[] = []): void {
   const dir = path.dirname(file)
+  assertResolvesInside(dir, confineTo)
   fs.mkdirSync(dir, { recursive: true })
   const tmp = path.join(dir, `.${path.basename(file)}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`)
   try {

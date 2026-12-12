@@ -36,7 +36,7 @@ function stageCliAssets() {
   for (const f of ['stage2.onnx', 'stage2.meta.json']) {
     fs.copyFileSync(path.join(__dirname, 'models', f), path.join(dist, 'models', f))
   }
-  const ortDist = path.join(path.dirname(require.resolve('onnxruntime-web/package.json')), 'dist')
+  const ortDist = path.dirname(require.resolve('onnxruntime-web'))
   fs.mkdirSync(path.join(dist, 'ort'), { recursive: true })
   for (const f of ORT_WEB_FILES) fs.copyFileSync(path.join(ortDist, f), path.join(dist, 'ort', f))
 }

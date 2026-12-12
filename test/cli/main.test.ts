@@ -173,6 +173,23 @@ describe('aegis scan', () => {
     expect(r.err).toContain('evil\\x1b[2Jname.bin')
     expect(r.err).not.toContain('\u001b')
   })
+
+  it.skipIf(process.platform === 'win32')('refuses writes redirected out of the repository by a symlinked directory', async () => {
+    const outside = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aegis-outside-')))
+    try {
+      fs.symlinkSync(outside, path.join(repo, 'reports'))
+      const r = await run('scan', '--format', 'sarif', '--output', 'reports/x.sarif')
+      expect(r.code).toBe(2)
+      expect(r.err).toMatch(/symbolic link/)
+
+      fs.symlinkSync(outside, path.join(repo, '.husky'))
+      git('config', 'core.hooksPath', '.husky')
+      expect((await run('hook', 'install')).code).toBe(2)
+      expect(fs.readdirSync(outside)).toEqual([])
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true })
+    }
+  })
 })
 
 describe('aegis hook / version / usage', () => {

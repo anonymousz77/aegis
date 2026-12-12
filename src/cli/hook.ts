@@ -9,7 +9,7 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import type { FailOn } from './engine'
-import { isSymlink } from './fsutil'
+import { assertResolvesInside, isSymlink } from './fsutil'
 
 export const BEGIN = '# >>> aegis pre-commit >>>'
 export const END = '# <<< aegis pre-commit <<<'
@@ -46,8 +46,10 @@ function refuseSymlink(file: string): void {
   if (isSymlink(file)) throw new Error(`${file} is a symbolic link; refusing to edit it`)
 }
 
-export function installHook(dir: string, opts: { failOn: FailOn }): InstallResult {
+/** `confineTo`: the repository and git directories; the hooks directory must resolve inside one of them. */
+export function installHook(dir: string, opts: { failOn: FailOn; confineTo?: readonly string[] }): InstallResult {
   const file = path.join(dir, 'pre-commit')
+  assertResolvesInside(dir, opts.confineTo ?? [])
   refuseSymlink(file)
   fs.mkdirSync(dir, { recursive: true })
   const existing = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null
@@ -75,8 +77,9 @@ export function installHook(dir: string, opts: { failOn: FailOn }): InstallResul
   return result
 }
 
-export function uninstallHook(dir: string): UninstallResult {
+export function uninstallHook(dir: string, opts: { confineTo?: readonly string[] } = {}): UninstallResult {
   const file = path.join(dir, 'pre-commit')
+  assertResolvesInside(dir, opts.confineTo ?? [])
   refuseSymlink(file)
   if (!fs.existsSync(file)) return 'absent'
   const parts = split(fs.readFileSync(file, 'utf8'))

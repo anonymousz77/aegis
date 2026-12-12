@@ -80,6 +80,81 @@ describe('egress — runtime interception', () => {
     expect(attempts).toEqual([])
   })
 
+  it('the CLI (scan, staged, history, SARIF, baseline, hook) makes no network call', async () => {
+    const { execFileSync } = await import('node:child_process')
+    const { main } = await import('../../src/cli/main')
+    fs.mkdirSync(path.join(ROOT, '.vitest-tmp'), { recursive: true })
+    const repo = fs.realpathSync(fs.mkdtempSync(path.join(ROOT, '.vitest-tmp', 'egress-cli-')))
+    const git = (...args: string[]): string =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], { cwd: repo, encoding: 'utf8' })
+    try {
+      const { FAKE_AWS_KEY } = await import('../helpers/fakeSecrets')
+      git('init', '-q', '-b', 'main')
+      fs.writeFileSync(path.join(repo, 'config.ts'), `const awsAccessKeyId = "${FAKE_AWS_KEY}"\n`)
+      git('add', '-A')
+      git('commit', '-q', '-m', 'x')
+      fs.writeFileSync(path.join(repo, 'more.ts'), `const awsAccessKeyId = "${FAKE_AWS_KEY}"\n`)
+      git('add', '-A')
+      const io = { cwd: repo, stdout: (): void => undefined, stderr: (): void => undefined, color: false, env: {} }
+      for (const argv of [
+        ['scan'],
+        ['scan', '--staged'],
+        ['scan', '--history'],
+        ['scan', '--format', 'sarif', '--output', 'out.sarif'],
+        ['baseline', 'create'],
+        ['hook', 'install'],
+      ]) {
+        expect(await main(argv, io)).toBeLessThan(2)
+      }
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true })
+    }
+    expect(attempts).toEqual([])
+  }, 60_000)
+
+  it('the CLI stage-2 runtime (onnxruntime-web WASM shipped next to the bundle) makes no network call', async () => {
+    const { ortFromDir } = await import('../../src/cli/stage2')
+    const { loadStage2, sha256 } = await import('../../src/runtime/stage2Loader')
+    const { FEATURE_NAMES, FEATURE_SCHEMA_VERSION } = await import('../../src/core/secrets/features')
+    fs.mkdirSync(path.join(ROOT, '.vitest-tmp'), { recursive: true })
+    const dist = fs.mkdtempSync(path.join(ROOT, '.vitest-tmp', 'egress-ort-'))
+    try {
+      const ortDist = path.dirname(require.resolve('onnxruntime-web'))
+      fs.mkdirSync(path.join(dist, 'ort'))
+      fs.mkdirSync(path.join(dist, 'models'))
+      for (const f of ['ort.node.min.js', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) {
+        fs.copyFileSync(path.join(ortDist, f), path.join(dist, 'ort', f))
+      }
+      const tiny = fs.readFileSync(path.join(FIXTURES, 'stage2', 'tiny.onnx'))
+      fs.writeFileSync(path.join(dist, 'models', 'stage2.onnx'), tiny)
+      fs.writeFileSync(
+        path.join(dist, 'models', 'stage2.meta.json'),
+        JSON.stringify({
+          schema_version: FEATURE_SCHEMA_VERSION,
+          feature_names: FEATURE_NAMES,
+          input: 'input',
+          output: 'probabilities',
+          calibration: { method: 'isotonic', x: [0, 1], y: [0, 1] },
+          threshold: 0.5,
+          threshold_high: 0.9,
+          sha256: sha256(new Uint8Array(tiny)),
+          bytes: tiny.length,
+        })
+      )
+      const model = await loadStage2({
+        modelDir: path.join(dist, 'models'),
+        expectedSha256: sha256(new Uint8Array(tiny)),
+        backends: ['wasm'],
+        loadModule: () => ortFromDir(dist),
+      })
+      expect(model.backend).toBe('wasm')
+      await model.dispose()
+    } finally {
+      fs.rmSync(dist, { recursive: true, force: true })
+    }
+    expect(attempts).toEqual([])
+  }, 60_000)
+
   it('the embedding worker makes no network call', async () => {
     const workerFile = compileInferenceWorker()
     const wrapper = path.join(path.dirname(workerFile), 'egress-wrapper.cjs')
