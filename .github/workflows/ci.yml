@@ -13,6 +13,11 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # The dogfood step uploads its SARIF report to code scanning.
+      security-events: write
+      actions: read
 
     steps:
       - uses: actions/checkout@v4
@@ -50,6 +55,24 @@ jobs:
           name: aegis-vsix
           path: '*.vsix'
           if-no-files-found: error
+
+      - name: CLI package smoke test (npm pack, install, run)
+        run: |
+          cd cli
+          npm pack --silent
+          npm install --global ./aegis-secretscan-*.tgz
+          cd ..
+          aegis --version
+          aegis scan --fail-on never -- src
+
+      - name: Scan this repository with the Aegis action (dogfood)
+        uses: ./
+        with:
+          cli: cli/dist/aegis.cjs
+          path: src cli .github action.yml
+          fail-on: high
+          # Forks get a read-only token: report in the log, skip the upload.
+          upload-sarif: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
 
   ml:
     runs-on: ubuntu-latest

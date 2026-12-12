@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "createdAt": "2026-12-12T13:00:18.016Z",
+  "salt": "cad338217f388cc442ad9a06383524e64a61b266dcc02af5e0ebf5b0b59ab921",
+  "findings": [
+    {
+      "fingerprint": "0958e75f2f36f070d23b70028a84899d5456ef19bd9083e23412aca4775e6051",
+      "ruleId": "generic",
+      "file": "action.yml",
+      "line": 93
+    },
+    {
+      "fingerprint": "27c9611370622d212dfb7eed3f5c8a909b35e7c29e9cb38259bba8c892d32a2b",
+      "ruleId": "generic",
+      "file": "cli/package.json",
+      "line": 7
+    },
+    {
+      "fingerprint": "0a712f53dfac025f47315a5f145b9da508437c6f14aad309f1dfd1109b786fd7",
+      "ruleId": "generic",
+      "file": "cli/package.json",
+      "line": 10
+    },
+    {
+      "fingerprint": "cedfe53d826e8e45fc1180698e98c3362c820c668132f579515230894c6af3e5",
+      "ruleId": "generic",
+      "file": "src/core/sarif.ts",
+      "line": 13
+    },
+    {
+      "fingerprint": "2b5b47f448543fbb489b1e8e90b08c1dcdc9197e5da715ead6b246ea9aaea529",
+      "ruleId": "generic-uri-credential",
+      "file": "src/core/secrets/candidates.ts",
+      "line": 77
+    },
+    {
+      "fingerprint": "c112f5a7231a4c79daaa112f78b6681160e37b9f69a90a7c0996c6c88bac3d52",
+      "ruleId": "generic",
+      "file": "src/core/secrets/rules.ts",
+      "line": 149
+    },
+    {
+      "fingerprint": "8e98ef0acf8c661878252454fb0c9300aa7400accdda9ae16aa9eb47ce1de154",
+      "ruleId": "generic",
+      "file": "src/extension/config.ts",
+      "line": 28
+    },
+    {
+      "fingerprint": "b5181e904a8ae86e5a15756c55f6926267775252b524cbd1dde7d14f5db9ea32",
+      "ruleId": "generic",
+      "file": "src/extension/log.ts",
+      "line": 17
+    },
+    {
+      "fingerprint": "9b1e394568ff91d3557b064d5c9b56b7c6367c0d546051aa77cce8f1a075179b",
+      "ruleId": "generic",
+      "file": "src/net/guard.ts",
+      "line": 56
+    },
+    {
+      "fingerprint": "aa297f5608671b6f39e841453ce711c4e858138b2c83e250b65d300d8b917253",
+      "ruleId": "generic",
+      "file": "src/net/index.ts",
+      "line": 23
+    },
+    {
+      "fingerprint": "a06aac7e52341794875d92d43cac5ac170f2252e0f543264b758e519bd4c7bee",
+      "ruleId": "generic",
+      "file": "src/net/manifest.json",
+      "line": 9
+    },
+    {
+      "fingerprint": "9252b42f442ca9e2f0ac3b0c7074ec36a1b372de3ff3f92fead01a3f6fa2e2d4",
+      "ruleId": "generic",
+      "file": "src/net/manifest.json",
+      "line": 13
+    },
+    {
+      "fingerprint": "4ac8f7cfad61f8b3e7328752f79f6b6a333b843e97ab6e542873d2287beb07b6",
+      "ruleId": "generic",
+      "file": "src/net/manifest.json",
+      "line": 15
+    },
+    {
+      "fingerprint": "5e52412b1923e7c04004b467adbbfc989fcf70fbc0496fd0fd5b447ea452206b",
+      "ruleId": "generic",
+      "file": "src/net/manifest.json",
+      "line": 19
+    },
+    {
+      "fingerprint": "9a975efe0ac65b5d866722079d8f9640cb31b0c4776cbc99e6e254d9734d87b6",
+      "ruleId": "generic",
+      "file": "src/net/manifest.json",
+      "line": 21
+    },
+    {
+      "fingerprint": "37710e651994b221b2174ced610ecdc7813596c1c04e8217165237152613fc0a",
+      "ruleId": "generic",
+      "file": "src/net/manifest.json",
+      "line": 25
+    },
+    {
+      "fingerprint": "a47d3b01777f99359c6df2881213ebdcca0da3ecebc256a9596ad95c01d16e8d",
+      "ruleId": "generic",
+      "file": "src/net/manifest.json",
+      "line": 27
+    }
+  ]
+}
