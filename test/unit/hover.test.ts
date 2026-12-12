@@ -12,12 +12,12 @@ describe('SecretsHoverProvider', () => {
     vi.clearAllMocks()
   })
 
-  it('returns a Hover with rule/vendor, masked preview, signals, and the M3 stub when hovering a flagged range', () => {
+  it('returns a Hover with rule/vendor, masked preview, signals and the decision source when hovering a flagged range', async () => {
     const diagnosticsProvider = new SecretsDiagnosticProvider(new ConfigService())
     const hoverProvider = new SecretsHoverProvider(diagnosticsProvider)
     const text = `const fakeAwsKey = "${FAKE_AWS_KEY}"`
     const doc = createMockTextDocument(text, '/repo/src/config.ts')
-    diagnosticsProvider.scanDocument(doc)
+    await diagnosticsProvider.scanDocument(doc)
 
     const insidePosition = doc.positionAt(text.indexOf(FAKE_AWS_KEY) + 2)
     const hover = hoverProvider.provideHover(doc, insidePosition)
@@ -30,15 +30,15 @@ describe('SecretsHoverProvider', () => {
     expect(md.value).toContain('AWS Access Key')
     expect(md.value).toContain('AK••')
     expect(md.value).toContain('identifier_hint')
-    expect(md.value).toContain('ML confidence: not yet available')
+    expect(md.value).toContain('Vendor rule match')
   })
 
-  it('returns undefined when hovering a position with no finding', () => {
+  it('returns undefined when hovering a position with no finding', async () => {
     const diagnosticsProvider = new SecretsDiagnosticProvider(new ConfigService())
     const hoverProvider = new SecretsHoverProvider(diagnosticsProvider)
     const text = 'function add(a, b) { return a + b }'
     const doc = createMockTextDocument(text, '/repo/src/config.ts')
-    diagnosticsProvider.scanDocument(doc)
+    await diagnosticsProvider.scanDocument(doc)
 
     const hover = hoverProvider.provideHover(doc, doc.positionAt(5))
 
@@ -47,7 +47,7 @@ describe('SecretsHoverProvider', () => {
 })
 
 describe('renderFindingMarkdown (redaction)', () => {
-  it('never includes the raw secret value in the rendered markdown', () => {
+  it('never includes the raw secret value in the rendered markdown', async () => {
     const rawValue = FAKE_AWS_KEY
     const finding: Finding = {
       ruleId: 'aws-access-token',
@@ -62,5 +62,25 @@ describe('renderFindingMarkdown (redaction)', () => {
     const md = renderFindingMarkdown(finding)
 
     expect(md.value).not.toContain(rawValue)
+  })
+})
+
+describe('renderFindingMarkdown decision source', () => {
+  const base: Finding = {
+    ruleId: null,
+    vendor: 'Likely secret (no vendor rule)',
+    severity: 'high',
+    startOffset: 0,
+    endOffset: 10,
+    maskedPreview: 'ab••••yz',
+    signals: [],
+  }
+
+  it('shows the stage-2 probability when the model decided', () => {
+    expect(renderFindingMarkdown({ ...base, source: 'model', probability: 0.9731 }).value).toContain('ML confidence: 97.3%')
+  })
+
+  it('says the entropy rule decided when stage-2 was unavailable', () => {
+    expect(renderFindingMarkdown({ ...base, source: 'entropy' }).value).toContain('ML confidence unavailable')
   })
 })

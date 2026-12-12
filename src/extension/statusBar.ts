@@ -21,6 +21,18 @@ export class AegisStatusBar {
     this.item.tooltip = 'Aegis: All processing is 100% on-device. Click to verify.'
   }
 
+  /** Reflects stage-2 availability; stage-1 keeps working either way. */
+  setStage2(state: { kind: 'disabled' } | { kind: 'loading' } | { kind: 'ready'; backend: string } | { kind: 'failed'; reason: string }): void {
+    if (state.kind === 'failed') {
+      this.item.text = '$(warning) Aegis: Local (ML off)'
+      this.item.tooltip = `Stage-2 model unavailable, using rules + entropy: ${state.reason}`
+      return
+    }
+    this.setReady()
+    if (state.kind === 'ready') this.item.tooltip += ` Stage-2 model: ${state.backend === 'native' ? 'native' : 'WebAssembly'} runtime.`
+    if (state.kind === 'disabled') this.item.tooltip += ' Stage-2 model disabled in settings.'
+  }
+
   setError(msg: string): void {
     this.item.text = '$(warning) Aegis: ⚠ Error'
     this.item.tooltip = msg

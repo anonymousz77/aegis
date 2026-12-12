@@ -19,11 +19,11 @@ describe('SecretsDiagnosticProvider', () => {
     vi.clearAllMocks()
   })
 
-  it('scans a document and creates a HIGH diagnostic for a fake AWS key', () => {
+  it('scans a document and creates a HIGH diagnostic for a fake AWS key', async () => {
     const provider = new SecretsDiagnosticProvider(new ConfigService())
     const doc = createMockTextDocument(`const awsAccessKeyId = "${FAKE_AWS_KEY}"`, '/repo/src/config.ts')
 
-    provider.scanDocument(doc)
+    await provider.scanDocument(doc)
 
     const diagnostics = latestCollection().get(doc.uri)
     expect(diagnostics).toHaveLength(1)
@@ -32,7 +32,7 @@ describe('SecretsDiagnosticProvider', () => {
     expect(provider.findingsFor(doc.uri)).toHaveLength(1)
   })
 
-  it('filters out findings below the configured severity threshold', () => {
+  it('filters out findings below the configured severity threshold', async () => {
     setMockConfig({ secretsSeverityThreshold: 'high' })
     const provider = new SecretsDiagnosticProvider(new ConfigService())
     // stripe-test-key is a MEDIUM-tier rule match — below a 'high' threshold.
@@ -41,23 +41,23 @@ describe('SecretsDiagnosticProvider', () => {
       '/repo/src/config.ts'
     )
 
-    provider.scanDocument(doc)
+    await provider.scanDocument(doc)
 
     expect(latestCollection().get(doc.uri)).toHaveLength(0)
     expect(provider.findingsFor(doc.uri)).toHaveLength(0)
   })
 
-  it('skips documents over the 1MB size cap', () => {
+  it('skips documents over the 1MB size cap', async () => {
     const provider = new SecretsDiagnosticProvider(new ConfigService())
     const hugeText = `const awsAccessKeyId = "${FAKE_AWS_KEY}"` + ' '.repeat(1_000_001)
     const doc = createMockTextDocument(hugeText, '/repo/src/huge.ts')
 
-    provider.scanDocument(doc)
+    await provider.scanDocument(doc)
 
     expect(provider.findingsFor(doc.uri)).toHaveLength(0)
   })
 
-  it('skips non-file-scheme documents', () => {
+  it('skips non-file-scheme documents', async () => {
     const provider = new SecretsDiagnosticProvider(new ConfigService())
     const doc = {
       uri: { scheme: 'git', toString: (): string => 'git://repo/config.ts', fsPath: '/repo/config.ts' },
@@ -66,19 +66,112 @@ describe('SecretsDiagnosticProvider', () => {
       offsetAt: vi.fn(),
     }
 
-    provider.scanDocument(doc as unknown as vscode.TextDocument)
+    await provider.scanDocument(doc as unknown as vscode.TextDocument)
 
     expect(provider.findingsFor(doc.uri as unknown as vscode.Uri)).toHaveLength(0)
   })
 
-  it('dispose() clears the collection and stored findings', () => {
+  it('dispose() clears the collection and stored findings', async () => {
     const provider = new SecretsDiagnosticProvider(new ConfigService())
     const doc = createMockTextDocument(`const awsAccessKeyId = "${FAKE_AWS_KEY}"`, '/repo/src/config.ts')
-    provider.scanDocument(doc)
+    await provider.scanDocument(doc)
 
     provider.dispose()
 
     expect(latestCollection().dispose).toHaveBeenCalled()
     expect(provider.findingsFor(doc.uri)).toHaveLength(0)
+  })
+})
+
+describe('SecretsDiagnosticProvider with stage-2', () => {
+  beforeEach(() => {
+    resetMockConfig()
+    vi.clearAllMocks()
+  })
+
+  const meta = {
+    schema_version: 0,
+    feature_names: [],
+    input: 'input',
+    output: 'probabilities',
+    calibration: { method: 'isotonic' as const, x: [0, 1], y: [0, 1] },
+    threshold: 0.5,
+    threshold_high: 0.9,
+    sha256: '',
+    bytes: 0,
+  }
+
+  it('reports a model finding with its confidence in the diagnostic message', async () => {
+    const scorer = { scoreRaw: async (_f: Float32Array, rows: number): Promise<Float32Array> => new Float32Array(rows).fill(0.95) }
+    const provider = new SecretsDiagnosticProvider(new ConfigService(), async () => ({ meta, scorer }))
+    const doc = createMockTextDocument('const blob = "OcTwS8iXowpn3whZ4VdyCttBi0hvP2Q"', '/repo/src/a.ts')
+    await provider.scanDocument(doc)
+    const d = latestCollection().get(doc.uri)!
+    expect(d).toHaveLength(1)
+    expect(d[0].message).toContain('Likely secret (no vendor rule) (ML confidence 95%)')
+    expect(d[0].severity).toBe(vscode.DiagnosticSeverity.Error)
+  })
+
+  it('falls back to stage-1 for the scan when the scorer throws, and reports the error', async () => {
+    const onError = vi.fn()
+    const scorer = { scoreRaw: async (): Promise<Float32Array> => Promise.reject(new Error('boom')) }
+    const provider = new SecretsDiagnosticProvider(new ConfigService(), async () => ({ meta, scorer }), onError)
+    const doc = createMockTextDocument(`const awsAccessKeyId = "${FAKE_AWS_KEY}"`, '/repo/src/config.ts')
+    await provider.scanDocument(doc)
+    expect(onError).toHaveBeenCalledOnce()
+    expect(latestCollection().get(doc.uri)).toHaveLength(1)
+  })
+
+  it('drops the result of a scan superseded by a newer one', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((r) => (release = r))
+    let calls = 0
+    const slow = async (): Promise<null> => {
+      calls++
+      if (calls === 1) await gate
+      return null
+    }
+    const provider = new SecretsDiagnosticProvider(new ConfigService(), slow)
+    const first = createMockTextDocument(`const awsAccessKeyId = "${FAKE_AWS_KEY}"`, '/repo/src/race.ts', 1)
+    const second = createMockTextDocument('const nothing = 1', '/repo/src/race.ts', 2)
+    const p1 = provider.scanDocument(first)
+    await provider.scanDocument(second)
+    release()
+    await p1
+    expect(provider.findingsFor(second.uri)).toHaveLength(0)
+  })
+
+  function gatedProvider(): { provider: SecretsDiagnosticProvider; release: () => void } {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((r) => (release = r))
+    let calls = 0
+    const slow = async (): Promise<null> => {
+      if (++calls === 1) await gate
+      return null
+    }
+    return { provider: new SecretsDiagnosticProvider(new ConfigService(), slow), release: () => release() }
+  }
+
+  it('drops an in-flight result once the document grows past the size cap', async () => {
+    const { provider, release } = gatedProvider()
+    const first = createMockTextDocument(`const awsAccessKeyId = "${FAKE_AWS_KEY}"`, '/repo/src/big.ts', 1)
+    const huge = createMockTextDocument('x'.repeat(1_000_001), '/repo/src/big.ts', 2)
+    const p1 = provider.scanDocument(first)
+    await provider.scanDocument(huge)
+    release()
+    await p1
+    expect(provider.findingsFor(first.uri)).toHaveLength(0)
+    expect(latestCollection().get(first.uri)).toBeUndefined()
+  })
+
+  it('drops an in-flight result after the document is closed and reopened', async () => {
+    const { provider, release } = gatedProvider()
+    const first = createMockTextDocument(`const awsAccessKeyId = "${FAKE_AWS_KEY}"`, '/repo/src/reopen.ts', 1)
+    const p1 = provider.scanDocument(first)
+    provider.clear(first.uri)
+    await provider.scanDocument(createMockTextDocument('const nothing = 1', '/repo/src/reopen.ts', 1))
+    release()
+    await p1
+    expect(provider.findingsFor(first.uri)).toHaveLength(0)
   })
 })

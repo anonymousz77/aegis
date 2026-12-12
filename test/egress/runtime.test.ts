@@ -68,6 +68,7 @@ describe('egress — runtime interception', () => {
     const context = {
       subscriptions: [] as Array<{ dispose(): void }>,
       globalStorageUri: Uri.file(storage),
+      asAbsolutePath: (p: string) => `${storage}/extension/${p}`,
     } as unknown as vscode.ExtensionContext
     const api = ext.activate(context)
     expect(api.guard.stats()).toMatchObject({ allowed: 0, blocked: 0 })

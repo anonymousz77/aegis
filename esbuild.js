@@ -1,5 +1,20 @@
 'use strict'
+const fs = require('node:fs')
+const path = require('node:path')
 const esbuild = require('esbuild')
+
+/**
+ * SHA-256 of the shipped stage-2 model, read from models/stage2.meta.json and
+ * compiled into the bundle so the runtime refuses any other model file
+ * (ADR-0008). Empty when no model has been exported yet (stage-1 only).
+ */
+function stage2Sha256() {
+  const metaPath = path.join(__dirname, 'models', 'stage2.meta.json')
+  if (!fs.existsSync(metaPath)) return ''
+  const sha = JSON.parse(fs.readFileSync(metaPath, 'utf8')).sha256
+  if (!/^[0-9a-f]{64}$/.test(sha)) throw new Error('models/stage2.meta.json has no valid sha256')
+  return sha
+}
 
 /**
  * Bundle definitions shared by the build and by the static egress test
@@ -13,7 +28,8 @@ const sharedOptions = {
   sourcemap: true,
   // Native addons ship their own .node binaries — esbuild can't bundle those,
   // so they must stay external and be resolved from node_modules at runtime.
-  external: ['vscode', 'onnxruntime-node'],
+  external: ['vscode', 'onnxruntime-node', 'onnxruntime-web'],
+  define: { __AEGIS_STAGE2_SHA256__: JSON.stringify(stage2Sha256()) },
   logLevel: 'warning',
 }
 
