@@ -10,7 +10,6 @@ import * as path from 'node:path'
  * API. A new dependency or a careless `fetch` fails this test.
  */
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { bundles } = require('../../esbuild.js') as { bundles: Record<string, esbuild.BuildOptions> }
 
 const ROOT = path.resolve(__dirname, '../..')
