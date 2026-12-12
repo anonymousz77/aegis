@@ -1,4 +1,6 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest'
+import * as fs from 'node:fs'
+import * as path from 'node:path'
 import * as vscode from 'vscode'
 import { createMockTextDocument, resetMockConfig, setMockConfig } from '../__mocks__/vscode'
 import { ConfigService } from '../../src/extension/config'
@@ -80,6 +82,59 @@ describe('SecretsDiagnosticProvider', () => {
 
     expect(latestCollection().dispose).toHaveBeenCalled()
     expect(provider.findingsFor(doc.uri)).toHaveLength(0)
+  })
+
+  it('honours an aegis-allow marker by default and tags diagnostics with the rule id', async () => {
+    const provider = new SecretsDiagnosticProvider(new ConfigService())
+    const allowed = createMockTextDocument(`const awsAccessKeyId = "${FAKE_AWS_KEY}" // aegis-allow`, '/repo/src/a.ts')
+    await provider.scanDocument(allowed)
+    expect(latestCollection().get(allowed.uri)).toEqual([])
+    const plain = createMockTextDocument(`const awsAccessKeyId = "${FAKE_AWS_KEY}"`, '/repo/src/b.ts')
+    await provider.scanDocument(plain)
+    expect(latestCollection().get(plain.uri)![0].code).toBe('aws-access-token')
+  })
+
+  it('applies the injected suppression (baseline / allowlist) to every finding', async () => {
+    const suppress = vi.fn(() => true)
+    const provider = new SecretsDiagnosticProvider(new ConfigService(), async () => null, () => undefined, suppress)
+    const doc = createMockTextDocument(`const awsAccessKeyId = "${FAKE_AWS_KEY}"`, '/repo/src/c.ts')
+    await provider.scanDocument(doc)
+    expect(suppress).toHaveBeenCalledOnce()
+    expect(provider.findingsFor(doc.uri)).toEqual([])
+  })
+
+  it('keeps workspace-scan results when a document closes, re-reading the file from disk', async () => {
+    fs.mkdirSync(path.join(process.cwd(), '.vitest-tmp'), { recursive: true })
+    const dir = fs.mkdtempSync(path.join(process.cwd(), '.vitest-tmp', 'prov-'))
+    try {
+      const file = path.join(dir, 'a.ts')
+      const text = `const awsAccessKeyId = "${FAKE_AWS_KEY}"`
+      fs.writeFileSync(file, text)
+      const provider = new SecretsDiagnosticProvider(new ConfigService())
+      const uri = vscode.Uri.file(file)
+      await provider.scanText(uri, text) // workspace scan
+      const doc = createMockTextDocument('const unsaved = 1', file)
+      await provider.scanDocument(doc)
+      expect(provider.findingsFor(uri)).toHaveLength(0)
+      await provider.documentClosed(uri)
+      expect(provider.findingsFor(uri)).toHaveLength(1)
+
+      const other = createMockTextDocument(text, path.join(dir, 'only-open.ts'))
+      await provider.scanDocument(other)
+      await provider.documentClosed(other.uri)
+      expect(provider.findingsFor(other.uri)).toHaveLength(0)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('scans text that is not open in an editor (workspace scan), computing positions itself', async () => {
+    const provider = new SecretsDiagnosticProvider(new ConfigService())
+    const uri = vscode.Uri.file('/repo/src/disk.ts')
+    const count = await provider.scanText(uri, `\n\nconst awsAccessKeyId = "${FAKE_AWS_KEY}"`)
+    expect(count).toBe(1)
+    const [d] = latestCollection().get(uri)!
+    expect(d.range.start).toEqual(new vscode.Position(2, 24))
   })
 })
 

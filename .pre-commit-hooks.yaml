@@ -1,0 +1,10 @@
+# Hook for the pre-commit framework (https://pre-commit.com).
+# Requires the CLI on PATH: npm install -g aegis-secretscan
+- id: aegis
+  name: Aegis secret scan
+  description: Scan staged changes for hard-coded secrets, offline.
+  entry: aegis scan --staged --fail-on high
+  language: system
+  pass_filenames: false
+  always_run: true
+  stages: [pre-commit]

@@ -1,0 +1,41 @@
+{
+  "name": "aegis-secretscan",
+  "version": "0.0.1",
+  "description": "Offline secret scanner: vendor rules plus an on-device ML classifier. Scans files, staged changes or git history; text, JSON and SARIF 2.1.0 output; salted-HMAC baselines.",
+  "license": "Apache-2.0",
+  "author": "anonymousz77",
+  "homepage": "https://github.com/anonymousz77/aegis/tree/main/cli#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anonymousz77/aegis.git",
+    "directory": "cli"
+  },
+  "bugs": {
+    "url": "https://github.com/anonymousz77/aegis/issues"
+  },
+  "keywords": [
+    "secrets",
+    "secret-scanning",
+    "credentials",
+    "security",
+    "sarif",
+    "pre-commit",
+    "git",
+    "cli"
+  ],
+  "bin": {
+    "aegis": "dist/aegis.cjs"
+  },
+  "files": [
+    "dist/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.18"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

@@ -16,6 +16,11 @@ with a random 32-byte salt generated when the file is created. Matching is by fi
 movement does not resurface baselined findings; file and line are stored for humans only. SARIF
 output uses the same fingerprint as `partialFingerprints.aegisSecretHash/v1`.
 
+Without a baseline there is no stored salt. Reports then use one derived from the normalised address
+of `origin`, so a shallow CI checkout and a full clone of the same repository give a secret the same
+fingerprint. That salt is guessable, which gives a targeted attacker no more than a committed
+baseline does: the salt only defeats precomputed tables.
+
 ## Alternatives
 
 | Option | Pros | Cons |
