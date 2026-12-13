@@ -1,8 +1,9 @@
-/** Serves dist/ with the headers of vercel.json, so that local checks run under the real policy. */
+/** Serves dist/ with the headers of vercel.json and compressed like on Vercel, so that local checks run under the real policy. */
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import zlib from 'node:zlib'
 
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DIST = path.join(SITE, 'dist')
@@ -16,7 +17,12 @@ http
     const inside = path.join(DIST, path.normalize(url))
     const file = [inside, `${inside}.html`, path.join(inside, 'index.html')].find((f) => f.startsWith(DIST) && fs.existsSync(f) && fs.statSync(f).isFile())
     for (const { key, value } of headers) res.setHeader(key, value)
-    res.writeHead(file ? 200 : 404, { 'Content-Type': TYPES[file ? path.extname(file) : '.html'] ?? 'application/octet-stream' })
-    fs.createReadStream(file ?? path.join(DIST, '404.html')).pipe(res)
+    const body = fs.createReadStream(file ?? path.join(DIST, '404.html'))
+    const type = TYPES[file ? path.extname(file) : '.html'] ?? 'application/octet-stream'
+    const compress = /^text|json|xml/.test(type) && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')
+    if (compress) res.setHeader('Content-Encoding', 'gzip')
+    res.writeHead(file ? 200 : 404, { 'Content-Type': type })
+    if (compress) body.pipe(zlib.createGzip()).pipe(res)
+    else body.pipe(res)
   })
   .listen(PORT, '127.0.0.1', () => process.stdout.write(`http://localhost:${PORT}\n`))

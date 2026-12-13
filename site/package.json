@@ -14,7 +14,9 @@
     "build": "npm run engine && astro build",
     "preview": "node scripts/serve.mjs",
     "check": "astro check",
-    "test": "playwright test"
+    "test": "playwright test",
+    "og": "node scripts/og.mjs",
+    "lighthouse": "node scripts/lighthouse.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "3.7.8",

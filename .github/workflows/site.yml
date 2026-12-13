@@ -33,8 +33,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Layout, accessibility, policy and demo in Chromium
         run: npm test
+      - name: Lighthouse on phone and desktop, at least 95 (the policy blocks its robots.txt check, see the script)
+        run: npm run lighthouse
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: site-screenshots
-          path: site/shots
+          name: site-checks
+          path: |
+            site/shots
+            site/lighthouse

@@ -43,6 +43,22 @@ test('the browser refuses to send to this site and to others', async ({ page }) 
   await expect(page.locator('#refusals li')).toHaveText([/another site: refused by the browser \(connect-src 'none'\)/, /this site: refused by the browser \(connect-src 'none'\)/])
 })
 
+test('link previews show the picture of the current headline', async ({ page, request }) => {
+  await page.goto('/')
+  const headline = (await page.locator('h1 span').allTextContents()).join(' ')
+  const meta = (name: string) => page.locator(`meta[property="${name}"]`).getAttribute('content')
+  expect(await meta('og:image:alt')).toContain(headline) // after a change: npm run build && npm run og && npm run build
+  const picture = await (await request.get(new URL((await meta('og:image')) ?? '').pathname)).body()
+  expect([picture.readUInt32BE(16), picture.readUInt32BE(20)].map(String)).toEqual([await meta('og:image:width'), await meta('og:image:height')])
+})
+
+test('search engines may read everything and find the map of the site', async ({ request }) => {
+  const robots = await (await request.get('/robots.txt')).text()
+  expect(robots).toMatch(/^User-agent: \*\nAllow: \/$/m)
+  const map = new URL(/^Sitemap: (\S+)$/m.exec(robots)?.[1] ?? '').pathname
+  expect(await (await request.get(map)).text()).toContain('<sitemapindex')
+})
+
 test('an unknown address gets the 404 page', async ({ page }) => {
   const response = await page.goto('/nothing-here')
   expect(response?.status()).toBe(404)
