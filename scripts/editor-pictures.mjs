@@ -5,7 +5,8 @@
  *
  * The folder it opens is this repository's own source plus one made-up file
  * whose credentials are put together here, so that none is ever committed.
- * Writes findings.png, fix.png and search.png, and frames/ for the animation.
+ * Writes findings.png, fix.png, search.png and search-view.png (the view alone),
+ * and frames/ for the animation.
  */
 import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
@@ -97,6 +98,9 @@ try {
   const context = browser.contexts()[0]
   const page = context.pages()[0] ?? (await context.waitForEvent('page'))
   await page.setViewportSize(SIZE)
+  // Twice the pixels, so that text stays sharp on dense screens.
+  const devtools = await context.newCDPSession(page)
+  await devtools.send('Emulation.setDeviceMetricsOverride', { ...SIZE, deviceScaleFactor: 2, mobile: false })
   const command = async (title) => {
     await page.keyboard.press('F1')
     await page.locator('.quick-input-widget input').first().fill(`>${title}`)
@@ -139,6 +143,14 @@ try {
     if (!view) await wait(1000)
   }
   if (!view) throw new Error('the search view did not open')
+  // Wide enough for the whole question.
+  const side = await page.locator('.part.sidebar').boundingBox()
+  const edge = side.x + side.width
+  await page.mouse.move(edge, 400)
+  await page.mouse.down()
+  await page.mouse.move(edge + 60, 400, { steps: 5 })
+  await page.mouse.move(470, 400, { steps: 5 })
+  await page.mouse.up()
   const query = view.locator('#query')
   await wait(60_000) // the index is built in the background
   await query.click()
@@ -154,6 +166,9 @@ try {
   await page.keyboard.press('Enter')
   await wait(1500)
   await page.screenshot({ path: path.join(out, 'search.png') })
+  // The view alone, for narrow screens.
+  const { x, y, width, height } = await page.locator('.part.sidebar').boundingBox()
+  await page.screenshot({ path: path.join(out, 'search-view.png'), clip: { x, y, width, height: Math.min(height, 560) } })
   await shoot(page, 4)
   list.push(list.at(-1).split('\n')[0]) // the concat format repeats the last file
   fs.writeFileSync(path.join(out, 'frames', 'list.txt'), `${list.join('\n')}\n`)
