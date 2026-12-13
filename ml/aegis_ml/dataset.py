@@ -9,10 +9,14 @@ secret-level recall.
 
 from __future__ import annotations
 
+import gc
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 
 from aegis_ml.featurize_client import schema
 from aegis_ml.paths import data_dir
@@ -40,17 +44,35 @@ class Data:
         return out
 
 
+# Provenance that training and evaluation never read.
+UNUSED_COLUMNS = {"commit", "license", "host_repo", "host_path"}
+
+
+def read_compact(path: Path, columns: list[str] | None = None) -> pd.DataFrame:
+    """A Parquet file as a DataFrame whose text columns share one copy of every
+    distinct value. Plain object columns need several times the memory."""
+    names = [c for c in pq.read_schema(path).names if c not in UNUSED_COLUMNS and (columns is None or c in columns)]
+    table = pq.read_table(path, columns=names)
+    for i, field in enumerate(table.schema):
+        if pa.types.is_string(field.type) or pa.types.is_large_string(field.type):
+            table = table.set_column(i, field.name, table.column(i).dictionary_encode())
+    frame: pd.DataFrame = table.to_pandas(split_blocks=True, self_destruct=True)
+    return frame
+
+
 def load() -> Data:
     ds = data_dir() / "datasets"
     data = assemble(
-        pd.read_parquet(ds / "negatives.parquet"),
-        pd.read_parquet(ds / "positives.parquet"),
-        pd.read_parquet(ds / "files.parquet"),
+        read_compact(ds / "negatives.parquet"),
+        read_compact(ds / "positives.parquet"),
+        read_compact(ds / "files.parquet", ["split", "bytes"]),
         names=schema()["names"],
     )
     if (ds / "creddata.parquet").exists():
         data.cred = pd.read_parquet(ds / "creddata.parquet")
         data.cred_secrets = pd.read_parquet(ds / "creddata_secrets.parquet")
+    gc.collect()
+    pa.default_memory_pool().release_unused()
     return data
 
 
