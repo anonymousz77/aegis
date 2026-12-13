@@ -59,6 +59,7 @@ runs:
         AEGIS_SARIF: ${{ inputs.sarif-file }}
         AEGIS_VERSION: ${{ inputs.version }}
         AEGIS_CLI: ${{ inputs.cli }}
+        GH_TOKEN: ${{ github.token }} # reads the public release and its attestation
       run: |
         set -euo pipefail
         if [ -n "$AEGIS_CLI" ]; then
@@ -69,17 +70,17 @@ runs:
           fi
           # The release file of this very project, unpacked outside the workspace: no registry
           # name, install script or file of the scanned repository can substitute the scanner.
+          # Its signed attestation must say that this repository's release workflow built it
+          # from that tag, so a file swapped in the release later is refused as well.
+          repo=anonymousz77/aegis
           tool_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/aegis-cli.XXXXXX")"
-          releases=https://github.com/anonymousz77/aegis/releases
-          if [ "$AEGIS_VERSION" = latest ]; then from="$releases/latest/download"; else from="$releases/download/v$AEGIS_VERSION"; fi
-          for f in aegis-secretscan.tgz SHA256SUMS; do
-            curl --fail --silent --show-error --location --proto '=https' --retry 3 --output "$tool_dir/$f" "$from/$f"
-          done
-          (cd "$tool_dir" && node -e '
-            const sum = require("node:crypto").createHash("sha256").update(require("node:fs").readFileSync("aegis-secretscan.tgz")).digest("hex")
-            const lines = require("node:fs").readFileSync("SHA256SUMS", "utf8").split(/\r?\n/)
-            if (!lines.includes(sum + "  aegis-secretscan.tgz")) { console.error("::error::the Aegis release file does not match its checksum"); process.exit(2) }
-          ' && tar -xzf aegis-secretscan.tgz)
+          command -v gh >/dev/null || { echo "::error::this action needs the GitHub CLI (gh) on the runner"; exit 2; }
+          if [ "$AEGIS_VERSION" = latest ]; then tag="$(gh release view --repo "$repo" --json tagName --jq .tagName)"; else tag="v$AEGIS_VERSION"; fi
+          gh release download "$tag" --repo "$repo" --pattern aegis-secretscan.tgz --dir "$tool_dir"
+          gh attestation verify "$tool_dir/aegis-secretscan.tgz" --repo "$repo" \
+            --signer-workflow "$repo/.github/workflows/release.yml" --source-ref "refs/tags/$tag" >/dev/null ||
+            { echo "::error::the Aegis $tag release file has no valid build attestation; refusing to run it"; exit 2; }
+          tar -xzf "$tool_dir/aegis-secretscan.tgz" -C "$tool_dir"
           cmd=(node "$tool_dir/package/dist/aegis.cjs")
         fi
         args=(scan --format sarif --output "$AEGIS_SARIF" --fail-on "$AEGIS_FAIL_ON")

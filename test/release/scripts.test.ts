@@ -1,5 +1,4 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
@@ -73,17 +72,38 @@ describe('installing the command line', () => {
     }
   })
 
-  it('the action refuses a release file that does not match its checksum', () => {
-    const script = /node -e '([\s\S]*?)'/.exec(fs.readFileSync('action.yml', 'utf8'))?.[1] as string
-    const cwd = temp()
-    fs.writeFileSync(path.join(cwd, 'aegis-secretscan.tgz'), 'release file')
-    const sum = createHash('sha256').update('release file').digest('hex')
-    const run = (sums: string): number | null => {
-      fs.writeFileSync(path.join(cwd, 'SHA256SUMS'), sums)
-      return spawnSync(process.execPath, ['-e', script], { cwd }).status
+  it('the action runs the release file only when its attestation is valid', () => {
+    const action = fs.readFileSync('action.yml', 'utf8')
+    const script = (/\n {6}run: \|\n([\s\S]*?)\n\n/.exec(action)?.[1] as string).replace(/^ {8}/gm, '')
+    const dir = temp()
+    const posix = (p: string): string => p.replaceAll('\\', '/')
+    // A release whose CLI leaves a trace when it runs, and a `gh` that answers like the real one.
+    fs.mkdirSync(path.join(dir, 'package', 'dist'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'package', 'dist', 'aegis.cjs'), "require('node:fs').writeFileSync('ran', process.argv.slice(2).join(' '))")
+    expect(spawnSync('tar', ['-czf', 'release.tgz', 'package'], { cwd: dir }).status).toBe(0)
+    const run = (attestation: number): { status: number | null; ran: boolean; calls: string } => {
+      const cwd = temp()
+      fs.writeFileSync(
+        path.join(cwd, 'prelude.sh'),
+        `gh() {
+          echo "$*" >> calls
+          case "$1 $2" in
+            'release view') echo v1.2.3 ;;
+            'release download') cp '${posix(dir)}/release.tgz' "\${@: -1}/aegis-secretscan.tgz" ;;
+            'attestation verify') return ${attestation} ;;
+          esac
+        }\n`
+      )
+      const r = spawnSync('bash', ['-c', `source ./prelude.sh\n${script}`], {
+        cwd,
+        encoding: 'utf8',
+        env: { ...process.env, AEGIS_VERSION: 'latest', AEGIS_CLI: '', AEGIS_SARIF: 'a.sarif', AEGIS_FAIL_ON: 'high', AEGIS_MODE: 'files', AEGIS_PATH: '.', AEGIS_SINCE: '', AEGIS_BASELINE: '', RUNNER_TEMP: '.', GITHUB_OUTPUT: 'output' },
+      })
+      return { status: r.status, ran: fs.existsSync(path.join(cwd, 'ran')), calls: fs.readFileSync(path.join(cwd, 'calls'), 'utf8') }
     }
-    expect(run(`${'0'.repeat(64)}  other.vsix\n${sum}  aegis-secretscan.tgz\n`)).toBe(0)
-    expect(run(`${'0'.repeat(64)}  aegis-secretscan.tgz\n`)).toBe(2)
-    expect(run('')).toBe(2)
+    const good = run(0)
+    expect(good).toMatchObject({ status: 0, ran: true })
+    expect(good.calls).toContain('--signer-workflow anonymousz77/aegis/.github/workflows/release.yml --source-ref refs/tags/v1.2.3')
+    expect(run(1)).toMatchObject({ status: 2, ran: false })
   })
 })

@@ -20,8 +20,9 @@ separate and may be missing.
     taken on npm (checked 2026-12-11).
 
 *   Nothing Aegis ships refers to the npm *name*: the GitHub Action, the hook message and the docs
-    install the CLI from this repository's release files (checksum verified by the action). Until the
-    first npm release the name could be registered by anybody.
+    install the CLI from this repository's release files. The action runs that file only when its
+    signed attestation names this repository's release workflow and the tag. Until the first npm
+    release the name could be registered by anybody.
 *   Publishing tools are exact devDependencies installed from the lockfile before any token is in
     reach; only the publish step of each job sees its credential.
 
