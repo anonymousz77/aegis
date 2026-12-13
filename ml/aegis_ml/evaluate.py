@@ -187,6 +187,38 @@ def secret_ids(
     return pd.Index(p["id"].unique()), p[p["kind"] == "miss"]
 
 
+def inputs_digest() -> str:
+    """Changes whenever the training code or the dataset does."""
+    h = hashlib.sha256()
+    for name in ("dataset.py", "evaluate.py", "metrics.py", "models.py"):
+        h.update((Path(__file__).parent / name).read_bytes())
+    for f in sorted((data_dir() / "datasets").glob("*.parquet")):
+        st = f.stat()
+        h.update(f"{f.name}:{st.st_size}:{st.st_mtime_ns};".encode())
+    return h.hexdigest()
+
+
+def fit_or_resume(
+    data: Data, variant: str, kind: str, seed: int, digest: str, exclude_family: str | None = None
+) -> tuple[Calibrated, list[str] | None]:
+    """`fit_variant`, kept on disk: an evaluation stopped half-way continues with the
+    models it already fitted from the same code and data. Only models are kept, no scores."""
+    folder = data_dir() / "models" / "fitted" / digest[:16]
+    path = folder / f"{variant}__{kind}__{exclude_family or 'all'}__{seed}.pkl"
+    seal = path.with_suffix(".sha256")
+    if path.exists() and seal.exists():
+        blob = path.read_bytes()
+        if hashlib.sha256(blob).hexdigest() == seal.read_text(encoding="ascii"):
+            m: Calibrated = pickle.loads(blob)  # noqa: S301 - written by this function, digest checked
+            return m, m.extra["vocab"]
+    m, vocab = fit_variant(data, variant, kind, seed, exclude_family)
+    folder.mkdir(parents=True, exist_ok=True)
+    blob = pickle.dumps(m)
+    path.write_bytes(blob)
+    seal.write_text(hashlib.sha256(blob).hexdigest(), encoding="ascii")
+    return m, vocab
+
+
 def evaluate_split(
     data: Data, m: Calibrated, vocab: list[str] | None, split: str, sets: tuple[str, ...] = ("provider",)
 ) -> dict[str, Any]:
@@ -322,8 +354,9 @@ def lofo_family(
     id_model: Calibrated,
     id_vocab: list[str] | None,
     splits: tuple[str, ...],
+    digest: str,
 ) -> list[dict[str, Any]]:
-    m, vocab = fit_variant(data, variant, kind, seed, exclude_family=family)
+    m, vocab = fit_or_resume(data, variant, kind, seed, digest, exclude_family=family)
     rows = []
     for split in splits:
         te = subset(data, split, only_family=family)
@@ -508,6 +541,7 @@ def main(argv: list[str] | None = None) -> int:
     t0 = time.time()
     data = load()
     check_no_leakage(data)
+    digest = inputs_digest()
     model_dir = data_dir() / "models"
     model_dir.mkdir(parents=True, exist_ok=True)
 
@@ -517,7 +551,7 @@ def main(argv: list[str] | None = None) -> int:
         for kind in args.kinds:
             key = f"{variant}/{kind}"
             t = time.time()
-            m, vocab = fit_variant(data, variant, kind, args.seed)
+            m, vocab = fit_or_resume(data, variant, kind, args.seed, digest)
             res = full_result(data, m, vocab, "val")
             res["train_seconds"] = round(time.time() - t, 1)
             val_results[key] = strip_private(res)  # the per-candidate tables are only plotted for test
@@ -542,7 +576,7 @@ def main(argv: list[str] | None = None) -> int:
             kind = best_kind[variant]
             id_m, id_vocab = fitted[f"{variant}/{kind}"]
             for fam in PROVIDER_FAMILIES:
-                rows = lofo_family(data, variant, kind, args.seed, fam, id_m, id_vocab, splits)
+                rows = lofo_family(data, variant, kind, args.seed, fam, id_m, id_vocab, splits, digest)
                 lofo_rows += rows
                 print(
                     f"[lofo] {variant}/{kind} -{fam} [val]: recall ID {rows[0]['recall_id']:.3f} -> LOFO {rows[0]['recall_lofo']:.3f}",
