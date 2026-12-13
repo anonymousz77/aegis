@@ -34,5 +34,25 @@ that the extension runs. Every setting was chosen on the validation part.
 *   Of 16 off-topic questions ("how long to boil an egg") asked in each language, more than half get no
     hit by meaning, because a hit needs a cosine similarity of 0.3. The limit was chosen here too.
 
-Files: `validation-128.json` (shipped setting) and `validation-256.json`. The workflow
+## Speed and memory
+
+Measured on GitHub's hosted runners with 4 threads, never on a laptop. The runner's processor changes
+from run to run, so both are listed. The Xeon run is of the version before inserts into the vector
+index were made cheaper.
+
+| | AMD EPYC 9V74 (shipped code) | Intel Xeon 6973P-C | Budget |
+|---|---:|---:|---:|
+| First index of 7,330 files (105,036 chunks) | 8 min 44 s | 6 min 39 s | |
+| The same per 10,000 files | **11.9 min** | **9.1 min** | 5 min, **missed** |
+| Opening the same repository again, nothing changed | 0.4 s | 0.2 s | |
+| A typed question, model included, p95 | 15 ms | 12 ms | 150 ms, met |
+| Both searches in 100,000 random chunks, p95 | 110 ms | 110 ms | 150 ms, met |
+| Memory of an index of 100,000 chunks | 417 MB | 417 MB | 500 MB, met |
+| Its size on disk | 259 MB | 259 MB | |
+
+Memory of the whole process with three copies of the model is about 1.3 GB while it indexes 105,036
+chunks. Files: [`docs/results/perf/search-epyc-9v74`](../perf/search-epyc-9v74) and
+[`search-xeon-6973p`](../perf/search-xeon-6973p).
+
+Files for the quality numbers: `validation-128.json` (shipped setting) and `validation-256.json`. The workflow
 [`search-eval.yml`](../../../.github/workflows/search-eval.yml) repeats the measurement.

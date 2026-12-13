@@ -1,0 +1,25 @@
+{
+  "chunks": 100000,
+  "insert_ms_per_chunk": 2.268,
+  "hybrid_query_ms": {
+    "p50": 61.75,
+    "p95": 110.14,
+    "p99": 142.73
+  },
+  "hybrid_query_ms_after_reopen": {
+    "p50": 61.61,
+    "p95": 99.7,
+    "p99": 124.88
+  },
+  "index_memory_mb": 417.2,
+  "disk_mb": 258.6,
+  "save_ms": 500,
+  "open_ms": 819.2,
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) 6973P-C",
+    "threads": 4,
+    "node": "v22.16.0",
+    "os": "linux"
+  },
+  "commit": "b24992b"
+}

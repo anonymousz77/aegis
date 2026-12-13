@@ -28,7 +28,7 @@ make the editor stutter.
 | Single worker, ORT intra-op threads = N | Simpler | Tokenisation stays serial; ORT scaling on tiny models is poor |
 | Child processes | Isolation from extension host crashes | Higher memory per process (~80 MB each), slower IPC |
 | Padded batches of 32 (used at first) | Fewer calls | No faster on one thread, because the padding is computed too (132 against 119 ms per chunk on the development laptop); the runtime keeps the memory of the largest batch, 590 MB per worker against 45 MB |
-| **Worker pool, 1 thread each (chosen)** | Near-linear scaling on small models; shared memory transfer of Float32Arrays | Must bound memory: each worker holds a model copy (~23 MB int8) |
+| **Worker pool, 1 thread each (chosen)** | Scales with physical cores (2 workers: 1.5 to 1.8 times one; 4 workers on 4 threads: 1.7 to 2.1 times); shared memory transfer of Float32Arrays | Must bound memory: each worker holds a model copy (~23 MB int8) |
 
 ## Consequences
 

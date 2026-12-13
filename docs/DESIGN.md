@@ -361,11 +361,16 @@ workflow and locally.
 | Scan on save (≤ 500 lines, stage-1 + stage-2) | p95 < 50 ms | `bench/scan.bench.ts` |
 | Stage-1 only, 500-line file | p95 < 25 ms | existing perf test, tightened |
 | Stage-2 inference | p95 < 1 ms per batch of 64 candidates (native) | `bench/stage2.bench.ts` |
-| Indexing throughput | ≤ 5 min per 10k files (4 cores), recorded per 10k files | `src/tools/searchBench.ts repo` on a pinned OSS repo |
+| Indexing throughput | ≤ 5 min per 10k files on 4 threads. **Missed: 9 to 12 min**, depending on the processor (see below) | `src/tools/searchBench.ts repo` on a pinned OSS repo |
 | Query latency (warm, 100k chunks) | p95 < 150 ms | `src/tools/searchBench.ts scale` |
 | Memory | index RSS delta ≤ 500 MB at 100k chunks; cap `aegis.search.maxChunks` (default 200k) | `src/tools/searchBench.ts scale` (`process.memoryUsage`) |
 | Workspace scan | ≥ 1,000 files/s stage-1, recorded with stage-2 | `bench/workspace.bench.ts` |
 | VSIX size | ≤ 60 MB per platform | release workflow check |
+
+**The indexing budget is missed.** A pinned repository of 7,330 files gives 105,036 chunks, 14 per file,
+and the model embeds 200 to 263 chunks per second on the four threads of a GitHub runner. That is 9 to
+12 minutes per 10,000 files. It happens once, in the background: files that are done can be searched
+meanwhile, and later only changed files are embedded again. Numbers: `docs/results/search/README.md`.
 
 **Keeping activation under 200 ms.** `activate()` only registers providers and commands. Heavy
 modules (ONNX Runtime, tree-sitter, the index) load lazily on first use through dynamic `require`.
