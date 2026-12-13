@@ -12,8 +12,8 @@
 .docs main ul, .docs main ol { max-width: 66ch; padding-left: 1.35rem; list-style: disc; }
 .docs main ol { list-style: decimal; }
 .docs main li + li { margin-top: 0.4rem; }
-.docs main pre { overflow-x: auto; max-width: 48rem; padding: 1rem 1.15rem; background: var(--ink); color: var(--green-pale); line-height: 1.5; }
-.docs main table { display: block; overflow-x: auto; max-width: 52rem; border-collapse: collapse; }
+.docs main pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 48rem; padding: 1rem 1.15rem; background: var(--ink); color: var(--green-pale); line-height: 1.5; }
+.docs main table { width: 100%; max-width: 52rem; border-collapse: collapse; overflow-wrap: anywhere; }
 .docs main th, .docs main td { padding: 0.6rem 1.5rem 0.6rem 0; border-bottom: 2px solid var(--green); text-align: left; vertical-align: top; }
 .docs main kbd { padding: 0.05rem 0.4rem; border: 1.5px solid currentColor; font: 0.9em var(--type); }
 .docs .next { margin-top: 3.5rem; }
