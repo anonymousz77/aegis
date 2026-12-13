@@ -35,7 +35,7 @@ npm run typecheck
 npm run lint
 npm test -- --coverage       # fails below the coverage limits
 npm run test:ui              # the search view in a browser; once: npx playwright install chromium
-npm run test:e2e             # the packaged extension in a real VS Code
+npm run package && npm run test:e2e   # the packaged extension in a real VS Code
 ```
 
 CI runs the same and scans every commit for credentials.

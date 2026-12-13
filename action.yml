@@ -45,6 +45,34 @@ outputs:
 runs:
   using: composite
   steps:
+    # Only this step gets the token: neither the scanner nor the git commands it starts can read it.
+    - name: Get Aegis
+      id: get
+      if: inputs.cli == ''
+      shell: bash
+      env:
+        AEGIS_VERSION: ${{ inputs.version }}
+        GH_TOKEN: ${{ github.token }} # reads the public release and its attestation
+      run: |
+        set -euo pipefail
+        if ! [[ "$AEGIS_VERSION" =~ ^(latest|[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?)$ ]]; then
+          echo "::error::version must be 'latest' or an exact semver version"; exit 2
+        fi
+        # The release file of this very project, unpacked outside the workspace: no registry
+        # name, install script or file of the scanned repository can substitute the scanner.
+        # Its signed attestation must say that this repository's release workflow built it
+        # from that tag, so a file swapped in the release later is refused as well.
+        repo=anonymousz77/aegis
+        tool_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/aegis-cli.XXXXXX")"
+        command -v gh >/dev/null || { echo "::error::this action needs the GitHub CLI (gh) on the runner"; exit 2; }
+        if [ "$AEGIS_VERSION" = latest ]; then tag="$(gh release view --repo "$repo" --json tagName --jq .tagName)"; else tag="v$AEGIS_VERSION"; fi
+        gh release download "$tag" --repo "$repo" --pattern aegis-secretscan.tgz --dir "$tool_dir"
+        gh attestation verify "$tool_dir/aegis-secretscan.tgz" --repo "$repo" \
+          --signer-workflow "$repo/.github/workflows/release.yml" --source-ref "refs/tags/$tag" >/dev/null ||
+          { echo "::error::the Aegis $tag release file has no valid build attestation; refusing to run it"; exit 2; }
+        tar -xzf "$tool_dir/aegis-secretscan.tgz" -C "$tool_dir"
+        echo "cli=$tool_dir/package/dist/aegis.cjs" >> "$GITHUB_OUTPUT"
+
     - name: Run Aegis
       id: scan
       shell: bash
@@ -57,32 +85,9 @@ runs:
         AEGIS_FAIL_ON: ${{ inputs.fail-on }}
         AEGIS_BASELINE: ${{ inputs.baseline }}
         AEGIS_SARIF: ${{ inputs.sarif-file }}
-        AEGIS_VERSION: ${{ inputs.version }}
-        AEGIS_CLI: ${{ inputs.cli }}
-        GH_TOKEN: ${{ github.token }} # reads the public release and its attestation
+        AEGIS_CLI: ${{ inputs.cli || steps.get.outputs.cli }}
       run: |
         set -euo pipefail
-        if [ -n "$AEGIS_CLI" ]; then
-          cmd=(node "$AEGIS_CLI")
-        else
-          if ! [[ "$AEGIS_VERSION" =~ ^(latest|[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?)$ ]]; then
-            echo "::error::version must be 'latest' or an exact semver version"; exit 2
-          fi
-          # The release file of this very project, unpacked outside the workspace: no registry
-          # name, install script or file of the scanned repository can substitute the scanner.
-          # Its signed attestation must say that this repository's release workflow built it
-          # from that tag, so a file swapped in the release later is refused as well.
-          repo=anonymousz77/aegis
-          tool_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/aegis-cli.XXXXXX")"
-          command -v gh >/dev/null || { echo "::error::this action needs the GitHub CLI (gh) on the runner"; exit 2; }
-          if [ "$AEGIS_VERSION" = latest ]; then tag="$(gh release view --repo "$repo" --json tagName --jq .tagName)"; else tag="v$AEGIS_VERSION"; fi
-          gh release download "$tag" --repo "$repo" --pattern aegis-secretscan.tgz --dir "$tool_dir"
-          gh attestation verify "$tool_dir/aegis-secretscan.tgz" --repo "$repo" \
-            --signer-workflow "$repo/.github/workflows/release.yml" --source-ref "refs/tags/$tag" >/dev/null ||
-            { echo "::error::the Aegis $tag release file has no valid build attestation; refusing to run it"; exit 2; }
-          tar -xzf "$tool_dir/aegis-secretscan.tgz" -C "$tool_dir"
-          cmd=(node "$tool_dir/package/dist/aegis.cjs")
-        fi
         args=(scan --format sarif --output "$AEGIS_SARIF" --fail-on "$AEGIS_FAIL_ON")
         case "$AEGIS_MODE" in
           files) ;;
@@ -101,7 +106,7 @@ runs:
         read -r -d '' -a paths <<< "$AEGIS_PATH" || true
         if [ "${#paths[@]}" -eq 0 ]; then paths=(.); fi
         set +e
-        "${cmd[@]}" "${args[@]}" -- "${paths[@]}"
+        node "$AEGIS_CLI" "${args[@]}" -- "${paths[@]}"
         code=$?
         set -e
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"

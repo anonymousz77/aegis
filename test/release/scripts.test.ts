@@ -96,7 +96,11 @@ describe('installing the command line', () => {
 
   it('the action runs the release file only when its attestation is valid', () => {
     const action = fs.readFileSync('action.yml', 'utf8')
-    const script = (/\n {6}run: \|\n([\s\S]*?)\n\n/.exec(action)?.[1] as string).replace(/^ {8}/gm, '')
+    const steps = action.split(/\n {4}(?=- name: |# Only)/)
+    const step = (name: string): string => steps.find((s) => s.startsWith(`- name: ${name}`)) as string
+    const script = (name: string): string => (/\n {6}run: \|\n([\s\S]*)/.exec(step(name))?.[1] as string).replace(/^ {8}/gm, '')
+    expect(step('Get Aegis')).toContain('GH_TOKEN')
+    expect(step('Run Aegis'), 'the scanner must not see the token').not.toMatch(/token/i)
     const dir = temp()
     const posix = (p: string): string => p.replaceAll('\\', '/')
     // A release whose CLI leaves a trace when it runs, and a `gh` that answers like the real one.
@@ -116,16 +120,35 @@ describe('installing the command line', () => {
           esac
         }\n`
       )
-      const r = spawnSync('bash', ['-c', `source ./prelude.sh\n${script}`], {
-        cwd,
-        encoding: 'utf8',
-        env: { ...process.env, AEGIS_VERSION: 'latest', AEGIS_CLI: '', AEGIS_SARIF: 'a.sarif', AEGIS_FAIL_ON: 'high', AEGIS_MODE: 'files', AEGIS_PATH: '.', AEGIS_SINCE: '', AEGIS_BASELINE: '', RUNNER_TEMP: '.', GITHUB_OUTPUT: 'output' },
-      })
+      const bash = (name: string, env: Record<string, string>): ReturnType<typeof spawnSync> =>
+        spawnSync('bash', ['-c', `source ./prelude.sh\n${script(name)}`], {
+          cwd,
+          encoding: 'utf8',
+          env: { ...process.env, RUNNER_TEMP: '.', GITHUB_OUTPUT: 'output', ...env },
+        })
+      let r = bash('Get Aegis', { AEGIS_VERSION: 'latest' })
+      if (r.status === 0) {
+        const cli = /^cli=(.*)$/m.exec(fs.readFileSync(path.join(cwd, 'output'), 'utf8'))?.[1] as string
+        r = bash('Run Aegis', { AEGIS_CLI: cli, AEGIS_SARIF: 'a.sarif', AEGIS_FAIL_ON: 'high', AEGIS_MODE: 'files', AEGIS_PATH: '.', AEGIS_SINCE: '', AEGIS_BASELINE: '' })
+      }
       return { status: r.status, ran: fs.existsSync(path.join(cwd, 'ran')), calls: fs.readFileSync(path.join(cwd, 'calls'), 'utf8') }
     }
     const good = run(0)
     expect(good).toMatchObject({ status: 0, ran: true })
     expect(good.calls).toContain('--signer-workflow anonymousz77/aegis/.github/workflows/release.yml --source-ref refs/tags/v1.2.3')
     expect(run(1)).toMatchObject({ status: 2, ran: false })
+  })
+})
+
+describe('what a tag has to pass', () => {
+  const workflow = (name: string): string => fs.readFileSync(`.github/workflows/${name}`, 'utf8')
+
+  it('every check of a pull request runs before anything is published', () => {
+    const release = workflow('release.yml')
+    expect(release).toMatch(/\n {2}ci:\n {4}needs: check\n[\s\S]*?uses: \.\/\.github\/workflows\/ci\.yml/)
+    expect(release).toMatch(/\n {2}github:\n {4}needs: ci\n/)
+    expect(workflow('ci.yml')).toContain('workflow_call:')
+    expect(workflow('ci.yml')).toContain('uses: ./.github/workflows/package.yml')
+    for (const job of ['marketplace', 'open-vsx', 'npm']) expect(release, job).toMatch(new RegExp(`\\n {2}${job}:\\n {4}needs: github\\n`))
   })
 })
