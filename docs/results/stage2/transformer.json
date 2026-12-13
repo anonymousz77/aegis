@@ -1,0 +1,24 @@
+{
+  "characters": {
+    "parameters": 83521,
+    "training_minutes": 26.659022463116667,
+    "val_pr_auc": 0.9924407876894841,
+    "val_secrets_found_model": 0.8704873108542833,
+    "val_secrets_found": 0.8740617180984154,
+    "val_clean_files_with_alarm_per_1k": 3.134418324291742,
+    "batch_of_64_ms_p50": 9.347076000040033,
+    "batch_of_64_ms_p95": 9.580949399992278,
+    "int8_model_kb": 187.0771484375
+  },
+  "characters_features": {
+    "parameters": 88207,
+    "training_minutes": 32.54174894531666,
+    "val_pr_auc": 0.9995789449057991,
+    "val_secrets_found_model": 0.9910639818896699,
+    "val_secrets_found": 0.9917788633384964,
+    "val_clean_files_with_alarm_per_1k": 3.7371910789632308,
+    "batch_of_64_ms_p50": 9.907711000096242,
+    "batch_of_64_ms_p95": 10.319393099689478,
+    "int8_model_kb": 193.1708984375
+  }
+}

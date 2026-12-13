@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.metadata
 import json
 import random
 import shutil
@@ -108,6 +109,10 @@ def build_corpus() -> None:
         write(f"neg/{str(f.repo).replace('/', '__')}/{f.path}", src.read_bytes().decode("utf-8"))
 
     (bench_dir() / "truth.json").write_text(json.dumps(truth, indent=1), encoding="utf-8")
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    # Committed answer key: where every credential is and what kind it is, never the credential.
+    public = [{k: t[k] for k in ("file", "line", "family", "format", "mode")} for t in truth]
+    (RESULTS / "truth.json").write_text(json.dumps(public, indent=0) + "\n", encoding="utf-8", newline="\n")
     print(f"[bench] corpus: {len(truth)} secrets in {len(placements)} files, {len(picks)} negative files")
 
 
@@ -201,6 +206,21 @@ TOOLS = {
 }
 
 
+def versions() -> dict[str, str]:
+    """What was compared, so that the table can be reproduced."""
+
+    def first_line(*cmd: str) -> str:
+        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+        return ((res.stdout.strip() or res.stderr.strip()).splitlines() or ["unknown"])[0]
+
+    return {
+        "gitleaks": first_line(tool("gitleaks"), "version"),
+        "trufflehog": first_line(tool("trufflehog"), "--version").removeprefix("trufflehog "),
+        "detect-secrets": importlib.metadata.version("detect-secrets"),
+        "aegis": json.loads((REPO_ROOT / "package.json").read_text(encoding="utf-8"))["version"],
+    }
+
+
 def run_tools(only: list[str] | None) -> None:
     corpus = bench_dir() / "corpus"
     RESULTS.mkdir(parents=True, exist_ok=True)
@@ -213,12 +233,15 @@ def run_tools(only: list[str] | None) -> None:
         timings[name] = round(time.perf_counter() - t, 2)
         # Committed raw output: file, line and rule only — never a secret value.
         (RESULTS / f"{name}.findings.json").write_text(
-            json.dumps(sorted(rows, key=lambda r: (r["file"], r["line"])), indent=0), encoding="utf-8"
+            json.dumps(sorted(rows, key=lambda r: (r["file"], r["line"])), indent=0) + "\n",
+            encoding="utf-8",
+            newline="\n",
         )
         print(f"[bench] {name}: {len(rows)} findings in {timings[name]} s", flush=True)
     prev = json.loads((RESULTS / "timings.json").read_text()) if (RESULTS / "timings.json").exists() else {}
     prev.update(timings)
-    (RESULTS / "timings.json").write_text(json.dumps(prev, indent=2) + "\n", encoding="utf-8")
+    (RESULTS / "timings.json").write_text(json.dumps(prev, indent=2) + "\n", encoding="utf-8", newline="\n")
+    (RESULTS / "versions.json").write_text(json.dumps(versions(), indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 # ----------------------------------------------------------------------------- scoring
@@ -226,6 +249,11 @@ def score() -> None:
     truth = pd.DataFrame(json.loads((bench_dir() / "truth.json").read_text(encoding="utf-8")))
     key = set(zip(truth["file"], truth["line"], strict=True))
     clean_files = sum(1 for p in (bench_dir() / "corpus" / "neg").rglob("*") if p.is_file())
+    (RESULTS / "corpus.json").write_text(
+        json.dumps({"secrets": len(truth), "clean_files": clean_files, "seed": SEED}, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
     rows = []
     per_family = []
     for name in TOOLS:
@@ -259,8 +287,8 @@ def score() -> None:
         )
         for fam, g in truth.assign(hit=tp_mask).groupby("family"):
             per_family.append({"tool": name, "family": fam, "secrets": len(g), "recall": float(g["hit"].mean())})
-    pd.DataFrame(rows).to_csv(RESULTS / "summary.csv", index=False)
-    pd.DataFrame(per_family).to_csv(RESULTS / "per_family.csv", index=False)
+    pd.DataFrame(rows).to_csv(RESULTS / "summary.csv", index=False, lineterminator="\n")
+    pd.DataFrame(per_family).to_csv(RESULTS / "per_family.csv", index=False, lineterminator="\n")
     print(pd.DataFrame(rows).to_string(index=False))
 
 

@@ -185,7 +185,7 @@ Each goal has a measurable acceptance criterion; the numbers we actually achieve
      key: value, header values; len ≥ 16, token shape; not in rule span)                 │
    context signals (identifier hint, test path, comment, known examples, placeholders)   │
    ▼                                                                                     │
- features (core/secrets/features.ts, schema v4, 71 floats, provider-agnostic)            │
+ features (core/secrets/features.ts, schema v6, 71 floats, provider-agnostic)            │
    ▼                                                                                     │
  stage-2 scorer (GBM ONNX; ORT native in extension, ORT WASM in CLI/web)                 │
    p = calibrate(model(features))                                                        │
@@ -231,7 +231,8 @@ Each goal has a measurable acceptance criterion; the numbers we actually achieve
    dataset/      group-aware splits (by repo for negatives, by template+family for positives);
                  LOFO splits per family; deterministic seeds
    train/        HistGradientBoosting (sklearn) baseline + LightGBM; class weights; early stopping
-   calibrate/    isotonic on a validation split; threshold τ chosen for precision ≥ 0.95 on val
+   calibrate/    isotonic on a validation split; τ and τ_high from a false-alarm budget: at most 5 / 1
+                 of 1,000 clean files, in 9 of 10 random sets of 15 validation repositories
    export/       skl2onnx/onnxmltools → ONNX (zipmap off), + stage2.meta.json {schema_version,
                  feature_names, threshold, calibration table, sha256, metrics}
    evaluate/     ID + LOFO P/R/F1, PR curves (PNG + CSV), reliability diagram, ablations
@@ -348,13 +349,13 @@ workflow and locally.
 | Budget | Target | Measured by |
 |---|---|---|
 | Extension activation | < 200 ms (activate() wall time) | `@vscode/test-electron` integration test, `test/e2e/activation.test.ts` |
-| Scan on save (≤ 500 lines, stage-1 + stage-2) | p95 < 50 ms | `bench/scan.bench.ts` |
-| Stage-1 only, 500-line file | p95 < 25 ms | existing perf test, tightened |
-| Stage-2 inference | p95 < 1 ms per batch of 64 candidates (native) | `bench/stage2.bench.ts` |
+| Scan on save (300 to 500 lines, stage-1 + stage-2) | p95 < 50 ms | `src/tools/scanBench.ts` on microsoft/vscode |
+| Stage-1 only, 300 to 500 lines | p95 < 25 ms | `src/tools/scanBench.ts` |
+| Stage-2 inference | p95 < 1 ms per batch of 64 candidates (native) | `src/tools/scanBench.ts` |
 | Indexing throughput | ≤ 5 min per 10k files (4 cores), recorded per 10k files | `bench/index.bench.ts` on a pinned OSS repo |
 | Query latency (warm, 100k chunks) | p95 < 150 ms | `bench/query.bench.ts` |
 | Memory | index RSS delta ≤ 500 MB at 100k chunks; hard cap `aegis.search.maxChunks` (default 200k) | `bench/index.bench.ts` (`process.memoryUsage`) |
-| Workspace scan | ≥ 1,000 files/s stage-1, recorded with stage-2 | `bench/workspace.bench.ts` |
+| Workspace scan | ≥ 1,000 files/s stage-1, recorded with stage-2 | `src/tools/scanBench.ts` |
 | VSIX size | ≤ 60 MB per platform | release workflow check |
 
 **Keeping activation under 200 ms.** `activate()` only registers providers and commands. Heavy

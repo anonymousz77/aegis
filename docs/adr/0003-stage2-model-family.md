@@ -39,13 +39,18 @@ Features are 71 dense, heterogeneous floats (counts, ratios, booleans).
 
 ## Outcome (2026-12-13)
 
-*   The two libraries tie: on validation, scikit-learn finds 97.3% and LightGBM 97.0% of the
-    credentials at the same false-alarm budget. The scikit-learn model ships.
+*   LightGBM ships, with 408 trees. The libraries tie: on validation all six candidates find 99.3% to
+    99.5% of the credentials at the same false-alarm budget.
 *   Selection by PR-AUC was dropped: all six candidates score 0.999 or more, so it says nothing about
     the number of false alarms a user sees. The thresholds come from a budget of clean files that
     may raise an alarm (5 per 1,000 for a warning, 1 per 1,000 for high severity).
-*   On the test repositories the budget was exceeded (6.8 and 2.0 per 1,000). See
-    [the results](../results/stage2/README.md).
+*   A budget met exactly on validation was exceeded on the test repositories of the second model (6.8
+    and 2.0 per 1,000). The thresholds now have to hold in 90% of 4,000 random sets of 15
+    validation repositories. The third model stays within both limits on new test repositories (4.6 and
+    0.6). See [the results](../results/stage2/README.md).
 *   Features are rounded to six decimals inside the shared feature code. Training data was stored that
     way while the extension used full precision, which moved one parity-test score by 0.034.
-*   The character-level transformer has not been trained yet.
+*   The character-level transformer lost. On validation, at the same budget, it finds 87.4% from the
+    characters alone and 99.2% with the 71 features added, against 99.5% for the trees, with more false
+    alarms. Its p95 for 64 candidates is 10 ms, ten times the budget
+    ([figures](../results/stage2/transformer.json)).

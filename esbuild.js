@@ -81,6 +81,11 @@ const bundles = {
     outfile: 'out/tools/download-model.cjs',
     external: [],
   },
+  scanBench: {
+    ...sharedOptions,
+    entryPoints: ['src/tools/scanBench.ts'],
+    outfile: 'out/tools/scan-bench.cjs',
+  },
   // The npm package `aegis-secretscan`: core bundled in, zero runtime dependencies (ADR-0014).
   cli: {
     ...sharedOptions,

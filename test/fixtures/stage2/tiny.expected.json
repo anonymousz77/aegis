@@ -1,6 +1,6 @@
 {
  "note": "5-tree HistGradientBoosting on random data; loader/backends tests only, not the shipped model",
- "sha256": "c765371d7594613a4147375118dbcf001dd4fa2a08e171b32178a8e4ae2068f8",
+ "sha256": "39935b0582c0da40d9a4f37ce050eaf288c253ca06ce7fda5f41227896773c7f",
  "bytes": 1923,
  "probe_x": [
   [

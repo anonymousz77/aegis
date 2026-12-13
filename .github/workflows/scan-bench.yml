@@ -1,0 +1,49 @@
+name: Scan benchmarks
+
+# Speed of secret scanning against the budgets in docs/DESIGN.md.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'models/**'
+      - 'src/core/secrets/**'
+      - 'src/tools/scanBench.ts'
+      - '.github/workflows/scan-bench.yml'
+
+concurrency:
+  group: scan-bench-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+          cache: 'npm'
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - name: Check out a large public repository
+        uses: actions/checkout@v4
+        with:
+          repository: microsoft/vscode
+          ref: '1.95.0'
+          path: corpus
+
+      - name: Scan it
+        run: node out/tools/scan-bench.cjs --root corpus --out scan.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scan-benchmarks
+          path: scan.json
