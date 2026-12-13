@@ -112,6 +112,17 @@ const bundles = {
     outfile: 'out/tools/download-model.cjs',
     external: [],
   },
+  // Development only: retrieval quality on CodeSearchNet (docs/results/search).
+  searchEval: {
+    ...sharedOptions,
+    entryPoints: ['src/tools/searchEval.ts'],
+    outfile: 'out/tools/search-eval.cjs',
+  },
+  searchBench: {
+    ...sharedOptions,
+    entryPoints: ['src/tools/searchBench.ts'],
+    outfile: 'out/tools/search-bench.cjs',
+  },
   // The npm package `aegis-secretscan`: core bundled in, zero runtime dependencies (ADR-0014).
   cli: {
     ...sharedOptions,
