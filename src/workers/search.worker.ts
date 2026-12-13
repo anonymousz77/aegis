@@ -71,6 +71,7 @@ async function main(): Promise<void> {
     embed: (texts, signal): Promise<Float32Array[]> => pool.embed(texts, signal),
     include: (rel): boolean => !exclude.some((matches) => matches(rel)),
     maxChunks: d.maxChunks,
+    onWarning: warn,
   })
   let building: AbortController | null = null
 

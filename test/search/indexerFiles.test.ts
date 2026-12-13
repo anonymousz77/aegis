@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
+import * as os from 'node:os'
 import * as path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { chunkText, type Chunk, type SyntaxNode } from '../../src/core/search/chunk'
-import { Indexer, workspaceFiles } from '../../src/search/indexer'
+import { Indexer, SAVE_AFTER_MS, workspaceFiles } from '../../src/search/indexer'
 import type { CodeParser } from '../../src/search/parser'
 import { withPreviews } from '../../src/search/previews'
 import { SearchIndex } from '../../src/search/searchIndex'
@@ -11,6 +12,11 @@ import { FAKE_GITHUB_PAT } from '../helpers/fakeSecrets'
 
 /** Which files may enter the index; no model or grammar needed. */
 let root: string
+/** This project's folder is a repository, so a folder without one has to be elsewhere. */
+const outsideAnyRepository = (): void => {
+  fs.rmSync(root, { recursive: true, force: true })
+  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aegis-files-')))
+}
 const write = (rel: string, text: string): void => {
   fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
   fs.writeFileSync(path.join(root, rel), text)
@@ -55,6 +61,102 @@ describe('files that may be indexed', () => {
     await expect(workspaceFiles(root)).rejects.toThrow()
     await expect(setup().indexer.build()).rejects.toThrow()
   }, 30_000)
+})
+
+describe('changes the file watcher reports', () => {
+  it('follows a renamed and a deleted folder, for which only the folder itself is reported', async () => {
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    write('src/auth/login.ts', 'const signIn = startSession()\n')
+    write('src/auth/deep/token.ts', 'const token = refreshToken()\n')
+    write('src/authors.ts', 'const authors = listAuthors()\n')
+    const { index, indexer } = setup()
+    await indexer.build()
+    fs.renameSync(path.join(root, 'src/auth'), path.join(root, 'src/login'))
+    await indexer.update(['src/auth', 'src/login'])
+    expect(index.filePaths().sort()).toEqual(['src/authors.ts', 'src/login/deep/token.ts', 'src/login/login.ts'])
+    fs.rmSync(path.join(root, 'src/login'), { recursive: true })
+    expect(await indexer.update(['src/login'])).toMatchObject({ removed: 2 })
+    expect(index.filePaths()).toEqual(['src/authors.ts'])
+  }, 30_000)
+
+  it('takes more changed paths than fit on a command line', async () => {
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    write('src/a.ts', 'const first = compute()\n')
+    const { index, indexer } = setup()
+    await indexer.build()
+    write('src/b.ts', 'const second = compute()\n')
+    const gone = Array.from({ length: 3000 }, (_, i) => `src/generated/a-rather-long-directory-name/file-${i}.ts`)
+    for (const f of gone.slice(0, 900)) write(f, 'const generated = compute()\n')
+    fs.rmSync(path.join(root, 'src/a.ts'))
+    expect(await indexer.update([...gone, 'src/a.ts', 'src/b.ts'])).toMatchObject({ files: 901, removed: 1 })
+    expect(index.file('src/b.ts')).toBeDefined()
+  }, 60_000)
+
+  it('applies a changed .gitignore to files that are already indexed', async () => {
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    write('notes/private.txt', 'customer names and addresses\n')
+    write('src/a.ts', 'const first = compute()\n')
+    const { index, indexer } = setup()
+    await indexer.build()
+    write('.gitignore', 'notes/\n')
+    await indexer.update(['.gitignore'])
+    expect(index.filePaths().sort()).toEqual(['.gitignore', 'src/a.ts'])
+  }, 30_000)
+
+  it('does not write the index to disk for every saved file, but soon after', async () => {
+    outsideAnyRepository()
+    write('a.txt', 'first words of a small file\n')
+    const { index, indexer } = setup()
+    await indexer.build()
+    expect(index.needsSave).toBe(false)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const save = vi.spyOn(index, 'save')
+      for (let i = 0; i < 3; i++) {
+        write('a.txt', `other words, version ${i} of them\n`)
+        await indexer.update(['a.txt'])
+      }
+      expect(save).not.toHaveBeenCalled()
+      expect(index.needsSave).toBe(true)
+      await vi.advanceTimersByTimeAsync(SAVE_AFTER_MS)
+      await indexer.idle()
+      expect(save).toHaveBeenCalledOnce()
+      expect(index.needsSave).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  }, 30_000)
+})
+
+describe('a folder that is not a repository', () => {
+  beforeEach(outsideAnyRepository)
+
+  it('asks git about every repository inside it', async () => {
+    for (const repo of ['app', 'deep/down/lib']) {
+      write(`${repo}/.gitignore`, 'private/\n')
+      write(`${repo}/src/a.ts`, 'const first = compute()\n')
+      write(`${repo}/private/customers.txt`, 'customer names and addresses\n')
+      execFileSync('git', ['init', '-q'], { cwd: path.join(root, repo) })
+    }
+    write('loose.txt', 'a file of no repository\n')
+    const expected = ['app/.gitignore', 'app/src/a.ts', 'deep/down/lib/.gitignore', 'deep/down/lib/src/a.ts', 'loose.txt']
+    expect(await workspaceFiles(root)).toEqual(expected)
+    expect(await workspaceFiles(root, ['app/private/customers.txt', 'app/src/a.ts', 'loose.txt'])).toEqual(['app/src/a.ts', 'loose.txt'])
+    expect(await workspaceFiles(root, ['deep'])).toEqual(expected.slice(2, 4))
+  }, 30_000)
+
+  it('leaves out a repository inside it that git cannot read, and says so', async () => {
+    write('broken/.git', 'garbage\n')
+    write('broken/ignored-but-unknown.txt', 'some content here\n')
+    write('fine.txt', 'some content here\n')
+    const warnings: string[] = []
+    expect(await workspaceFiles(root, [], (m) => warnings.push(m))).toEqual(['fine.txt'])
+    expect(warnings.join()).toMatch(/broken/)
+  }, 30_000)
+
+  it('fails when the folder itself cannot be read', async () => {
+    await expect(workspaceFiles(path.join(root, 'missing'))).rejects.toThrow()
+  })
 })
 
 describe('symbol names', () => {
@@ -106,6 +208,99 @@ describe('what reaches the index', () => {
     await indexer.clear()
     expect(index.chunkCount).toBe(0)
   }, 30_000)
+})
+
+describe('a full index', () => {
+  beforeEach(outsideAnyRepository)
+
+  it('keeps a file that is edited while the index is at its limit', async () => {
+    for (let i = 0; i < 4; i++) write(`f${i}.txt`, `file number ${i} has some words in it\n`)
+    const { index } = SearchIndex.open(path.join(root, '.index'), 'm', 2)
+    const embed = async (texts: readonly string[]): Promise<Float32Array[]> => texts.map((): Float32Array => Float32Array.from([1, 0]))
+    const indexer = new Indexer({ root, index, parser: plainParser, embed, include: (f): boolean => !f.startsWith('.index/'), maxChunks: 4 })
+    await indexer.build()
+    for (let i = 0; i < 4; i++) write(`f${i}.txt`, `file number ${i} has quite different words in it\n`)
+    expect(await indexer.update(['f0.txt', 'f1.txt', 'f2.txt', 'f3.txt'])).toMatchObject({ files: 4, chunks: 4, updated: 4, limited: false })
+  }, 30_000)
+
+  it('answers questions while it drops the traces of removed files', async () => {
+    const count = 1500
+    const dim = 8
+    const vector = (n: number): Float32Array => {
+      const v = Float32Array.from({ length: dim }, (_, i) => Math.sin(n * (i + 1)))
+      const length = Math.hypot(...v)
+      return v.map((x) => x / length)
+    }
+    const { index } = SearchIndex.open(path.join(root, '.index'), 'm', dim)
+    for (let i = 0; i < count; i++) {
+      const chunk: Chunk = { startLine: 1, endLine: 1, symbol: null, kind: 'block', text: `word${i}` }
+      index.setFile(`f${i}`, { hash: 'h', size: 1, mtimeMs: 1 }, [chunk], [`word${i}`], [vector(i)])
+    }
+    for (let i = 0; i < count / 2; i++) index.removeFile(`f${i}`)
+    expect(index.wantsCompaction).toBe(true)
+    let pauses = 0
+    await index.compact(async () => {
+      pauses++
+      expect(index.search('', vector(count - 1), 1, 'vector')[0].file).toBe(`f${count - 1}`)
+    }, 1)
+    expect(pauses).toBeGreaterThan(2)
+    expect(index.wantsCompaction).toBe(false)
+    for (const i of [count / 2, count - 1]) expect(index.search('', vector(i), 1, 'vector')[0].file).toBe(`f${i}`)
+    index.save()
+    expect(SearchIndex.open(path.join(root, '.index'), 'm', dim).index.chunkCount).toBe(count / 2)
+  }, 60_000)
+
+  it('is empty at once when it is cleared', async () => {
+    write('a.txt', 'first words of a small file\n')
+    const { index, indexer } = setup()
+    await indexer.build()
+    await indexer.clear()
+    expect([index.fileCount, index.chunkCount, index.wantsCompaction]).toEqual([0, 0, false])
+    expect(index.search('words', Float32Array.from([1, 0]), 5)).toEqual([])
+    expect(await indexer.build()).toMatchObject({ files: 1, updated: 1 })
+  }, 30_000)
+})
+
+describe('embedding and storing side by side', () => {
+  /** 600 one-chunk files: two full rounds of 256 and a rest. Each vector encodes the number in its text. */
+  const many = (maxChunks?: number): { index: SearchIndex; indexer: Indexer; storedAtRequest: number[] } => {
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    for (let i = 0; i < 600; i++) write(`f${i}.txt`, `item ${i} of a list with enough words to be indexed\n`)
+    const { index } = SearchIndex.open(path.join(root, '.index'), 'm', 2)
+    const storedAtRequest: number[] = []
+    const embed = async (texts: readonly string[]): Promise<Float32Array[]> => {
+      storedAtRequest.push(index.chunkCount)
+      return texts.map((t) => {
+        const angle = Number(/item (\d+)/.exec(t)?.[1]) / 600
+        return Float32Array.from([Math.cos(angle), Math.sin(angle)])
+      })
+    }
+    const include = (f: string): boolean => !f.startsWith('.index/')
+    return { index, storedAtRequest, indexer: new Indexer({ root, index, parser: plainParser, embed, include, maxChunks }) }
+  }
+
+  it('asks for the next round before the last one is stored, and gives every file its own vector', async () => {
+    const { index, indexer, storedAtRequest } = many()
+    expect(await indexer.build()).toMatchObject({ files: 600, chunks: 600, updated: 600, limited: false })
+    expect([0, 255, 256, 511, 512, 599].map((i) => storedAtRequest[i])).toEqual([0, 0, 0, 0, 256, 256])
+    for (const i of [0, 255, 256, 511, 512, 599]) {
+      const v = Float32Array.from([Math.cos(i / 600), Math.sin(i / 600)])
+      expect(index.search('', v, 1, 'vector')[0].file).toBe(`f${i}.txt`)
+    }
+  }, 60_000)
+
+  it('keeps the finished files when the build is cancelled', async () => {
+    const { index, indexer } = many()
+    const ac = new AbortController()
+    expect((await indexer.build((p) => p.done >= 300 && ac.abort(), ac.signal)).files).toBe(256)
+    expect(index.chunkCount).toBe(256)
+    expect((await indexer.build()).files).toBe(600)
+  }, 60_000)
+
+  it('counts chunks that are still being embedded towards the limit', async () => {
+    const { indexer } = many(300)
+    expect(await indexer.build()).toMatchObject({ chunks: 300, skipped: 300, limited: true })
+  }, 60_000)
 })
 
 describe('withPreviews', () => {

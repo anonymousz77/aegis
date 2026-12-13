@@ -14,6 +14,10 @@ import type { CodeParser } from './parser'
 import type { SearchIndex } from './searchIndex'
 
 export const MAX_INDEXED_FILE = 1024 * 1024
+/** Single changes are written to disk this long after the first one; until then a crash only means reading those files again. */
+export const SAVE_AFTER_MS = 5 * 60 * 1000
+/** Past this length changed paths are not handed to git one by one: Windows allows a command line of 32,767 characters. */
+const MAX_PATHS_LENGTH = 8000
 /** Texts embedded per round: large enough to fill every worker, small enough to show progress. */
 const ROUND = 256
 
@@ -50,35 +54,76 @@ export interface IndexerOptions {
   include?: (rel: string) => boolean
   /** Files that would push the index past this many chunks are left out. */
   maxChunks?: number
+  /** Told about folders that could not be read. */
+  onWarning?: (message: string) => void
 }
-
 
 export function isIndexable(rel: string): boolean {
   return !SKIP_FILES.test(rel) && !SECRET_FILES.test(rel) && !rel.split('/').some((part) => SKIP_DIRS.has(part))
 }
 
+/** `a/b/c` -> `a`, `a/b`: the folders a file lies in. */
+function* parents(rel: string): Generator<string> {
+  for (let at = rel.indexOf('/'); at !== -1; at = rel.indexOf('/', at + 1)) yield rel.slice(0, at)
+}
+
+/** Whether a path is one of `paths` or lies in one of them. */
+function covered(rel: string, paths: ReadonlySet<string>): boolean {
+  if (paths.has(rel)) return true
+  for (const p of parents(rel)) if (paths.has(p)) return true
+  return false
+}
+
 /**
- * Root-relative files worth indexing, optionally only those among `only`.
- * Inside a repository git decides what is ignored; when git cannot read that
- * repository this throws, because ignored files must not slip into the index.
+ * Root-relative files worth indexing, optionally only `only`: files, or folders
+ * with everything in them. Git decides what is ignored, in the repository the
+ * folder belongs to and in every repository inside a folder that has none. When
+ * git cannot read a repository its files are left out, because ignored files must
+ * not slip into the index; if that is the folder's own repository, this throws.
  */
-export async function workspaceFiles(root: string, only: readonly string[] = []): Promise<string[]> {
+export async function workspaceFiles(
+  root: string,
+  only: readonly string[] = [],
+  warn: (message: string) => void = () => undefined
+): Promise<string[]> {
+  const wanted = only.length > 0 ? new Set(only) : null
   let files: string[]
   if (await insideRepository(root)) {
     files = await listFiles(root, only) // relative to `root`, and limited to it
   } else {
     files = []
-    const walk = (rel: string): void => {
-      for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
-        const child = rel ? `${rel}/${e.name}` : e.name
+    const ancestors = wanted && new Set(only.flatMap((rel) => [...parents(rel)]))
+    const repositories: string[] = []
+    const walk = (dir: string): void => {
+      let entries: fs.Dirent[]
+      try {
+        entries = fs.readdirSync(path.join(root, dir), { withFileTypes: true })
+      } catch (err) {
+        if (dir === '') throw err
+        return warn(`${dir} is not indexed: ${(err as Error).message}`)
+      }
+      if (dir !== '' && entries.some((e) => e.name === '.git')) return void repositories.push(dir)
+      for (const e of entries) {
+        const child = dir ? `${dir}/${e.name}` : e.name
+        if (wanted && ancestors && !ancestors.has(child) && !covered(child, wanted)) continue
         if (e.isDirectory() && !SKIP_DIRS.has(e.name)) walk(child)
         else if (e.isFile()) files.push(child)
       }
     }
     walk('')
+    for (const repo of repositories) {
+      const inside = only.filter((rel) => rel.startsWith(`${repo}/`)).map((rel) => rel.slice(repo.length + 1))
+      try {
+        const at = path.join(root, repo)
+        if (!(await insideRepository(at))) throw new Error('git cannot read this repository')
+        const listed = await listFiles(at, wanted && !covered(repo, wanted) ? inside : [])
+        for (const f of listed) files.push(`${repo}/${f}`)
+      } catch (err) {
+        warn(`${repo} is not indexed: ${(err as Error).message}`)
+      }
+    }
   }
-  const wanted = only.length > 0 ? new Set(only) : null
-  return files.filter((f) => isIndexable(f) && (!wanted || wanted.has(f))).sort()
+  return files.filter((f) => isIndexable(f) && (!wanted || covered(f, wanted))).sort()
 }
 
 interface Pending {
@@ -93,6 +138,7 @@ interface Pending {
 export class Indexer {
   /** Runs one at a time: updates from the file watcher wait for a running build. */
   private tail: Promise<unknown> = Promise.resolve()
+  private saveTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(private readonly o: IndexerOptions) {}
 
@@ -102,36 +148,88 @@ export class Indexer {
     return run
   }
 
+  /** Resolves when nothing is being indexed, saved or tidied up. */
+  async idle(): Promise<void> {
+    for (let seen: unknown; seen !== this.tail; ) {
+      seen = this.tail
+      await this.tail
+    }
+  }
+
   /** Brings the whole index up to date. */
   build(onProgress: (p: IndexProgress) => void = () => undefined, signal?: AbortSignal): Promise<IndexSummary> {
-    return this.serial(async () => {
+    const built = this.serial(async () => {
       onProgress({ phase: 'listing', done: 0, total: 0 })
-      const include = this.o.include ?? ((): boolean => true)
-      const present = new Set((await workspaceFiles(this.o.root)).filter(include))
-      let removed = 0
-      for (const rel of this.o.index.filePaths()) if (!present.has(rel) && this.o.index.removeFile(rel)) removed++
-      return { ...(await this.apply([...present], onProgress, signal)), removed }
+      const summary = await this.synchronise(await this.list(), () => true, onProgress, signal)
+      this.save()
+      return summary
     })
+    this.tidyUp()
+    return built
+  }
+
+  private async list(only: readonly string[] = []): Promise<Set<string>> {
+    const files = await workspaceFiles(this.o.root, only, this.o.onWarning)
+    return new Set(this.o.include ? files.filter(this.o.include) : files)
+  }
+
+  /** Makes the index hold exactly `present` among the files that `concerned` selects. */
+  private async synchronise(
+    present: ReadonlySet<string>,
+    concerned: (rel: string) => boolean,
+    onProgress: (p: IndexProgress) => void = () => undefined,
+    signal?: AbortSignal
+  ): Promise<IndexSummary> {
+    let removed = 0
+    for (const rel of this.o.index.filePaths()) if (concerned(rel) && !present.has(rel) && this.o.index.removeFile(rel)) removed++
+    return { ...(await this.apply([...present], onProgress, signal)), removed }
+  }
+
+  private save(): void {
+    if (this.saveTimer) clearTimeout(this.saveTimer)
+    this.saveTimer = null
+    if (this.o.index.needsSave) this.o.index.save()
+  }
+
+  /** Writing the index takes half a second and 250 MB for a large one, so changes are collected first. */
+  private saveLater(): void {
+    if (!this.o.index.needsSave) return
+    this.saveTimer ??= setTimeout(() => void this.serial(async () => this.save()), SAVE_AFTER_MS)
+    this.saveTimer.unref?.()
+  }
+
+  /** Afterwards, when nobody waits for it: drops the traces of removed chunks if there are many. */
+  private tidyUp(): void {
+    void this.serial(async () => {
+      if (this.o.index.wantsCompaction) await this.o.index.compact(() => new Promise((r) => setImmediate(r)))
+      this.saveLater()
+    }).catch((err: unknown) => this.o.onWarning?.(`could not tidy up the search index: ${(err as Error).message}`))
   }
 
   /** Forgets every file, so the next build starts from nothing. */
   clear(): Promise<void> {
     return this.serial(async () => {
-      for (const rel of this.o.index.filePaths()) this.o.index.removeFile(rel)
+      this.o.index.clear()
     })
   }
 
-  /** Re-indexes single files after a change, creation or deletion. */
-  update(files: readonly string[]): Promise<IndexSummary> {
-    return this.serial(async () => {
-      const include = this.o.include ?? ((): boolean => true)
-      const existing = files.filter((f) => fs.existsSync(path.join(this.o.root, f)))
+  /**
+   * Re-indexes what changed, was created or was deleted. The watcher may report a
+   * folder only, for everything in it. Many changes at once, or changed ignore
+   * rules, are cheaper and safer to handle by looking at every file's time and size.
+   */
+  update(changed: readonly string[]): Promise<IndexSummary> {
+    const updated = this.serial(async () => {
+      const everything =
+        changed.reduce((n, f) => n + f.length + 1, 0) > MAX_PATHS_LENGTH || changed.some((f) => path.posix.basename(f) === '.gitignore')
+      if (everything) return this.synchronise(await this.list(), () => true)
+      const paths = new Set(changed)
+      const existing = changed.filter((f) => fs.existsSync(path.join(this.o.root, f)))
       // The same gate as a full build: deleted, ignored and excluded files leave the index.
-      const allowed = new Set(existing.length > 0 ? (await workspaceFiles(this.o.root, existing)).filter(include) : [])
-      let removed = 0
-      for (const rel of files) if (!allowed.has(rel) && this.o.index.removeFile(rel)) removed++
-      return { ...(await this.apply([...allowed], () => undefined)), removed }
+      return this.synchronise(existing.length > 0 ? await this.list(existing) : new Set(), (rel) => covered(rel, paths))
     })
+    this.tidyUp()
+    return updated
   }
 
   private async apply(files: readonly string[], onProgress: (p: IndexProgress) => void, signal?: AbortSignal): Promise<IndexSummary> {
@@ -141,23 +239,44 @@ export class Indexer {
     let skipped = 0
     let pending: Pending[] = []
     let waiting = 0
+    /** By how much the waiting files change the size of the index: their old chunks go. */
+    let growth = 0
+    /** The round the workers are busy with; its files are not in the index yet. */
+    let embedding: Array<{ file: Pending; vectors: Promise<Float32Array[]> }> = []
+    let embeddingGrowth = 0
     let limited = false
     const maxChunks = this.o.maxChunks ?? Infinity
 
-    const flush = async (): Promise<void> => {
-      const round = pending
-      pending = []
-      waiting = 0
-      const vectors = await this.o.embed(
-        round.flatMap((p) => p.documents),
-        signal
-      )
-      let at = 0
-      for (const p of round) {
-        index.setFile(p.rel, p, p.chunks, p.documents, vectors.slice(at, at + p.chunks.length))
-        at += p.chunks.length
+    const store = async (round: typeof embedding): Promise<void> => {
+      for (const { file, vectors } of round) {
+        let all: Float32Array[]
+        try {
+          all = await vectors
+        } catch (err) {
+          if (signal?.aborted) continue // the files that were finished in time are kept
+          throw err
+        }
+        index.setFile(file.rel, file, file.chunks, file.documents, all)
         updated++
       }
+    }
+    /**
+     * Hands the collected files to the workers, then stores the round before. Reading,
+     * chunking and inserting keep this thread about as busy as embedding keeps the
+     * workers, so the two run side by side instead of in turns.
+     */
+    const flush = async (): Promise<void> => {
+      const before = embedding
+      embedding = pending.map((file) => {
+        const vectors = this.o.embed(file.documents, signal)
+        vectors.catch(() => undefined) // reported when the file is stored
+        return { file, vectors }
+      })
+      embeddingGrowth = growth
+      pending = []
+      waiting = 0
+      growth = 0
+      await store(before)
     }
 
     let done = 0
@@ -165,22 +284,26 @@ export class Indexer {
       if (signal?.aborted) break
       const p = await this.prepare(rel)
       if (p === 'skipped') skipped++
-      else if (p !== 'unchanged' && index.chunkCount + waiting + p.chunks.length > maxChunks) {
-        index.removeFile(rel)
-        limited = true
-        skipped++
-      } else if (p !== 'unchanged') {
-        pending.push(p)
-        waiting += p.chunks.length
-        if (waiting >= ROUND) await flush()
+      else if (p !== 'unchanged') {
+        const more = p.chunks.length - (index.file(rel)?.chunks.length ?? 0)
+        if (index.chunkCount + embeddingGrowth + growth + more > maxChunks) {
+          index.removeFile(rel)
+          limited = true
+          skipped++
+        } else {
+          pending.push(p)
+          waiting += p.chunks.length
+          growth += more
+          if (waiting >= ROUND) await flush()
+        }
       }
       done++
       if (done % 20 === 0 || done === files.length) onProgress({ phase: 'embedding', done, total: files.length })
     }
     if (pending.length > 0 && !signal?.aborted) await flush()
+    await store(embedding)
     // A cancelled build keeps what it finished; the next one continues from there.
     onProgress({ phase: 'saving', done, total: files.length })
-    if (index.needsSave) index.save()
     return {
       files: index.fileCount,
       chunks: index.chunkCount,

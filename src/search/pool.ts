@@ -1,7 +1,6 @@
 /**
- * Pool of embedding workers (ADR-0013). Texts are grouped into batches of
- * similar length (less padding), handed to idle workers, and returned in input
- * order. A crashed worker is replaced and its batch retried once; too many
+ * Pool of embedding workers (ADR-0013). Texts are handed to idle workers in
+ * small batches and returned in input order. A crashed worker is replaced and its batch retried once; too many
  * crashes in a short time stop the pool instead of looping.
  */
 import { Worker } from 'node:worker_threads'
@@ -32,7 +31,8 @@ interface Slot {
   job: Job | null
 }
 
-const BATCH = 32
+/** Texts per message. A typed query waits for at most one batch, so it stays small. */
+const BATCH = 8
 const MAX_ATTEMPTS = 2
 
 export class EmbedPool {
@@ -58,21 +58,14 @@ export class EmbedPool {
   async embed(texts: readonly string[], signal?: AbortSignal, urgent = false): Promise<Float32Array[]> {
     if (texts.length === 0) return []
     const size = this.options.batchSize ?? BATCH
-    const order = texts.map((_, i) => i).sort((a, b) => texts[a].length - texts[b].length)
-    const out = new Array<Float32Array>(texts.length)
-    const batches: Promise<void>[] = []
-    for (let i = 0; i < order.length; i += size) {
-      const part = order.slice(i, i + size)
+    const batches: Promise<Float32Array[]>[] = []
+    for (let i = 0; i < texts.length; i += size) {
+      const part = texts.slice(i, i + size)
       batches.push(
-        this.run(
-          part.map((x) => texts[x]),
-          signal,
-          urgent
-        ).then(({ vectors, dim }) => part.forEach((x, r) => (out[x] = vectors.slice(r * dim, (r + 1) * dim))))
+        this.run(part, signal, urgent).then(({ vectors, dim }) => part.map((_, r) => vectors.slice(r * dim, (r + 1) * dim)))
       )
     }
-    await Promise.all(batches)
-    return out
+    return (await Promise.all(batches)).flat()
   }
 
   private run(texts: string[], signal: AbortSignal | undefined, urgent: boolean): Promise<{ vectors: Float32Array; dim: number }> {

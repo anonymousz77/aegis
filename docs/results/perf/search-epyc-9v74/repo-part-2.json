@@ -1,0 +1,23 @@
+{
+  "workers": 2,
+  "files": 434,
+  "skipped": 3,
+  "chunks": 8380,
+  "index_seconds": 40.2,
+  "chunks_per_second": 208.5,
+  "minutes_per_10k_files": 15.44,
+  "rebuild_without_changes_seconds": 0.02,
+  "end_to_end_query_ms": {
+    "p50": 1.51,
+    "p95": 1.89,
+    "p99": 2.37
+  },
+  "process_memory_mb": 456.1,
+  "machine": {
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "threads": 4,
+    "node": "v22.16.0",
+    "os": "linux"
+  },
+  "commit": "c5388e8"
+}

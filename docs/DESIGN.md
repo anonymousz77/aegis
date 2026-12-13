@@ -257,17 +257,17 @@ masked. ADR-0012.
    ▼
  chunker (web-tree-sitter WASM, grammars from @vscode/tree-sitter-wasm)
    TS/TSX/JS, Python, Go, Java, Rust, C#, C/C++, Ruby, PHP, Bash → function / method / class chunks
-   other text → 60-line windows with 10-line overlap
+   other text → windows of at most 60 lines (10 shared with the next) and 6,000 characters
    ▼
  embed pool (N = min(4, cores-1) worker_threads; tokenizer + ORT session per worker;
-   padded batches of 32, max 256 tokens; vectors L2-normalised Float32[384])
+   one model run per chunk, max 128 tokens; vectors L2-normalised Float32[384])
    ▼
  index (in memory + persisted under context.storageUri/search/<folder hash>/)
-   HNSW (pure TS, M=16, efConstruction=200, efSearch=64, cosine) with tombstones + compaction
+   HNSW (pure TS, M=16, efConstruction=120, efSearch=64, cosine) with tombstones + compaction
    BM25 (k1=1.2, b=0.75; identifier-aware tokens: camelCase/snake_case split, lowercased)
    chunk table (path, range, symbol, kind)
    ▼
- query: embed(query) → HNSW top-50 ; BM25 top-50 → RRF (k = 60) → top-20 → webview
+ query: embed(query) → HNSW top-50 (cosine ≥ 0.3) ; BM25 top-50 → weighted RRF (k = 5) → top-20 → webview
 ```
 
 Everything above runs in one search worker per workspace folder (ADR-0013); the extension host only
@@ -275,7 +275,17 @@ sends requests and publishes state. Nothing is loaded or indexed until the searc
 the command runs for the first time.
 
 Persistence uses write-to-temp + `rename` per file and a manifest written last, so a crash leaves
-either the old or the new index, never a mix. Index format version mismatch → rebuild.
+either the old or the new index, never a mix. Index format version mismatch → rebuild. A full build is
+saved at once. Single changes are saved together within 5 minutes and when search closes, because
+writing a large index means 250 MB; after a crash the next start reads those files again.
+
+Changes come from the file watcher, which may report only the folder that was renamed or deleted; the
+update then covers everything in it. A changed `.gitignore`, or more changes than fit on a command
+line, makes it compare the whole folder by time and size. In a folder without a repository, git is
+asked in every repository inside it, so ignored files stay out there too.
+
+Removed chunks stay in the graph as tombstones. When they are more than a fifth of it, the graph is
+built again in slices of 20 ms, between which questions are answered.
 
 The view is a sandboxed webview in the Aegis sidebar. It gets results by message and can only ask the
 host to open the n-th result of its last answer, never a path of its own.
@@ -361,11 +371,16 @@ workflow and locally.
 | Scan on save (≤ 500 lines, stage-1 + stage-2) | p95 < 50 ms | `bench/scan.bench.ts` |
 | Stage-1 only, 500-line file | p95 < 25 ms | existing perf test, tightened |
 | Stage-2 inference | p95 < 1 ms per batch of 64 candidates (native) | `bench/stage2.bench.ts` |
-| Indexing throughput | ≤ 5 min per 10k files (4 cores), recorded per 10k files | `src/tools/searchBench.ts repo` on a pinned OSS repo |
+| Indexing throughput | ≤ 5 min per 10k files on 4 threads. **Missed: 9 to 12 min**, depending on the processor (see below) | `src/tools/searchBench.ts repo` on a pinned OSS repo |
 | Query latency (warm, 100k chunks) | p95 < 150 ms | `src/tools/searchBench.ts scale` |
 | Memory | index RSS delta ≤ 500 MB at 100k chunks; cap `aegis.search.maxChunks` (default 200k) | `src/tools/searchBench.ts scale` (`process.memoryUsage`) |
 | Workspace scan | ≥ 1,000 files/s stage-1, recorded with stage-2 | `bench/workspace.bench.ts` |
 | VSIX size | ≤ 60 MB per platform | release workflow check |
+
+**The indexing budget is missed.** A pinned repository of 7,330 files gives 105,036 chunks, 14 per file,
+and the model embeds 200 to 263 chunks per second on the four threads of a GitHub runner. That is 9 to
+12 minutes per 10,000 files. It happens once, in the background: files that are done can be searched
+meanwhile, and later only changed files are embedded again. Numbers: `docs/results/search/README.md`.
 
 **Keeping activation under 200 ms.** `activate()` only registers providers and commands. Heavy
 modules (ONNX Runtime, tree-sitter, the index) load lazily on first use through dynamic `require`.

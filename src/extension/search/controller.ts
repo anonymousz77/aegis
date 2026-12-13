@@ -62,7 +62,10 @@ export const poolSize = (cpus: number, folders: number): number =>
 
 export class SearchController {
   private running: Running[] = []
+  /** Starting and stopping happen one after the other: two services must never write the same index. */
+  private queue: Promise<unknown> = Promise.resolve()
   private opening: Promise<void> | null = null
+  private restarting: Promise<void> | null = null
   private current: ViewState = { kind: 'starting' }
   private readonly listeners = new Set<(s: ViewState) => void>()
   private disposed = false
@@ -83,14 +86,21 @@ export class SearchController {
     for (const f of this.listeners) f(s)
   }
 
+  private enqueue(work: () => Promise<void>): Promise<void> {
+    const run = this.queue.then(work)
+    this.queue = run.catch(() => undefined)
+    return run
+  }
+
   /** Makes search available; safe to call any number of times. */
   open(): Promise<void> {
     if (this.running.length > 0 || this.disposed) return Promise.resolve()
-    this.opening ??= this.start().finally(() => (this.opening = null))
+    this.opening ??= this.enqueue(() => this.start()).finally(() => (this.opening = null))
     return this.opening
   }
 
   private async start(): Promise<void> {
+    if (this.running.length > 0 || this.disposed) return
     const { model, storageDir } = this.deps
     const settings = this.deps.settings()
     const folders = this.deps.folders()
@@ -186,10 +196,14 @@ export class SearchController {
   }
 
   /** Starts over after a failure, a settings change or a change of folders. */
-  async restart(): Promise<void> {
-    await this.opening
-    await this.stop()
-    await this.open()
+  restart(): Promise<void> {
+    // One that has not begun yet will read the newest settings as well.
+    this.restarting ??= this.enqueue(async () => {
+      this.restarting = null
+      await this.stop()
+      await this.start()
+    })
+    return this.restarting
   }
 
   /** True once the user has opened search in this session. */
@@ -207,6 +221,6 @@ export class SearchController {
   async dispose(): Promise<void> {
     this.disposed = true
     this.listeners.clear()
-    await this.stop()
+    await this.enqueue(() => this.stop())
   }
 }

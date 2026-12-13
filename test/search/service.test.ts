@@ -117,6 +117,20 @@ describe('SearchService', () => {
     expect(workers[0].sent).toEqual([{ type: 'update', id: 1, files: ['a.ts', 'b.ts'] }])
   })
 
+  it('tries the files of a failed update again with the next change', async () => {
+    void service.start()
+    workers[0].ready()
+    await tick()
+    service.fileChanged('a.ts')
+    await vi.advanceTimersByTimeAsync(150)
+    workers[0].emit('message', { type: 'failed', id: 1, message: 'git failed' })
+    await tick()
+    expect(log.warn.mock.calls[0][0]).toMatch(/could not update.*git failed/)
+    service.fileChanged('b.ts')
+    await vi.advanceTimersByTimeAsync(150)
+    expect(workers[0].sent[1]).toEqual({ type: 'update', id: 2, files: ['a.ts', 'b.ts'] })
+  })
+
   it('lets the worker save before stopping it, but does not wait forever', async () => {
     void service.start()
     workers[0].ready()

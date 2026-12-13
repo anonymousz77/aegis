@@ -13,8 +13,8 @@ the platform build/test matrix (ADR-0004).
 ## Decision
 
 Implement HNSW (Malkov & Yashunin) in TypeScript (`src/core/search/hnsw.ts`): cosine via dot
-product on normalised `Float32Array`s stored contiguously, M = 16, efConstruction = 200,
-efSearch = 64 (configurable), deletions as tombstones with compaction when > 20% are deleted,
+product on normalised `Float32Array`s stored contiguously, M = 16, efConstruction = 120,
+efSearch = 64 (configurable), deletions as tombstones with compaction in small steps when > 20% are deleted,
 binary persistence (header + vectors + adjacency lists) written atomically. Correctness gate in CI:
 recall@10 ≥ 0.95 against exact brute force on 20k random vectors.
 
@@ -30,7 +30,10 @@ recall@10 ≥ 0.95 against exact brute force on 20k random vectors.
 
 ## Consequences
 
-*   Index build CPU time is dominated by embeddings, not HNSW inserts (measured in
-    `docs/results/perf/index.json`).
+*   Inserting took 2.3 ms per chunk at 100k chunks, more than half of what three workers need to embed
+    one. efConstruction was lowered from 200, and a full node now drops a quarter of its links at once
+    instead of one per insert; the next run measured 1.0 ms, on another processor (`docs/results/perf`).
+    Inserting and embedding run side by side (ADR-0013). The retrieval evaluation records recall@10
+    against exact search on real embeddings: 0.962 to 0.999 (`docs/results/search`).
 *   If indexes exceed ~500k chunks, revisit with int8 quantisation or a native backend behind the same
     `VectorIndex` interface.

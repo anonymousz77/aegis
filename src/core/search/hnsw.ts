@@ -2,7 +2,7 @@
  * Hierarchical Navigable Small World graph (Malkov & Yashunin, 2016) in plain
  * TypeScript (ADR-0005). Vectors must be L2-normalised; similarity is their dot
  * product. Deletions leave a tombstone that is still walked through but never
- * returned; call `compacted()` once `deletedRatio` is high.
+ * returned; run `compaction()` once `deletedRatio` is high.
  */
 import type { Scored } from './rrf'
 
@@ -84,6 +84,9 @@ function enlarge<T extends Enlargeable>(a: T, size: number): T {
   return b
 }
 
+/** Share of the links a full node keeps when one more arrives. */
+const TRIM_TO = 0.75
+
 export class Hnsw {
   readonly M: number
   private readonly M0: number
@@ -114,7 +117,7 @@ export class Hnsw {
   ) {
     this.M = options.M ?? 16
     this.M0 = this.M * 2
-    this.efConstruction = options.efConstruction ?? 200
+    this.efConstruction = options.efConstruction ?? 120
     this.efSearch = options.efSearch ?? 64
     this.levelFactor = 1 / Math.log(this.M)
     this.rngState = (options.seed ?? 0x9e3779b9) >>> 0
@@ -184,11 +187,26 @@ export class Hnsw {
       .map((c) => ({ id: this.externalIds[c.id], score: c.sim }))
   }
 
-  /** A fresh index holding only the live vectors. */
-  compacted(): Hnsw {
+  /** The true answer, by comparing with every vector: the yardstick for `search`. */
+  exact(query: Float32Array, k: number): Scored[] {
+    const all: Scored[] = []
+    for (let n = 0; n < this.count; n++) {
+      if (this.deleted[n] === 0) all.push({ id: this.externalIds[n], score: this.similarity(query, n) })
+    }
+    return all.sort((a, b) => b.score - a.score).slice(0, k)
+  }
+
+  /**
+   * Builds a fresh index that holds only the live vectors, one per step. That takes
+   * as long as the first build, so the caller pauses between steps. This index can
+   * be searched meanwhile but must not change.
+   */
+  *compaction(): Generator<void, Hnsw> {
     const out = new Hnsw(this.dim, this.options)
     for (let n = 0; n < this.count; n++) {
-      if (this.deleted[n] === 0) out.add(this.externalIds[n], this.vectorOf(n))
+      if (this.deleted[n] !== 0) continue
+      out.add(this.externalIds[n], this.vectorOf(n))
+      yield
     }
     return out
   }
@@ -324,13 +342,14 @@ export class Hnsw {
     const links: number[] = []
     this.forEachLink(node, level, (n) => links.push(n))
     links.push(to)
+    // Trimming costs several hundred comparisons, so it makes room for the next few links at once.
     if (links.length <= max) {
       this.setLinks(node, level, links)
       return
     }
     const v = this.vectorOf(node)
     const ranked = links.map((id) => ({ id, sim: this.similarity(v, id) })).sort((a, b) => b.sim - a.sim)
-    this.setLinks(node, level, this.selectNeighbours(ranked, max))
+    this.setLinks(node, level, this.selectNeighbours(ranked, Math.ceil(max * TRIM_TO)))
   }
 
   // --------------------------------------------------------------------------- persistence

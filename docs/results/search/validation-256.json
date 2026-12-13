@@ -1,0 +1,218 @@
+{
+  "dataset": "CodeSearchNet, documentation as the question, up to 10,000 functions per language",
+  "split": "validation",
+  "model": "all-MiniLM-L6-v2-int8",
+  "questions": 3000,
+  "overall": {
+    "keyword": {
+      "mrr@10": 0.6039,
+      "ndcg@10": 0.6485,
+      "recall@10": 0.7877,
+      "top-1": 0.5093
+    },
+    "vector": {
+      "mrr@10": 0.5187,
+      "ndcg@10": 0.5645,
+      "recall@10": 0.708,
+      "top-1": 0.4247
+    },
+    "hybrid": {
+      "mrr@10": 0.6433,
+      "ndcg@10": 0.6896,
+      "recall@10": 0.8323,
+      "top-1": 0.5397
+    }
+  },
+  "long_functions": {
+    "min_lines": 25,
+    "questions": 536,
+    "keyword": {
+      "mrr@10": 0.5485,
+      "ndcg@10": 0.598,
+      "recall@10": 0.7537,
+      "top-1": 0.4478
+    },
+    "vector": {
+      "mrr@10": 0.4018,
+      "ndcg@10": 0.4538,
+      "recall@10": 0.6194,
+      "top-1": 0.3041
+    },
+    "hybrid": {
+      "mrr@10": 0.5679,
+      "ndcg@10": 0.6195,
+      "recall@10": 0.7799,
+      "top-1": 0.4571
+    }
+  },
+  "languages": {
+    "python": {
+      "files": 3360,
+      "chunks": 10818,
+      "questions": 500,
+      "keyword": {
+        "mrr@10": 0.5722,
+        "ndcg@10": 0.6167,
+        "recall@10": 0.756,
+        "top-1": 0.48
+      },
+      "vector": {
+        "mrr@10": 0.5828,
+        "ndcg@10": 0.6264,
+        "recall@10": 0.762,
+        "top-1": 0.488
+      },
+      "hybrid": {
+        "mrr@10": 0.6481,
+        "ndcg@10": 0.6948,
+        "recall@10": 0.84,
+        "top-1": 0.548
+      },
+      "vector_recall_at_10_against_exact": 0.986,
+      "index_seconds": 88.7,
+      "hybrid_search_ms_p95": 4.28
+    },
+    "javascript": {
+      "files": 2507,
+      "chunks": 7572,
+      "questions": 500,
+      "keyword": {
+        "mrr@10": 0.4317,
+        "ndcg@10": 0.4755,
+        "recall@10": 0.612,
+        "top-1": 0.34
+      },
+      "vector": {
+        "mrr@10": 0.3549,
+        "ndcg@10": 0.3973,
+        "recall@10": 0.532,
+        "top-1": 0.278
+      },
+      "hybrid": {
+        "mrr@10": 0.4671,
+        "ndcg@10": 0.513,
+        "recall@10": 0.656,
+        "top-1": 0.372
+      },
+      "vector_recall_at_10_against_exact": 0.9868,
+      "index_seconds": 70.3,
+      "hybrid_search_ms_p95": 3.82
+    },
+    "go": {
+      "files": 1781,
+      "chunks": 10344,
+      "questions": 500,
+      "keyword": {
+        "mrr@10": 0.837,
+        "ndcg@10": 0.8626,
+        "recall@10": 0.942,
+        "top-1": 0.778
+      },
+      "vector": {
+        "mrr@10": 0.6866,
+        "ndcg@10": 0.7232,
+        "recall@10": 0.836,
+        "top-1": 0.602
+      },
+      "hybrid": {
+        "mrr@10": 0.8396,
+        "ndcg@10": 0.8672,
+        "recall@10": 0.952,
+        "top-1": 0.772
+      },
+      "vector_recall_at_10_against_exact": 0.9602,
+      "index_seconds": 63.6,
+      "hybrid_search_ms_p95": 4.62
+    },
+    "java": {
+      "files": 3780,
+      "chunks": 10867,
+      "questions": 500,
+      "keyword": {
+        "mrr@10": 0.635,
+        "ndcg@10": 0.6872,
+        "recall@10": 0.85,
+        "top-1": 0.524
+      },
+      "vector": {
+        "mrr@10": 0.4537,
+        "ndcg@10": 0.5073,
+        "recall@10": 0.676,
+        "top-1": 0.346
+      },
+      "hybrid": {
+        "mrr@10": 0.6539,
+        "ndcg@10": 0.7088,
+        "recall@10": 0.878,
+        "top-1": 0.528
+      },
+      "vector_recall_at_10_against_exact": 0.979,
+      "index_seconds": 83.3,
+      "hybrid_search_ms_p95": 4.98
+    },
+    "php": {
+      "files": 5187,
+      "chunks": 11931,
+      "questions": 500,
+      "keyword": {
+        "mrr@10": 0.5352,
+        "ndcg@10": 0.5872,
+        "recall@10": 0.752,
+        "top-1": 0.436
+      },
+      "vector": {
+        "mrr@10": 0.411,
+        "ndcg@10": 0.4593,
+        "recall@10": 0.614,
+        "top-1": 0.324
+      },
+      "hybrid": {
+        "mrr@10": 0.5741,
+        "ndcg@10": 0.6276,
+        "recall@10": 0.794,
+        "top-1": 0.46
+      },
+      "vector_recall_at_10_against_exact": 0.9802,
+      "index_seconds": 97.3,
+      "hybrid_search_ms_p95": 4.77
+    },
+    "ruby": {
+      "files": 803,
+      "chunks": 2251,
+      "questions": 500,
+      "keyword": {
+        "mrr@10": 0.6124,
+        "ndcg@10": 0.6619,
+        "recall@10": 0.814,
+        "top-1": 0.498
+      },
+      "vector": {
+        "mrr@10": 0.6231,
+        "ndcg@10": 0.6733,
+        "recall@10": 0.828,
+        "top-1": 0.51
+      },
+      "hybrid": {
+        "mrr@10": 0.6773,
+        "ndcg@10": 0.726,
+        "recall@10": 0.874,
+        "top-1": 0.558
+      },
+      "vector_recall_at_10_against_exact": 0.9984,
+      "index_seconds": 14.5,
+      "hybrid_search_ms_p95": 1.05
+    }
+  },
+  "similarity": {
+    "best_hit_for_questions": {
+      "p01": 0.3143,
+      "p05": 0.3732,
+      "p50": 0.5231
+    },
+    "best_hit_for_off_topic_questions": {
+      "p50": 0,
+      "p95": 0.3174,
+      "max": 0.4506
+    }
+  }
+}
