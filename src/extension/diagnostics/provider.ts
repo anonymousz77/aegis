@@ -1,6 +1,6 @@
 import * as fs from 'node:fs'
 import * as vscode from 'vscode'
-import { SEVERITY_RANK, type Finding } from '../../core/secrets/pipeline'
+import { SEVERITY_RANK, headline, type Finding } from '../../core/secrets/pipeline'
 import { scanWithStage2, type Stage2Model } from '../../core/secrets/stage2'
 import type { Severity } from '../../core/secrets/rules'
 import { LineIndex, isInlineAllowed } from '../../core/suppress'
@@ -95,7 +95,7 @@ export class SecretsDiagnosticProvider implements vscode.Disposable {
       const confidence = finding.probability === undefined ? '' : ` (ML confidence ${Math.round(finding.probability * 100)}%)`
       const diagnostic = new vscode.Diagnostic(
         range,
-        `Possible ${finding.vendor}${confidence}`,
+        headline(finding) + confidence,
         toDiagnosticSeverity(finding.severity)
       )
       diagnostic.source = 'Aegis'

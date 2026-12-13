@@ -98,7 +98,7 @@ Each goal has a measurable acceptance criterion; the numbers we actually achieve
 *   **Given** a token like `acme_live_9fJ2…` (unknown vendor) assigned to `ACME_TOKEN`.
 *   **When** the file is scanned.
 *   **Then** stage-1 proposes it as a candidate (shape + entropy), stage-2 scores it above the
-    calibrated threshold, and it is reported as "Likely secret (no vendor rule)" with its probability.
+    calibrated threshold, and it is reported as "Credential of an unknown vendor" with its probability.
 
 ### CUJ 3: A lockfile full of hashes
 

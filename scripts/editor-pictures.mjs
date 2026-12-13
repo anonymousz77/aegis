@@ -39,7 +39,7 @@ export const payments = createClient({
 })
 
 const dbPassword = '${made('tR7#vq', '9!Lm2x', 'Wz4p')}'
-const githubToken = '${made('gh', 'p_', 'Zk4Rt9', 'XbQ2mN7', 'wYc5Lp8', 'HdV3sJ6', 'fGa1eT0uKi')}'
+const githubToken = '${made('gh', 'p_', 'Zk4Rt9', 'XbQ2mN7', 'wYc5Lp8', 'HdV3sJ6', 'fGa1eT0uK')}'
 `
 )
 execFileSync('git', ['init', '-q'], { cwd: workspace })
@@ -61,9 +61,11 @@ fs.writeFileSync(
     'chat.commandCenter.enabled': false,
     'workbench.secondarySideBar.defaultVisibility': 'hidden',
     'editor.minimap.enabled': false,
-    'editor.fontSize': 15,
+    'editor.fontSize': 14,
     'editor.lineHeight': 1.6,
     'window.commandCenter': false,
+    'chat.disableAIFeatures': true,
+    'git.enabled': false,
     'typescript.validate.enable': false,
     'git.openRepositoryInParentFolders': 'never',
   })
@@ -117,7 +119,7 @@ try {
   await page.locator('.view-line', { hasText: 'apiKey' }).click({ position: { x: 170, y: 10 } })
   await wait(400)
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+.' : 'Control+.')
-  await page.locator('.action-widget').waitFor()
+  await page.locator('.action-widget').first().waitFor()
   await wait(600)
   await page.screenshot({ path: path.join(out, 'fix.png') })
   await shoot(page, 3)
