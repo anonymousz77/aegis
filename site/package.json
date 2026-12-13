@@ -1,0 +1,31 @@
+{
+  "name": "aegis-site",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Website, documentation and browser demo of Aegis.",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "engine": "node scripts/build-engine.mjs",
+    "dev": "npm run engine && astro dev --port 4310",
+    "build": "npm run engine && astro build",
+    "preview": "node scripts/serve.mjs",
+    "check": "astro check",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "3.7.8",
+    "astro": "7.5.1",
+    "onnxruntime-web": "1.31.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.0",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  }
+}
