@@ -13,9 +13,18 @@ the major languages that run in the extension host on all five platforms.
 Use the tree-sitter WASM runtime and grammars from `@vscode/tree-sitter-wasm` (MIT, maintained by
 the VS Code team; bundles the runtime and grammars for TypeScript, TSX, JavaScript, Python, Go,
 Java, Rust, C#, C++, Ruby, PHP, Bash, CSS and more, built against one runtime ABI). Grammars are
-loaded lazily per language. Chunk queries select function/method/class nodes; oversized nodes are
-split at child boundaries; uncovered top-level code and unsupported languages fall back to
-60-line windows with 10-line overlap.
+loaded lazily per language, from bytes read by our own code, so the library never fetches anything.
+
+`src/core/search/chunk.ts` walks the syntax tree with a small table of node types per language
+instead of tree-sitter queries: names need the enclosing type (`UserRepo.findById`) and wrappers
+(`export`, decorators, templates) belong to the definition inside, which queries express badly.
+
+*   A function or method is one chunk, including its comment and decorators.
+*   A type that fits into one chunk stays whole; a larger one becomes a header chunk plus one chunk per member.
+*   Anything longer than 60 lines is split into overlapping windows (10 lines) that keep the name.
+*   Code between definitions, files without a grammar and files that fail to parse become line windows.
+*   Limits that keep hostile files cheap: 2,000 chunks per file, 6,000 characters per chunk and
+    1,000 per line, 1 MB per file.
 
 ## Alternatives
 
@@ -29,4 +38,6 @@ split at child boundaries; uncovered top-level code and unsupported languages fa
 
 ## Consequences
 
-*   Grammars are copied into `out/wasm/` at build time; VSIX size is checked in CI.
+*   The runtime and 12 grammars are copied into `out/wasm/` at build time (20 MB, 2 MB zipped);
+    VSIX size is checked in CI.
+*   A test keeps the grammar list of the build equal to the one the chunker knows.

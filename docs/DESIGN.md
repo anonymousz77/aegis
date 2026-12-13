@@ -250,26 +250,36 @@ masked. ADR-0012.
 ### Semantic search
 
 ```text
- FileSystemWatcher + initial crawl (include/exclude globs, ≤ 1 MB, text only)
+ git file list + FileSystemWatcher (ignore rules, exclude globs, ≤ 1 MB, text only; no .env or key files)
    │  content hash (SHA-1 of bytes) vs manifest → changed / added / deleted files
    ▼
+ credentials blanked with the stage-1 rules, line numbers unchanged
+   ▼
  chunker (web-tree-sitter WASM, grammars from @vscode/tree-sitter-wasm)
-   TS/TSX/JS, Python, Go, Java, Rust, C#, C/C++, Ruby, PHP → function / method / class chunks
+   TS/TSX/JS, Python, Go, Java, Rust, C#, C/C++, Ruby, PHP, Bash → function / method / class chunks
    other text → 60-line windows with 10-line overlap
    ▼
  embed pool (N = min(4, cores-1) worker_threads; tokenizer + ORT session per worker;
    padded batches of 32, max 256 tokens; vectors L2-normalised Float32[384])
    ▼
- index (in memory + persisted under context.storageUri/aegis-index/v1/)
+ index (in memory + persisted under context.storageUri/search/<folder hash>/)
    HNSW (pure TS, M=16, efConstruction=200, efSearch=64, cosine) with tombstones + compaction
    BM25 (k1=1.2, b=0.75; identifier-aware tokens: camelCase/snake_case split, lowercased)
-   chunk table (path, range, symbol, language, content hash)
+   chunk table (path, range, symbol, kind)
    ▼
  query: embed(query) → HNSW top-50 ; BM25 top-50 → RRF (k = 60) → top-20 → webview
 ```
 
+Everything above runs in one search worker per workspace folder (ADR-0013); the extension host only
+sends requests and publishes state. Nothing is loaded or indexed until the search view is opened or
+the command runs for the first time.
+
 Persistence uses write-to-temp + `rename` per file and a manifest written last, so a crash leaves
 either the old or the new index, never a mix. Index format version mismatch → rebuild.
+
+The view is a sandboxed webview in the Aegis sidebar. It gets results by message and can only ask the
+host to open the n-th result of its last answer, never a path of its own.
+
 ADR-0005 (pure-TS HNSW vs native), ADR-0006 (RRF), ADR-0007 (tree-sitter WASM), ADR-0013 (embed pool).
 
 ### Privacy: egress guard and pinned downloads
@@ -351,9 +361,9 @@ workflow and locally.
 | Scan on save (≤ 500 lines, stage-1 + stage-2) | p95 < 50 ms | `bench/scan.bench.ts` |
 | Stage-1 only, 500-line file | p95 < 25 ms | existing perf test, tightened |
 | Stage-2 inference | p95 < 1 ms per batch of 64 candidates (native) | `bench/stage2.bench.ts` |
-| Indexing throughput | ≤ 5 min per 10k files (4 cores), recorded per 10k files | `bench/index.bench.ts` on a pinned OSS repo |
-| Query latency (warm, 100k chunks) | p95 < 150 ms | `bench/query.bench.ts` |
-| Memory | index RSS delta ≤ 500 MB at 100k chunks; hard cap `aegis.search.maxChunks` (default 200k) | `bench/index.bench.ts` (`process.memoryUsage`) |
+| Indexing throughput | ≤ 5 min per 10k files (4 cores), recorded per 10k files | `src/tools/searchBench.ts repo` on a pinned OSS repo |
+| Query latency (warm, 100k chunks) | p95 < 150 ms | `src/tools/searchBench.ts scale` |
+| Memory | index RSS delta ≤ 500 MB at 100k chunks; cap `aegis.search.maxChunks` (default 200k) | `src/tools/searchBench.ts scale` (`process.memoryUsage`) |
 | Workspace scan | ≥ 1,000 files/s stage-1, recorded with stage-2 | `bench/workspace.bench.ts` |
 | VSIX size | ≤ 60 MB per platform | release workflow check |
 
@@ -391,6 +401,7 @@ Assets: source code, secrets found in it, the user's trust that nothing leaves t
 | **Elevation — quick-fix writes** | Path traversal in `.env` path | `.env` path resolved inside the workspace folder only; no shell invocation. |
 | **Elevation — git invocation** | Crafted file names in history | `execFile` with argument arrays, never a shell string. |
 | **Denial of service** | Huge or adversarial files | 1 MB cap, candidate cap, cancellable scans, worker restarts bounded. |
+| **Information disclosure — secrets in the search index** | Index files under the editor's storage folder | Credentials are blanked before chunking, `.env` and key files are never read, files are written with mode 0600. |
 | **Spoofing — webview** | Script injection via file contents in search results | Webview CSP `default-src 'none'`, nonce scripts, results rendered with `textContent` only. |
 | **Demo page leaks pasted code** | Bug or injected script sends text | CSP `connect-src 'none'`, `form-action 'none'`, no third-party scripts; enforced by test. |
 
@@ -501,8 +512,9 @@ Implementation lands in small PRs, in this order. File lists are exhaustive for 
 5.  **Developer workflow** — code actions, baseline, workspace + history scans, hook installer,
     `src/cli/*`, `cli/package.json`, SARIF, `action.yml`, `.pre-commit-hooks.yaml`.
 6.  **Semantic search** — `src/core/search/{bm25,hnsw,rrf,tokenize}.ts`,
-    `src/extension/search/{chunker,indexer,store,watcher,embedPool,panel}.ts`, webview assets,
-    CodeSearchNet eval, budgets benchmarks.
+    `src/search/{parser,pool,searchIndex,indexer}.ts`, `src/workers/{inference,search}.worker.ts`,
+    `src/extension/search/{service,controller,view,register}.ts`, `src/webview/search/`,
+    CodeSearchNet evaluation, speed benchmarks.
 7.  **Release** — CI matrix, `scripts/package-vsix.mjs`, `release.yml`, SBOM, smoke tests.
 8.  **Site** — `site/` Astro project, demo, CSP, Playwright + Lighthouse CI, Vercel project.
 9.  **Docs** — README, CHANGELOG, CONTRIBUTING, SECURITY, issue/PR templates, results pages.
