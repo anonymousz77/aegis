@@ -24,7 +24,7 @@ export function isCommentLine(line: string): boolean {
 }
 
 /** How far back a name is looked for; every pattern below is anchored to the value. */
-const LOOK_BEHIND = 160
+export const LOOK_BEHIND = 160
 /** An opening quote, with the string prefixes of Python, C# and C++. */
 const OPEN = `(?:(?:[brfuBRFUL]{1,2}|[$@])?['"\`])`
 const NAME = '[A-Za-z_$][\\w$]*'

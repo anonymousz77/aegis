@@ -1,4 +1,4 @@
-import { identifierHint } from './contextFeatures'
+import { identifierHint, LOOK_BEHIND } from './contextFeatures'
 
 /**
  * Broad, recall-oriented candidate extraction for stage-2 (ADR-0001).
@@ -67,7 +67,7 @@ const URL_PASSWORD = /([a-z][a-z0-9+.-]{1,20}:\/\/[^\s:@/'"`]{0,64}:)([^\s@/'"`]
 /** Text of an XML element, `<password>…</password>`; groups as above. */
 const ELEMENT_TEXT = /(<[A-Za-z_][\w.-]*(?:\s[^<>]{0,120})?>)([^<>\s]{8,512})(?=<\/)/g
 /** Value of a command-line flag, `--password …`; groups as above. `--password=…` is an assignment. */
-const FLAG_VALUE = /((?:^|\s)--[A-Za-z][\w-]{0,40}[ \t]+)([^\s'"`-][^\s'"`]{7,511})/g
+const FLAG_VALUE = /(--(?<=(?:^|\s)--)[A-Za-z][\w-]{0,40}[ \t]+)([^\s'"`-][^\s'"`]{7,511})/g
 
 /** `${DB_PASSWORD}`, `$DB_PASSWORD`, `%s`, `%(password)s`, `<password>`, `{password}`: a reference, not a value. */
 const REFERENCE = /^(?:\$[{(].*|\$[A-Z_][A-Z0-9_]*|\$[a-z_]+|%[sdvq]|%\(.*\)s|%[A-Z_]+%|<.*>|\{.*\})$/
@@ -86,6 +86,8 @@ export function extractCandidates(text: string): Candidate[] {
   }
 
   const credentialContext = (start: number): boolean => {
+    // The name lies in this window; most values have no such word anywhere near them.
+    if (!CREDENTIAL_IDENTIFIER.test(text.slice(Math.max(0, start - LOOK_BEHIND), start))) return false
     const ident = identifierHint(text, start)
     return ident !== null && CREDENTIAL_IDENTIFIER.test(ident)
   }
