@@ -64,14 +64,52 @@ def threshold_for_file_budget(scores: np.ndarray, files: np.ndarray, n_files: in
     file with 2,000 IDs is one nuisance, not 2,000. The result lies halfway to
     the next higher file score (robust to float32 rounding) and never below
     TAU_FLOOR, so an alarm always means "more likely a secret than not"."""
-    allowed = int(n_files * per_1k / 1000)
     worst = np.sort(pd.Series(scores).groupby(np.asarray(files)).max().to_numpy())[::-1]
+    return _threshold_allowing(worst, int(n_files * per_1k / 1000))
+
+
+def _threshold_allowing(worst: np.ndarray, allowed: int) -> float:
+    """Lowest threshold that at most `allowed` files reach; `worst` is the highest score per file, descending."""
     if len(worst) <= allowed:
         return TAU_FLOOR
     first_refused = worst[allowed]
     higher = worst[:allowed][worst[:allowed] > first_refused]
     upper = float(higher.min()) if len(higher) else 1.0
     return max(TAU_FLOOR, (float(first_refused) + upper) / 2)
+
+
+def threshold_for_new_repos(
+    scores: np.ndarray,
+    files: np.ndarray,
+    repos: np.ndarray,
+    files_per_repo: pd.Series,
+    per_1k: float,
+    n_repos: int = 15,
+    confidence: float = 0.9,
+    draws: int = 4000,
+) -> float:
+    """`threshold_for_file_budget` with a margin for repositories never seen.
+
+    False alarms cluster: a few repositories (cookie tests, crypto code) raise most
+    of them. A threshold that just meets the budget on the validation repositories
+    therefore exceeds it on about every second other set. This one meets it in
+    `confidence` of random sets of `n_repos` validation repositories, drawn with
+    replacement. `repos` names the repository of each row, `files_per_repo` counts
+    the clean files of every repository, also of those without any candidate."""
+    per_file = pd.DataFrame({"file": files, "repo": np.asarray(repos, dtype=object), "score": scores})
+    per_file = per_file.groupby("file").agg(repo=("repo", "first"), score=("score", "max"))
+    worst = np.sort(per_file["score"].to_numpy())[::-1]
+    names = files_per_repo.index.astype(str)
+    sizes = files_per_repo.to_numpy()
+    code = pd.Series(np.arange(len(names)), index=names)[per_file["repo"].astype(str)].to_numpy()
+    sample = np.random.default_rng(0).integers(0, len(names), (draws, n_repos))
+    totals = sizes[sample].sum(axis=1)
+    for allowed in range(int(sizes.sum() * per_1k / 1000), 0, -1):
+        tau = _threshold_allowing(worst, allowed)
+        alarmed = np.bincount(code[per_file["score"].to_numpy() >= tau], minlength=len(names))
+        if np.quantile(1000 * alarmed[sample].sum(axis=1) / totals, confidence) <= per_1k:
+            return tau
+    return _threshold_allowing(worst, 0)
 
 
 def clean_file_alarms(flagged: np.ndarray, files: np.ndarray, n_files: int) -> dict[str, float]:

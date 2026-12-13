@@ -5,7 +5,12 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from aegis_ml.metrics import clean_file_alarms, fit_calibrator, threshold_for_file_budget
+from aegis_ml.metrics import (
+    clean_file_alarms,
+    fit_calibrator,
+    threshold_for_file_budget,
+    threshold_for_new_repos,
+)
 from aegis_ml.models import ambiguous_negatives, negative_weights
 
 
@@ -84,3 +89,31 @@ def test_random_literals_named_like_credentials_are_ambiguous() -> None:
         ]
     )
     assert ambiguous_negatives(df, NAMES).tolist() == [True, False, False, False, False]
+
+
+def test_the_margin_for_new_repositories_depends_on_how_alarms_cluster() -> None:
+    sizes = pd.Series(100, index=[f"r{i}" for i in range(20)])
+    files = np.arange(40)
+    scores = np.linspace(0.6, 0.99, 40)
+    spread = np.array([f"r{i % 20}" for i in range(40)])
+    clustered = np.array([f"r{i % 2}" for i in range(40)])
+
+    def rate_90(repos: np.ndarray, tau: float) -> float:
+        rng = np.random.default_rng(5)
+        alarmed = pd.Series(repos[scores >= tau]).value_counts().reindex(sizes.index, fill_value=0).to_numpy()
+        draws = rng.integers(0, 20, (4000, 15))
+        return float(np.quantile(1000 * alarmed[draws].sum(axis=1) / 1500, 0.9))
+
+    plain = threshold_for_file_budget(scores, files, n_files=2000, per_1k=5)
+    even = threshold_for_new_repos(scores, files, spread, sizes, per_1k=5)
+    uneven = threshold_for_new_repos(scores, files, clustered, sizes, per_1k=5)
+    assert plain < even < uneven
+    assert rate_90(spread, plain) > 5
+    assert rate_90(spread, even) <= 5
+    assert rate_90(clustered, uneven) <= 5
+
+
+def test_no_alarm_at_all_when_even_one_would_break_the_budget() -> None:
+    sizes = pd.Series([10, 10], index=["a", "b"])
+    tau = threshold_for_new_repos(np.array([0.7, 0.9]), np.array([0, 1]), np.array(["a", "b"]), sizes, per_1k=1)
+    assert tau > 0.9

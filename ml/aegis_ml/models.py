@@ -11,10 +11,11 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
 
-from aegis_ml.metrics import Calibrator, fit_calibrator, threshold_for_file_budget
+from aegis_ml.metrics import Calibrator, fit_calibrator, threshold_for_new_repos
 
 N_THREADS = int(os.environ.get("AEGIS_ML_THREADS", "4"))
-# Clean files (per 1,000) allowed to raise a warning / a high-severity finding on validation.
+# Clean files (per 1,000) allowed to raise a warning / a high-severity finding in repositories
+# never seen; validation keeps a margin for that (`threshold_for_new_repos`).
 # Budgets on real code, not a precision target: precision depends on the share of secrets,
 # which is ~20% in the synthetic mix and far below 0.1% in practice.
 BUDGET_FILES_PER_1K = 5.0
@@ -144,20 +145,23 @@ def fit_calibrated(
     Xv: np.ndarray,
     yv: np.ndarray,
     val_files: np.ndarray,
-    n_val_files: int,
+    val_repos: np.ndarray,
+    files_per_repo: pd.Series,
     seed: int,
     columns: list[str],
 ) -> Calibrated:
     """Train, calibrate on validation and set both thresholds from the false-alarm
     budgets on clean validation files. `val_files` holds a file id per row, or
-    -1 for negatives that do not come from a clean file (ignored for positives)."""
+    -1 for negatives that do not come from a clean file (ignored for positives),
+    `val_repos` the repository."""
     model = train_hgb(X, y, w, seed) if kind == "hgb" else train_lgbm(X, y, w, Xv, yv, seed)
     raw_v = np.asarray(model.predict_proba(Xv)[:, 1], dtype=np.float64)
     cal = fit_calibrator(raw_v, yv)
     neg = (yv == 0) & (val_files >= 0)
     pv = cal.predict(raw_v)[neg]
-    tau = threshold_for_file_budget(pv, val_files[neg], n_val_files, BUDGET_FILES_PER_1K)
-    tau_high = max(tau, threshold_for_file_budget(pv, val_files[neg], n_val_files, BUDGET_FILES_PER_1K_HIGH))
+    clean = (pv, val_files[neg], val_repos[neg], files_per_repo)
+    tau = threshold_for_new_repos(*clean, BUDGET_FILES_PER_1K)
+    tau_high = max(tau, threshold_for_new_repos(*clean, BUDGET_FILES_PER_1K_HIGH))
     return Calibrated(kind, model, cal, tau, tau_high, columns)
 
 

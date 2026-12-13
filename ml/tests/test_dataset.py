@@ -142,7 +142,7 @@ def _frames(with_rule: bool) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
             "x0": [0.9, None],
         }
     )
-    files = pd.DataFrame({"split": ["train"], "bytes": [100]})
+    files = pd.DataFrame({"repo": "o/r", "split": ["train"], "bytes": [100]})
     return neg, pos, files
 
 

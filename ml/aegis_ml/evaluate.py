@@ -9,8 +9,9 @@ Steps
        agnostic         schema features only                                      (ablation b)
        agnostic_novel   schema features, training augmented with novel vendors     (ablation c)
      and each model kind (HistGradientBoosting, LightGBM): train on `train`,
-     calibrate on `val`, and set tau so that at most 5 in 1,000 clean `val` files
-     raise an alarm (tau_high: 1 in 1,000).
+     calibrate on `val`, and set tau so that at most 5 in 1,000 clean files raise
+     an alarm (tau_high: 1 in 1,000) in nine out of ten random sets of 15 `val`
+     repositories; just meeting the budget on `val` would exceed it on half of them.
   2. Leave-one-family-out (LOFO): for every provider family F and variant,
      retrain without F's positives (train and val), then measure recall on F's
      secrets. The gap to the ID model's recall on the same secrets is the
@@ -120,8 +121,9 @@ def fit_variant(
         del tr, ctr
         Xv = design_matrix(va, data.xcols, variant, vocab, dtype=dtype, file=Path(tmp) / "val.f")
         yv = va["label"].to_numpy().copy()
+        repos = va["repo"].astype(str).to_numpy()
         del va, cva  # fitting needs the memory more
-        m = fit_calibrated(kind, X, y, weights, Xv, yv, clean, data.n_files["val"], seed, data.xcols)
+        m = fit_calibrated(kind, X, y, weights, Xv, yv, clean, repos, data.files_per_repo["val"], seed, data.xcols)
         del X, Xv  # Windows cannot delete a mapped file
     m.extra = {
         "variant": variant,
@@ -638,6 +640,7 @@ def main(argv: list[str] | None = None) -> int:
         "operating_point": {
             "budget_clean_files_per_1k": BUDGET_FILES_PER_1K,
             "budget_clean_files_per_1k_high": BUDGET_FILES_PER_1K_HIGH,
+            "budget_holds_for": "90% of random sets of 15 validation repositories",
             "set_on": "val",
         },
         "selection": {
