@@ -42,6 +42,17 @@ describe('extractCandidates', () => {
     expect(extractCandidates(`password = "short"`)).toEqual([])
   })
 
+  it('reads the password of a URL up to the last @ before the host', () => {
+    const pw = ['p', 'ssw0rd', 'R1ver'].join('@')
+    for (const [text, password] of [
+      [`DSN=postgres://admin:${pw}@db.internal/app`, pw],
+      ['u = "redis://:k7Qz9mB2@cache?mail=a@b.example"', 'k7Qz9mB2'],
+      ['see http://a:b1@host/x@y', 'b1'],
+    ]) {
+      expect(extractCandidates(text).map((c) => c.token), text).toContain(password)
+    }
+  })
+
   it('proposes the password of a URL with credentials, whatever its charset and length', () => {
     const pw = 'p4$s!w0rd'
     for (const text of [`const dsn = "postgres://admin:${pw}@db.internal:5432/app"`, `DATABASE_URL=mysql://root:${pw}@10.0.0.1/x`]) {

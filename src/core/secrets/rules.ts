@@ -10,10 +10,11 @@ export interface SecretRule {
 
 /**
  * A password inside a URL. Group 1 is everything before it, from `://` on; group 2
- * is the password. Both parts are bounded and exclude their own delimiter: the
+ * is the password, which ends at the last `@` before the host, because people forget
+ * to escape one inside it. All parts are bounded and exclude their own delimiter: the
  * pattern this one replaced took 45 seconds for 10 KB of `://a:`.
  */
-export const URL_PASSWORD = /(:\/\/[^\s:@/?#'"`<>\\]{0,64}:)([^\s@/'"`<>\\]{1,128})@/g
+export const URL_PASSWORD = /(:\/\/[^\s:@/?#'"`<>\\]{0,64}:)([^\s@/'"`<>\\]{1,2048}(?:@[^\s@/?#'"`<>\\]{1,128}){0,3})@/g
 /** The rule whose matches have no format of their own: with the model present, the model decides. */
 export const URL_PASSWORD_RULE = 'generic-uri-credential'
 

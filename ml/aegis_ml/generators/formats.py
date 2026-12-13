@@ -601,7 +601,8 @@ def _url_password(rng: random.Random) -> str:
     if r < 0.80:
         return rand(rng, HEX_LOWER, rng.choice([16, 24, 32, 40]))
     pw = _pw_human_value(rng) if r < 0.95 else rand(rng, ALNUM + "!@#%^&*", rng.randint(10, 20))
-    return quote(pw, safe=_URL_SAFE)
+    # "@" has to be escaped, and sometimes is not.
+    return quote(pw, safe=_URL_SAFE + ("@" if rng.random() < 0.3 else ""))
 
 
 @fmt("database_url_password", "generic", kind="url", note="secret span = the password inside a connection URL")

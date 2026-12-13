@@ -135,10 +135,20 @@ describe('decide (ADR-0001)', () => {
     expect(at(0.95)).toEqual([['generic-uri-credential', 'high', 0.95]])
     expect(at(0.6)).toEqual([['generic-uri-credential', 'medium', 0.6]])
     expect(at(0.4)).toEqual([])
-    const longUser = 'deployment-service-account'
-    const other = `redis://${longUser}:${password}@cache`
-    const both = [cand(longUser, 8, 0.99), cand(password, other.indexOf(password), 0.1)]
-    expect(decide(other, opts, scanRules(other, opts), both, meta)).toEqual([])
+    const userToken = FAKE_HIGH_ENTROPY_TOKEN
+    const other = `https://${userToken}:x-oauth-basic@git.acme.io`
+    const both = (user: number, pw: number): ScoredCandidate[] => [
+      cand(userToken, 8, user),
+      cand('x-oauth-basic', other.indexOf('x-oauth'), pw),
+    ]
+    const found = (user: number, pw: number): unknown[] =>
+      decide(other, opts, scanRules(other, opts), both(user, pw), meta).map((f) => [f.source, f.probability])
+    expect(found(0.2, 0.1)).toEqual([])
+    expect(found(0.99, 0.1)).toEqual([['model', 0.99]])
+    expect(found(0.99, 0.95)).toEqual([['rule', 0.95]])
+    // Not scored, because it is longer than any candidate, such as the tokens of some package registries: the rule stands.
+    const long = `https://aws:${FAKE_HIGH_ENTROPY_TOKEN.repeat(40)}@registry.acme.io/simple/`
+    expect(decide(long, opts, scanRules(long, opts), [], meta)).toHaveLength(1)
     // Not scored, because the file had too many candidates: the rule stands.
     expect(decide(text, opts, rules, [], meta)).toHaveLength(1)
     const reference = 'DATABASE_URL=postgres://app:$DB_PASSWORD@db.acme.io/app'

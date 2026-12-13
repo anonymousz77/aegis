@@ -193,10 +193,12 @@ export function decide(
     out.push(finding)
   }
 
-  // Generic candidates: not covered by a rule, above τ; keep the most probable of overlapping ones.
+  // Generic candidates: not inside a finding from above, above τ; keep the most probable of overlapping ones.
+  // `https://<token>:x-oauth-basic@host` has its secret where the user name stands.
+  const reported = [...out]
   const flagged = scored
     .filter((c) => c.probability >= meta.threshold)
-    .filter((c) => !ruleFindings.some((rf) => overlaps(c.start, c.end, rf.startOffset, rf.endOffset)))
+    .filter((c) => !reported.some((f) => overlaps(c.start, c.end, f.startOffset, f.endOffset)))
     .sort((a, b) => b.probability - a.probability)
   const kept: ScoredCandidate[] = []
   for (const c of flagged) {

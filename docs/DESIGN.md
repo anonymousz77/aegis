@@ -182,16 +182,17 @@ Each goal has a measurable acceptance criterion; the numbers we actually achieve
  stage-1  ──────────────────────────────────────────────────────────────────────────────┐
    rules (gitleaks/detect-secrets-derived regexes, vendor-specific)    → RuleHit[]       │
    candidate extractor (quoted strings, assignment RHS, URL creds,      → Candidate[]    │
-     key: value, header values; len ≥ 16, token shape; not in rule span)                 │
+     key: value, header values; len ≥ 16 or password-like; not in vendor-rule span)      │
    context signals (identifier hint, test path, comment, known examples, placeholders)   │
    ▼                                                                                     │
- features (core/secrets/features.ts, schema v6, 71 floats, provider-agnostic)            │
+ features (core/secrets/features.ts, schema v7, 75 floats, provider-agnostic)            │
    ▼                                                                                     │
  stage-2 scorer (GBM ONNX; ORT native in extension, ORT WASM in CLI/web)                 │
    p = calibrate(model(features))                                                        │
    ▼                                                                                     │
  decision                                                                                │
    RuleHit         → always reported; p shown as confidence; severity from rule+context ◀┘
+   URL password    → the rule only points at it; reported iff p ≥ τ, like a candidate
    Candidate       → reported iff p ≥ τ (calibrated threshold); severity: p ≥ τ_high → high, else medium
    suppression     → baseline fingerprints, inline `aegis-allow`, allowlist file
    ▼
@@ -202,7 +203,11 @@ Each goal has a measurable acceptance criterion; the numbers we actually achieve
     charset, sometimes checksums). Letting a learned model suppress a `ghp_…` token would trade a
     rare false positive for a possible missed leak. Stage-2 instead annotates rule hits with a
     probability and can only *lower* severity by one step when its score is very low and context
-    signals agree (test file, example identifier). Rationale in ADR-0001.
+    signals agree (test file, example identifier). The one exception is a password inside a URL, which
+    has no format a rule could check. Rationale in ADR-0001.
+*   **Every step is linear in the size of the file.** A scanned repository may be hostile, so patterns
+    are bounded and line features look at 400 characters on each side of a token.
+    `test/core/hostileInput.test.ts` feeds 1 MB of awkward texts to every step.
 *   **Why stage-2 sees broad candidates, not only entropy hits.** The entropy gate alone drops short or
     low-entropy credentials (e.g. 24-char passwords). Stage-2 is the precision filter, so stage-1 can
     afford to be generous. Candidate count is bounded (≤ 2,000 per file) to bound latency.
@@ -322,7 +327,8 @@ ADR-0008.
 *   **CLI** (`aegis-secretscan` on npm, binary `aegis`): `scan [paths…] [--staged | --history [--since]]
     [--format text|json|sarif] [--baseline file] [--no-stage2] [--fail-on low|medium|high]`,
     `baseline create|update`, `hook install|uninstall`, `version`. SARIF 2.1.0 with
-    `partialFingerprints` so code scanning de-duplicates alerts across runs.
+    `partialFingerprints`, and one rule per severity, because GitHub reads an alert's severity from
+    its rule.
 *   **GitHub Action** (`action.yml`, composite): runs the CLI, writes SARIF, uploads via
     `github/codeql-action/upload-sarif`, fails per `fail-on`.
 

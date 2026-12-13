@@ -19,6 +19,8 @@ const PIECES: Record<string, string> = {
   'URL beginnings': '://a:',
   'URLs with a user': 'https://user:',
   'URLs without a password': 'x://a:b/',
+  'many separators after a user': '://a:b@',
+  'a password without an end': '://a:@b@b',
   'letters': 'a',
   'quotes': '"\'`',
   'open quotes': '"a=b ',
