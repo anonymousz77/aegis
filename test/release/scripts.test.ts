@@ -59,6 +59,24 @@ describe('platform packages', () => {
     expect(files.some((f) => /directml|dxcompiler/i.test(f))).toBe(false)
   })
 
+  it('a package without a native runtime runs a model in a worker thread', () => {
+    const dir = path.join(temp(), 'node_modules')
+    stageRuntime('darwin-x64', dir)
+    const worker = `
+      const { parentPort } = require('node:worker_threads')
+      const ort = require(${JSON.stringify(path.join(dir, 'onnxruntime-web'))})
+      ort.env.wasm.numThreads = 1
+      ort.env.wasm.proxy = false
+      ort.InferenceSession.create(new Uint8Array(require('node:fs').readFileSync(${JSON.stringify(path.resolve('test/fixtures/stage2/tiny.onnx'))})))
+        .then((s) => parentPort.postMessage(s.inputNames.join()))`
+    const main = `
+      const { Worker } = require('node:worker_threads')
+      new Worker(${JSON.stringify(worker)}, { eval: true }).on('message', (m) => { console.log(m); process.exit(0) })`
+    const r = spawnSync(process.execPath, ['-e', main], { encoding: 'utf8', timeout: 30_000 })
+    expect(r.stderr).toBe('')
+    expect(r.stdout.trim()).toBe('input')
+  }, 40_000)
+
   it.runIf(`${process.platform}-${process.arch}` in (TARGETS as object))('this platform can load what was staged', () => {
     const target = `${process.platform}-${process.arch}`
     const dir = path.join(temp(), 'node_modules')

@@ -54,15 +54,16 @@ export function stageRuntime(target, to) {
   for (const f of ['ort.node.min.js', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) {
     copy(path.join(MODULES, 'onnxruntime-web', 'dist', f), path.join(to, 'onnxruntime-web', 'dist', f))
   }
-  if (!native) return
-  licences('onnxruntime-node')
+  // Both runtimes load their shared API from here.
   licences('onnxruntime-common')
-  copyScripts('onnxruntime-node', 'dist', to)
   copyScripts('onnxruntime-common', 'dist/cjs', to)
   copy(
     path.join(MODULES, 'onnxruntime-common', 'dist', 'cjs', 'package.json'),
     path.join(to, 'onnxruntime-common', 'dist', 'cjs', 'package.json')
   )
+  if (!native) return
+  licences('onnxruntime-node')
+  copyScripts('onnxruntime-node', 'dist', to)
   const bin = path.join('bin', 'napi-v6', ...native.split('/'))
   const files = fs.readdirSync(path.join(MODULES, 'onnxruntime-node', bin)).filter((f) => NATIVE_FILES.test(f))
   if (files.length !== 2) throw new Error(`expected a binding and a library for ${target}, found: ${files.join(', ') || 'nothing'}`)
