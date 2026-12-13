@@ -84,6 +84,12 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
     void vscode.window.showErrorMessage(`Aegis: ${notificationText((err as Error).message)}`)
   }
   const firstFolder = (): string | undefined => vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
+  /** A hook is a program in the repository: only change it where the user trusts the folder. */
+  const trusted = (): boolean => {
+    if (vscode.workspace.isTrusted) return true
+    void vscode.window.showWarningMessage('Aegis: trust this folder first. Changing the pre-commit hook writes a program into the repository.')
+    return false
+  }
   const history = vscode.window.createOutputChannel('Aegis History')
 
   context.subscriptions.push(
@@ -152,6 +158,7 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
     vscode.commands.registerCommand('aegis.installHook', async () => {
       const folder = firstFolder()
       if (!folder) return void vscode.window.showWarningMessage('Aegis: open a folder first.')
+      if (!trusted()) return
       try {
         void vscode.window.showInformationMessage(`Aegis: ${await installPreCommitHook(folder)}`)
       } catch (err) {
@@ -160,7 +167,7 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
     }),
     vscode.commands.registerCommand('aegis.uninstallHook', async () => {
       const folder = firstFolder()
-      if (!folder) return
+      if (!folder || !trusted()) return
       try {
         void vscode.window.showInformationMessage(`Aegis: ${await uninstallPreCommitHook(folder)}`)
       } catch (err) {

@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process'
+import * as fs from 'node:fs'
+import * as os from 'node:os'
+import * as path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { commands, createMockTextDocument, languages, window, workspace, Uri, fireConfigChange } from '../__mocks__/vscode'
 import type * as vscode from 'vscode'
@@ -57,6 +61,33 @@ describe('activation', () => {
     expect(ctx.subscriptions.length).toBeGreaterThan(5)
     await deactivate()
     window.visibleTextEditors.length = 0
+  })
+
+  it('writes the pre-commit hook in trusted folders only', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aegis-trust-'))
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    const hook = path.join(root, '.git', 'hooks', 'pre-commit')
+    workspace.workspaceFolders = [{ uri: Uri.file(root), name: 'r', index: 0 }]
+    try {
+      activate(context())
+      const command = (id: string): (() => Promise<void>) =>
+        commands.registerCommand.mock.calls.filter((c) => c[0] === id).at(-1)?.[1] as unknown as () => Promise<void>
+      workspace.isTrusted = false
+      await command('aegis.installHook')()
+      expect(fs.existsSync(hook)).toBe(false)
+      expect(window.showWarningMessage).toHaveBeenLastCalledWith(expect.stringContaining('trust this folder'))
+      workspace.isTrusted = true
+      await command('aegis.installHook')()
+      expect(fs.existsSync(hook)).toBe(true)
+      workspace.isTrusted = false
+      await command('aegis.uninstallHook')()
+      expect(fs.existsSync(hook)).toBe(true)
+    } finally {
+      workspace.isTrusted = true
+      workspace.workspaceFolders = undefined
+      await deactivate()
+      fs.rmSync(root, { recursive: true, force: true })
+    }
   })
 
   it('logger forwards to a log output channel', () => {

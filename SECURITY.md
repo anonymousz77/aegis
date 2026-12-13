@@ -4,7 +4,8 @@
 
 Please **do not** open a public GitHub issue for security vulnerabilities.
 
-To report a vulnerability, open a [GitHub Security Advisory](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing/privately-reporting-a-security-vulnerability) in this repository, or email the maintainers directly.
+To report a vulnerability, open a [GitHub Security Advisory](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing/privately-reporting-a-security-vulnerability) in this repository.
+Please do not include a real credential in a report.
 
 We will acknowledge your report within 48 hours and aim to resolve confirmed vulnerabilities within 14 days.
 

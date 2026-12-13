@@ -18,6 +18,19 @@
   "engines": {
     "vscode": "^1.85.0"
   },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Scanning and search work as usual: files are only read, and git runs with the repository's own commands switched off. Changing the pre-commit hook needs a trusted folder.",
+      "restrictedConfigurations": [
+        "aegis.offlineOnly"
+      ]
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "Aegis reads files and runs git on this computer."
+    }
+  },
   "categories": [
     "Linters",
     "Machine Learning",
@@ -72,12 +85,14 @@
       {
         "command": "aegis.installHook",
         "title": "Install Pre-commit Hook",
-        "category": "Aegis"
+        "category": "Aegis",
+        "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "aegis.uninstallHook",
         "title": "Uninstall Pre-commit Hook",
-        "category": "Aegis"
+        "category": "Aegis",
+        "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "aegis.moveToEnv",

@@ -15,4 +15,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `aegis` command line (npm package `aegis-secretscan`) with text, JSON and SARIF output.
 - GitHub Action with code scanning upload.
 - Network guard: the search model is the only download, pinned by address and SHA-256. *Verify Offline Mode* shows every request.
+- Works in untrusted folders. Only changing the pre-commit hook asks for trust first.
 - One package per platform: Windows x64, macOS on Apple silicon and Intel, Linux x64 and arm64.

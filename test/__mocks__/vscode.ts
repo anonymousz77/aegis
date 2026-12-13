@@ -257,6 +257,7 @@ export const window = {
 }
 
 export const workspace = {
+  isTrusted: true,
   getConfiguration: vi.fn((_section?: string) => ({
     get: vi.fn(<T>(key: string, defaultValue?: T): T | undefined => {
       return (key in mockConfigStore ? mockConfigStore[key] : defaultValue) as T | undefined
