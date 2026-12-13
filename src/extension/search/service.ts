@@ -168,6 +168,7 @@ export class SearchService {
         this.set({ kind: 'ready', files: r.files, chunks: r.chunks, limited: r.limited || this.current.limited })
       }
     } catch (err) {
+      for (const f of files) this.changed.add(f) // tried again with the next change
       this.o.log.warn(`could not update the search index: ${(err as Error).message}`)
     }
   }

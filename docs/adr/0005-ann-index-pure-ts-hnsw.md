@@ -14,7 +14,7 @@ the platform build/test matrix (ADR-0004).
 
 Implement HNSW (Malkov & Yashunin) in TypeScript (`src/core/search/hnsw.ts`): cosine via dot
 product on normalised `Float32Array`s stored contiguously, M = 16, efConstruction = 120,
-efSearch = 64 (configurable), deletions as tombstones with compaction when > 20% are deleted,
+efSearch = 64 (configurable), deletions as tombstones with compaction in small steps when > 20% are deleted,
 binary persistence (header + vectors + adjacency lists) written atomically. Correctness gate in CI:
 recall@10 ≥ 0.95 against exact brute force on 20k random vectors.
 

@@ -2,7 +2,7 @@
  * Hierarchical Navigable Small World graph (Malkov & Yashunin, 2016) in plain
  * TypeScript (ADR-0005). Vectors must be L2-normalised; similarity is their dot
  * product. Deletions leave a tombstone that is still walked through but never
- * returned; call `compacted()` once `deletedRatio` is high.
+ * returned; run `compaction()` once `deletedRatio` is high.
  */
 import type { Scored } from './rrf'
 
@@ -196,11 +196,17 @@ export class Hnsw {
     return all.sort((a, b) => b.score - a.score).slice(0, k)
   }
 
-  /** A fresh index holding only the live vectors. */
-  compacted(): Hnsw {
+  /**
+   * Builds a fresh index that holds only the live vectors, one per step. That takes
+   * as long as the first build, so the caller pauses between steps. This index can
+   * be searched meanwhile but must not change.
+   */
+  *compaction(): Generator<void, Hnsw> {
     const out = new Hnsw(this.dim, this.options)
     for (let n = 0; n < this.count; n++) {
-      if (this.deleted[n] === 0) out.add(this.externalIds[n], this.vectorOf(n))
+      if (this.deleted[n] !== 0) continue
+      out.add(this.externalIds[n], this.vectorOf(n))
+      yield
     }
     return out
   }

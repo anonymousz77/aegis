@@ -176,6 +176,30 @@ describe('SearchController', () => {
     expect(services).toHaveLength(4)
   })
 
+  it('never runs two services on one index, however fast settings change', async () => {
+    const t = setup()
+    await t.controller.open()
+    let closed: () => void = () => undefined
+    t.services[0].dispose.mockImplementation(() => new Promise<undefined>((r) => (closed = (): void => r(undefined))))
+    const restarts = [t.controller.restart(), t.controller.restart()]
+    const search = t.controller.search('x')
+    await new Promise((r) => setTimeout(r, 10))
+    expect(t.services).toHaveLength(1) // the old one is still saving
+    t.settings.exclude = ['changed']
+    closed()
+    await Promise.all([...restarts, search])
+    expect(t.services).toHaveLength(2)
+    expect(t.services[1].options.workerData.exclude).toEqual(['changed'])
+  })
+
+  it('starts nothing after it was disposed', async () => {
+    const t = setup()
+    const opening = t.controller.open()
+    await Promise.all([t.controller.dispose(), opening])
+    await t.controller.restart()
+    expect(t.services.filter((s) => s.dispose.mock.calls.length === 0)).toHaveLength(0)
+  })
+
   it('leaves the editor a core and divides workers between folders', () => {
     expect(poolSize(16, 1)).toBe(4)
     expect(poolSize(16, 3)).toBe(1)
@@ -276,6 +300,22 @@ describe('SearchViewProvider', () => {
     await send({ type: 'open', id: 4, index: 5, beside: false, keepFocus: false })
     await send({ type: 'open', id: 3, index: 0, beside: false, keepFocus: false })
     expect(window.showTextDocument).toHaveBeenCalledOnce()
+  })
+
+  it('answers a page that was reloaded and counts its searches from the start again', async () => {
+    await send({ type: 'ready' })
+    await send({ type: 'search', id: 15, query: 'before' })
+    let answer: (hits: FolderHit[]) => void = () => undefined
+    controller.search.mockImplementationOnce(() => new Promise<FolderHit[]>((r) => (answer = r)))
+    await send({ type: 'search', id: 16, query: 'slow' })
+    await send({ type: 'ready' }) // hidden and shown again
+    await send({ type: 'search', id: 1, query: 'after' })
+    expect(posted.at(-1)).toMatchObject({ type: 'results', id: 1 })
+    answer([hit('late.ts')])
+    await new Promise((r) => setImmediate(r))
+    expect(posted.at(-1)).toMatchObject({ type: 'results', id: 1 }) // the old page asked for that one
+    await send({ type: 'search', id: 2, query: 'next' })
+    expect(posted.at(-1)).toMatchObject({ type: 'results', id: 2 })
   })
 
   it('names folders only when results come from several, and reports failures in the page', async () => {

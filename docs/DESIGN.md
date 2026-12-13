@@ -257,7 +257,7 @@ masked. ADR-0012.
    ▼
  chunker (web-tree-sitter WASM, grammars from @vscode/tree-sitter-wasm)
    TS/TSX/JS, Python, Go, Java, Rust, C#, C/C++, Ruby, PHP, Bash → function / method / class chunks
-   other text → 60-line windows with 10-line overlap
+   other text → windows of at most 60 lines (10 shared with the next) and 6,000 characters
    ▼
  embed pool (N = min(4, cores-1) worker_threads; tokenizer + ORT session per worker;
    one model run per chunk, max 128 tokens; vectors L2-normalised Float32[384])
@@ -275,7 +275,17 @@ sends requests and publishes state. Nothing is loaded or indexed until the searc
 the command runs for the first time.
 
 Persistence uses write-to-temp + `rename` per file and a manifest written last, so a crash leaves
-either the old or the new index, never a mix. Index format version mismatch → rebuild.
+either the old or the new index, never a mix. Index format version mismatch → rebuild. A full build is
+saved at once. Single changes are saved together within 5 minutes and when search closes, because
+writing a large index means 250 MB; after a crash the next start reads those files again.
+
+Changes come from the file watcher, which may report only the folder that was renamed or deleted; the
+update then covers everything in it. A changed `.gitignore`, or more changes than fit on a command
+line, makes it compare the whole folder by time and size. In a folder without a repository, git is
+asked in every repository inside it, so ignored files stay out there too.
+
+Removed chunks stay in the graph as tombstones. When they are more than a fifth of it, the graph is
+built again in slices of 20 ms, between which questions are answered.
 
 The view is a sandboxed webview in the Aegis sidebar. It gets results by message and can only ask the
 host to open the n-th result of its last answer, never a path of its own.

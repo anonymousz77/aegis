@@ -30,7 +30,7 @@ export interface Chunk {
 /** Longest chunk. The embedding model reads the first 128 tokens, about 500 characters of code; the keyword index reads all of it. */
 export const MAX_CHUNK_LINES = 60
 const OVERLAP_LINES = 10
-/** Longer chunks (minified or generated lines) are cut: the model would not read the rest. */
+/** A chunk also ends here, when its lines are long. */
 export const MAX_CHUNK_CHARS = 6000
 /** One endless line must not use up the whole chunk. */
 const MAX_LINE_CHARS = 1000
@@ -182,7 +182,7 @@ export function chunkText(text: string, root: SyntaxNode | null, grammarName: st
 
   const emit = (from: number, to: number, symbol: string | null, kind: Chunk['kind']): void => {
     covered.fill(1, from, to + 1)
-    for (const [a, b] of windows(from, to)) {
+    for (const [a, b] of windows(lines, from, to)) {
       // Several definitions on one line share its text: index it once.
       const key = `${a}:${b}`
       if (emitted.has(key) || emitted.size >= MAX_CHUNKS_PER_FILE) continue
@@ -257,16 +257,23 @@ function joinLines(lines: readonly string[], from: number, to: number): string {
   return body.slice(0, MAX_CHUNK_CHARS)
 }
 
-/** Row ranges of at most MAX_CHUNK_LINES, overlapping so nothing is cut without context. */
-function* windows(from: number, to: number): Generator<[number, number]> {
-  if (to - from < MAX_CHUNK_LINES) {
-    yield [from, to]
-    return
-  }
-  for (let a = from; ; a += MAX_CHUNK_LINES - OVERLAP_LINES) {
-    const b = Math.min(to, a + MAX_CHUNK_LINES - 1)
+/**
+ * Row ranges of at most MAX_CHUNK_LINES and MAX_CHUNK_CHARS that leave no row out.
+ * They overlap, so nothing is cut without context, unless long lines ended the first one.
+ */
+function* windows(lines: readonly string[], from: number, to: number): Generator<[number, number]> {
+  for (let a = from; ; ) {
+    const last = Math.min(to, a + MAX_CHUNK_LINES - 1)
+    let b = a
+    let chars = Math.min(lines[a].length, MAX_LINE_CHARS)
+    while (b < last) {
+      chars += 1 + Math.min(lines[b + 1].length, MAX_LINE_CHARS)
+      if (chars > MAX_CHUNK_CHARS) break
+      b++
+    }
     yield [a, b]
     if (b === to) return
+    a = b === last ? b + 1 - OVERLAP_LINES : b + 1
   }
 }
 

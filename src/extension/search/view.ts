@@ -63,6 +63,8 @@ export class SearchViewProvider implements vscode.WebviewViewProvider {
   private queued: ToView[] = []
   /** The results on screen, so the page can refer to them by position. */
   private results: { id: number; hits: FolderHit[] } = { id: -1, hits: [] }
+  /** Counts page loads: VS Code throws a hidden page away, and a new one numbers its searches from the start. */
+  private page = 0
 
   constructor(
     private readonly extensionUri: vscode.Uri,
@@ -112,6 +114,8 @@ export class SearchViewProvider implements vscode.WebviewViewProvider {
     switch (m.type) {
       case 'ready':
         this.loaded = true
+        this.page++
+        this.results = { id: -1, hits: [] }
         this.postState(this.controller.state)
         for (const queued of this.queued.splice(0)) this.post(queued)
         return this.controller.open()
@@ -128,15 +132,16 @@ export class SearchViewProvider implements vscode.WebviewViewProvider {
   }
 
   private async search(id: number, query: string): Promise<void> {
+    const { page } = this
     try {
       const hits = await this.controller.search(query)
-      if (id < this.results.id) return // a newer answer is already on screen
+      if (page !== this.page || id < this.results.id) return // a newer answer is already on screen
       this.results = { id, hits }
       const several = new Set(hits.map((h) => h.folder.path)).size > 1
       this.post({ type: 'results', id, hits: hits.map((h) => toViewHit(h, several)) })
     } catch (err) {
       this.log.error('search failed', err)
-      this.post({ type: 'searchFailed', id, message: (err as Error).message })
+      if (page === this.page) this.post({ type: 'searchFailed', id, message: (err as Error).message })
     }
   }
 

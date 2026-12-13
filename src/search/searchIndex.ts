@@ -13,7 +13,7 @@ import { reciprocalRankFusion } from '../core/search/rrf'
 import { writeFileAtomic } from '../runtime/fsutil'
 
 /** Bump when the chunker, the document text, the tokens or a file format changes. */
-export const INDEX_VERSION = 1
+export const INDEX_VERSION = 2
 const MANIFEST = 'manifest.json'
 const CANDIDATES = 50
 /**
@@ -66,7 +66,7 @@ interface Manifest {
 
 export class SearchIndex {
   private vectors: Hnsw
-  private readonly keywords: Bm25Index
+  private keywords: Bm25Index
   private readonly chunks = new Map<number, ChunkRef>()
   private readonly files = new Map<string, FileRecord>()
   private nextId = 1
@@ -143,6 +143,41 @@ export class SearchIndex {
     return true
   }
 
+  /** Forgets every file. */
+  clear(): void {
+    this.vectors = new Hnsw(this.dim)
+    this.keywords = new Bm25Index()
+    this.chunks.clear()
+    this.files.clear()
+    this.dirty = true
+  }
+
+  /** True when removed chunks make up enough of the graph to slow queries down. */
+  get wantsCompaction(): boolean {
+    return this.vectors.deletedRatio > COMPACT_ABOVE
+  }
+
+  /**
+   * Rebuilds the graph without the removed chunks. Minutes of work for a large index,
+   * so it stops every `sliceMs` for `pause`, where queries get their turn; the index
+   * must not be changed until it is done. Gives up when `signal` is aborted.
+   */
+  async compact(pause: () => Promise<void>, sliceMs = 20, signal?: AbortSignal): Promise<void> {
+    const steps = this.vectors.compaction()
+    for (let started = performance.now(); ; ) {
+      const step = steps.next()
+      if (step.done) {
+        this.vectors = step.value
+        this.dirty = true
+        return
+      }
+      if (performance.now() - started < sliceMs) continue
+      await pause()
+      if (signal?.aborted) return
+      started = performance.now()
+    }
+  }
+
   search(query: string, vector: Float32Array | null, limit: number, mode: SearchMode = 'hybrid'): SearchHit[] {
     const near =
       mode === 'keyword' || !vector ? [] : this.vectors.search(vector, Math.max(CANDIDATES, limit)).filter((r) => r.score >= MIN_SIMILARITY)
@@ -180,7 +215,6 @@ export class SearchIndex {
 
   save(): void {
     if (!this.dirty && this.generation > 0) return
-    if (this.vectors.deletedRatio > COMPACT_ABOVE) this.vectors = this.vectors.compacted()
     const generation = this.generation + 1
     const names = SearchIndex.names(generation)
     fs.mkdirSync(this.dir, { recursive: true })

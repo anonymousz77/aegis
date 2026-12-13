@@ -83,7 +83,10 @@ describe('Hnsw', () => {
       return hit / 500
     }
     expect(check(ix)).toBeGreaterThanOrEqual(0.9)
-    const compact = ix.compacted()
+    const steps = ix.compaction()
+    let step = steps.next()
+    while (!step.done) step = steps.next()
+    const compact = step.value
     expect(compact.deletedRatio).toBe(0)
     expect(check(compact)).toBeGreaterThanOrEqual(0.9)
   }, 60_000)
