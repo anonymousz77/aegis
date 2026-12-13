@@ -1,6 +1,6 @@
 /**
  * Fails unless the tag, package.json, cli/package.json, action.yml and CHANGELOG.md
- * name the same version. With --notes it prints that version's changelog section.
+ * name the same version and the stage-2 model is in the repository. With --notes it prints that version's changelog section.
  *
  *   node scripts/check-version.mjs v1.2.3 [--notes]
  */
@@ -31,6 +31,9 @@ export function versionProblems(tag, root = ROOT) {
   const problems = Object.entries(found)
     .filter(([, v]) => v !== version)
     .map(([file, v]) => `${file} has version ${v ?? '(none)'}, the tag says ${version}`)
+  for (const f of ['models/stage2.onnx', 'models/stage2.meta.json']) {
+    if (!fs.existsSync(path.join(root, f))) problems.push(`${f} is missing; a release needs the stage-2 model`)
+  }
   if (!releaseNotes(read('CHANGELOG.md'), version)) problems.push(`CHANGELOG.md has no section for ${version}`)
   return problems
 }

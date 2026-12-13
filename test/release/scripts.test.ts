@@ -32,13 +32,17 @@ describe('release version check', () => {
     fs.writeFileSync(path.join(root, 'cli', 'package.json'), '{"version":"1.1.0"}')
     fs.writeFileSync(path.join(root, 'action.yml'), "inputs:\n  version:\n    description: x\n    default: '1.2.0'\n")
     fs.writeFileSync(path.join(root, 'CHANGELOG.md'), CHANGELOG)
+    fs.mkdirSync(path.join(root, 'models'))
+    for (const f of ['stage2.onnx', 'stage2.meta.json']) fs.writeFileSync(path.join(root, 'models', f), '')
     expect(versionProblems('v1.2.0', root)).toEqual(['cli/package.json has version 1.1.0, the tag says 1.2.0'])
     expect(versionProblems('v1.3.0', root)).toHaveLength(4)
+    fs.rmSync(path.join(root, 'models', 'stage2.onnx'))
+    expect(versionProblems('v1.2.0', root)).toContain('models/stage2.onnx is missing; a release needs the stage-2 model')
   })
 
   it('keeps the versions of this repository equal', () => {
     const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8')) as { version: string }
-    expect(versionProblems(`v${version}`).filter((p: string) => !p.startsWith('CHANGELOG'))).toEqual([])
+    expect(versionProblems(`v${version}`).filter((p: string) => p.includes('has version'))).toEqual([])
   })
 })
 

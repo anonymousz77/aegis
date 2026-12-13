@@ -88,6 +88,17 @@ exports.run = async () => {
   const log = fs.readFileSync(find(path.join(userData, 'logs'), 'Aegis.log'), 'utf8')
   assert.ok(!log.includes(secret), 'the log contains the secret')
   assert.equal(/WebAssembly/.test(log), !expectNative, `wrong ONNX Runtime backend for this platform:\n${log}`)
-  assert.ok(!/\[error\]/.test(log), `errors in the log:\n${log}`)
+  // A build from a checkout without the trained model says so once and keeps the stage-1
+  // decisions. Releases always have it: scripts/check-version.mjs refuses a tag without one.
+  const hasModel = fs.existsSync(path.join(extension.extensionPath, 'models', 'stage2.onnx'))
+  const errors = log.split(/\r?\n/).filter((l) => l.includes('[error]'))
+  if (hasModel) {
+    assert.deepEqual(errors, [])
+    assert.match(log, /stage-2 model ready/)
+  } else {
+    assert.equal(errors.length, 1, `errors in the log:\n${log}`)
+    assert.match(errors[0], /this build was made without a stage-2 model$/)
+  }
+  step(hasModel ? 'the stage-2 model decided' : 'no stage-2 model in this package')
   step('done')
 }
