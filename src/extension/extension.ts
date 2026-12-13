@@ -28,10 +28,11 @@ let diagnosticsProvider: SecretsDiagnosticProvider | undefined
 let stage2: Stage2Service | undefined
 let search: SearchController | undefined
 
-/** Returned from activate() so integration tests can inspect activation cost and the guard. */
+/** Returned from activate() so that the test of the installed package can look at activation cost, the guard and search. */
 export interface AegisApi {
   activationMs: number
   guard: EgressGuard
+  search: Pick<SearchController, 'search' | 'state'>
 }
 
 export function activate(context: vscode.ExtensionContext): AegisApi {
@@ -202,7 +203,7 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
 
   const activationMs = performance.now() - started
   log.info(`activated in ${activationMs.toFixed(1)} ms`)
-  return { activationMs, guard }
+  return { activationMs, guard, search }
 }
 
 export async function deactivate(): Promise<void> {
