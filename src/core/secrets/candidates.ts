@@ -1,4 +1,5 @@
 import { identifierHint, LOOK_BEHIND } from './contextFeatures'
+import { REFERENCE, URL_PASSWORD } from './rules'
 
 /**
  * Broad, recall-oriented candidate extraction for stage-2 (ADR-0001).
@@ -11,11 +12,12 @@ import { identifierHint, LOOK_BEHIND } from './contextFeatures'
  *   - `assignment`: bare right-hand side of `key = value` / `key: value`
  *   - `keyword`:    a value of any printable charset (length ≥ 8) assigned to
  *                   an identifier that names a credential (password, token, …),
- *                   the password of a `scheme://user:password@host` URL, the
+ *                   the password inside a URL, the
  *                   text of such an XML element or the value of such a flag
  *
  * A literal that mixes letters, digits and symbols like a generated key (Django's
- * SECRET_KEY) or a password is proposed whole, even without a telling identifier.
+ * SECRET_KEY) or a password (`Maple42!river`) is proposed whole, even without a
+ * telling identifier.
  * Of `name=value` inside one token only the value is proposed, and strings that
  * are public by definition (pinned commits, constants of specifications) never are.
  */
@@ -62,28 +64,35 @@ const SYMBOL = /[^A-Za-z0-9]/g
 function looksGenerated(s: string): boolean {
   if (s.length < MIN_SYMBOL_LITERAL || s.length > MAX_SYMBOL_LITERAL || !PRINTABLE.test(s)) return false
   const symbols = new Set(s.match(SYMBOL)).size
-  if ((s.length >= 40 && symbols >= 6 ? CERTAIN_CODE : CODE_LIKE).test(s)) return false
+  const keyLike = s.length >= 40 && symbols >= 6
+  if ((keyLike ? CERTAIN_CODE : CODE_LIKE).test(s)) return false
   return (
-    symbols >= 4 && /[0-9]/.test(s) && /[A-Za-z]/.test(s) && new Set(s).size >= s.length * 0.45 && !/[A-Za-z]{7}/.test(s)
+    symbols >= 4 &&
+    /[0-9]/.test(s) &&
+    /[A-Za-z]/.test(s) &&
+    new Set(s).size >= s.length * 0.45 &&
+    !(keyLike ? /[A-Za-z]{11}/ : /[A-Za-z]{7}/).test(s)
   )
 }
 
-/** True for a quoted word that meets the usual password rules: both cases, a digit and one of the usual symbols. */
+/** `react@18.2.0`, `demo@^1.0`, `user@host.example`: a package with its version, or an address. */
+const AT_ADDRESS = /^[\w./+-]+@(?:[\^~=!<>v]*\d[\w.+-]*|[\w-]+\.[\w.-]+)$/
+/** True for a word that meets the usual password rules: letters, digits and one of the usual symbols within it. */
 const looksLikePassword = (s: string): boolean =>
   s.length >= 10 &&
-  s.length < MIN_SYMBOL_LITERAL &&
+  s.length <= 24 &&
   PRINTABLE.test(s) &&
-  /[a-z]/.test(s) &&
-  /[A-Z]/.test(s) &&
+  /[A-Za-z]/.test(s) &&
   /[0-9]/.test(s) &&
   /[!@#$%^&*?~]/.test(s) &&
-  !/[(){}[\]<>\\,;:|]/.test(s) &&
-  !CODE_LIKE.test(s)
+  !/[(){}[\]<>\\,;:|/]/.test(s) &&
+  !CODE_LIKE.test(s) &&
+  !AT_ADDRESS.test(s)
 
-/** `scheme://user:password@`; group 1 is everything before the password, group 2 the password. */
-const URL_PASSWORD = /([a-z][a-z0-9+.-]{1,20}:\/\/[^\s:@/'"`]{0,64}:)([^\s@/'"`]{6,128})@/gi
-
-/** The one value on a line: a YAML list item, or all of an unquoted `KEY=value` without spaces; groups as above. */
+/**
+ * The one value on a line: a YAML list item, or all of an unquoted `KEY=value` without spaces.
+ * Group 1 is everything before the value, group 2 the value.
+ */
 const BARE_LINE = /^([ \t]*(?:-[ \t]+|(?:(?:export|ENV|ARG)[ \t]+)?[A-Za-z_][\w.-]{0,80}[ \t]*[=:][ \t]*))([^\s'"`]{16,512})[ \t]*$/gm
 /** A credential in an HTTP header; groups as above. */
 const AUTH_HEADER = /(\b(?:Bearer|Basic) +)([^\s'"`<>\\]{8,512})/g
@@ -93,18 +102,19 @@ const LETTER_AND_DIGIT = /[A-Za-z].*[0-9]|[0-9].*[A-Za-z]/
 /** Value of a command-line flag, `--password …`; groups as above. `--password=…` is an assignment. */
 const FLAG_VALUE = /(--(?<=(?:^|\s)--)[A-Za-z][\w-]{0,40}[ \t]+)([^\s'"`-][^\s'"`]{7,511})/g
 
-/** `${DB_PASSWORD}`, `$DB_PASSWORD`, `%s`, `%(password)s`, `<password>`, `{password}`: a reference, not a value. */
-const REFERENCE = /^(?:\$[{(].*|\$[A-Z_][A-Z0-9_]*|\$[a-z_]+|%[sdvq]|%\(.*\)s|%[A-Z_]+%|<.*>|\{.*\})$/
-
 /** `name=value` inside one token (`:_authToken=…` in .npmrc, `"session=…"`); group 1 is everything before the value. */
 const NAMED_VALUE = /^((?:[A-Za-z_][\w.-]*=)+)[^=]/
 /** An unquoted call such as `base64.b64decode(key`: code that yields the value, not the value. */
 const CALL = /^[A-Za-z_]\w*(?:\.\w+)+\(/
 /** A full commit hash; behind `ref:` or `git checkout` it is public by definition. */
 const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
-/** Directly before a pinned commit: `ref: <sha>`, `rev = "<sha>"`, `git checkout <sha>`, `pkg#<sha>`. */
+/**
+ * Directly before a pinned commit, on the same line: `ref: <sha>`, `rev = "<sha>"`,
+ * `git checkout <sha>`, `pkg.git#<sha>`, `uses: owner/action@<sha>`.
+ */
 export const GIT_REF =
-  /(?:\b(?:ref|rev|revision|commit|commit_?(?:id|sha|hash)|git_?(?:head|sha|ref|commit)|target_?commitish|checkout|cherry-pick|reset --hard)\b['"]?\s*(?::|=|=>)?\s*['"`]?|\.git[@#]|\/(?:commit|tree|blob)\/)$/i
+  /(?:\b(?:ref|rev|revision|commit|commit_?(?:id|sha|hash)|git_?(?:head|sha|ref|commit)|target_?commitish)\b['"]?[ \t]*(?::|=|=>)?[ \t]*['"`]?|\bgit[ \t]+(?:checkout|cherry-pick|reset[ \t]+--hard|revert|show)[ \t]+['"]?|\buses:[ \t]*['"]?[\w./-]{1,60}@|\.git[@#]|\/(?:commit|tree|blob)\/)$/i
+const GIT_REF_BEHIND = 80
 
 /** Printed in specifications and textbooks, so in use everywhere and never secret. */
 const PUBLIC_VALUES = new Set([
@@ -127,7 +137,11 @@ export function extractCandidates(text: string): Candidate[] {
   const add = (token: string, start: number, quote: QuoteKind, origin: CandidateOrigin): void => {
     if (out.length >= MAX_CANDIDATES_PER_FILE) return
     if (token.length > MAX_CANDIDATE_LENGTH || PUBLIC_VALUES.has(token)) return
-    if (COMMIT.test(token) && GIT_REF.test(text.slice(Math.max(0, start - 24), start))) return
+    if (COMMIT.test(token)) {
+      // A credential word beside it wins: `secret.revision = "…"` may hold a key.
+      const before = text.slice(Math.max(0, start - GIT_REF_BEHIND), start)
+      if (GIT_REF.test(before) && !CREDENTIAL_IDENTIFIER.test(before.slice(-24))) return
+    }
     const key = `${start}:${token.length}`
     if (seen.has(key)) return
     seen.add(key)
@@ -141,12 +155,17 @@ export function extractCandidates(text: string): Candidate[] {
     return ident !== null && CREDENTIAL_IDENTIFIER.test(ident)
   }
 
-  /** Proposes a secret-shaped token; of `name=value` only the value, unless the whole is assigned to a credential. */
+  /**
+   * Proposes a secret-shaped token. Of `name=value` only the value, unless the whole is assigned to a
+   * credential or the value is too short to be proposed without a credential name.
+   */
   const addShaped = (token: string, start: number, quote: QuoteKind, origin: CandidateOrigin): void => {
+    if (token.length > MAX_CANDIDATE_LENGTH) return
     const name = NAMED_VALUE.exec(token)?.[1] ?? ''
-    if (name === '' || (!CREDENTIAL_IDENTIFIER.test(name) && credentialContext(start))) add(token, start, quote, origin)
     const value = token.slice(name.length)
-    if (name !== '' && value.length >= MIN_CANDIDATE_LENGTH) add(value, start + name.length, quote, origin)
+    const long = value.length >= MIN_CANDIDATE_LENGTH
+    if (name === '' || (!CREDENTIAL_IDENTIFIER.test(name) && (!long || credentialContext(start)))) add(token, start, quote, origin)
+    if (name !== '' && long) add(value, start + name.length, quote, origin)
   }
 
   const stringRe = /"([^"\r\n]*)"|'([^'\r\n]*)'|`([^`\r\n]*)`/g
@@ -169,7 +188,8 @@ export function extractCandidates(text: string): Candidate[] {
     for (const p of content.matchAll(SHAPED_RUN)) addShaped(p[0], start + p.index, quote, 'string')
   }
 
-  const assignRe = /[:=][ \t]*([^\s'"`,;)}\]]+)/g
+  // Bounded, because the search goes on inside a token: an endless `a=b=a=b` would be read again from every `=`.
+  const assignRe = new RegExp(`[:=][ \\t]{0,40}([^\\s'"\`,;)}\\]]{1,${MAX_CANDIDATE_LENGTH + 1}})`, 'g')
   while ((m = assignRe.exec(text)) && out.length < MAX_CANDIDATES_PER_FILE) {
     const token = m[1]
     const start = m.index + m[0].length - token.length
@@ -179,6 +199,8 @@ export function extractCandidates(text: string): Candidate[] {
       if (NAMED_VALUE.test(token)) assignRe.lastIndex = m.index + 1
     } else if (token.length >= MIN_KEYWORD_CANDIDATE_LENGTH && PRINTABLE.test(token) && !CALL.test(token) && credentialContext(start)) {
       add(token, start, 0, 'keyword')
+    } else if (looksLikePassword(token)) {
+      add(token, start, 0, 'assignment')
     } else {
       // Not a candidate as a whole (e.g. a URL): rescan inside it so a nested
       // `?key=<token>` or `user:<password>` is still found.
@@ -191,7 +213,7 @@ export function extractCandidates(text: string): Candidate[] {
     for (const u of text.matchAll(source)) {
       const start = u.index + u[1].length
       if (/^[A-Za-z_][\w.-]*\(/.test(u[2])) continue // code, e.g. `var(--brand-1);`
-      if (looksGenerated(u[2])) add(u[2], start, 0, 'string')
+      if (looksGenerated(u[2]) || looksLikePassword(u[2])) add(u[2], start, 0, 'string')
       for (const p of u[2].matchAll(SHAPED_RUN)) {
         if (LETTER_AND_DIGIT.test(p[0])) addShaped(p[0], start + p.index, 0, 'string')
       }

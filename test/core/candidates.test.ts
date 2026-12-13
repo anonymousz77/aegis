@@ -28,12 +28,17 @@ describe('extractCandidates', () => {
     ])
   })
 
-  it('accepts short or symbol-rich values behind a credential identifier, and quoted ones that meet password rules anywhere', () => {
+  it('accepts short or symbol-rich values behind a credential identifier, and those that meet password rules anywhere', () => {
     const pw = 'Tr0ub4dor&3!'
     expect(extractCandidates(`db_password = "${pw}"`).map((x) => [x.token, x.origin])).toEqual([[pw, 'keyword']])
     expect(extractCandidates(`DB_PASSWORD=${pw}`).map((x) => [x.token, x.origin])).toEqual([[pw, 'keyword']])
     expect(extractCandidates(`greeting = "${pw}"`).map((x) => [x.token, x.origin])).toEqual([[pw, 'string']])
-    for (const text of [`GREETING=${pw}`, 'greeting = "hello w0rld!"', 'greeting = "good-morning!"']) expect(extractCandidates(text)).toEqual([])
+    expect(extractCandidates(`GREETING=${pw}`).map((x) => [x.token, x.origin])).toEqual([[pw, 'assignment']])
+    const human = ['storm', '1840', '@prairie'].join('')
+    expect(extractCandidates(`arg: ${human}`).map((x) => x.token)).toEqual([human])
+    for (const other of ['hello w0rld!', 'good-morning!', 'typescript@5.4.2', 'demo@^1.0.0', 'lib-a@>=2.3.4', 'user1@example.com', '/docs/a%20b1', 'wait(100)!']) {
+      expect(extractCandidates(`greeting = "${other}"`), other).toEqual([])
+    }
     expect(extractCandidates(`password = "short"`)).toEqual([])
   })
 
@@ -116,6 +121,16 @@ describe('names and values in one token', () => {
   })
 })
 
+describe('short values inside one token', () => {
+  const tokens = (text: string): string[] => extractCandidates(text).map((c) => c.token)
+
+  it('proposes the whole token when its value is too short to stand alone', () => {
+    const value = ['ab', 'cd1234', 'efgh'].join('')
+    expect(tokens(`"session=${value}"`)).toEqual([`session=${value}`])
+    expect(tokens(`"password=${value}"`)).toEqual([value])
+  })
+})
+
 describe('strings that are public by definition', () => {
   const sha = ['37530c08780fa6f6dbb5', '6a633de4b81169bdd174'].join('')
   const tokens = (text: string): string[] => extractCandidates(text).map((c) => c.token)
@@ -123,7 +138,15 @@ describe('strings that are public by definition', () => {
   it('does not propose a pinned commit, but does propose the same hash elsewhere', () => {
     expect(tokens(`    ref: ${sha}`)).toEqual([])
     expect(tokens(`git checkout "${sha}"`)).toEqual([])
+    expect(tokens(`git cherry-pick ${sha}`)).toEqual([])
+    expect(tokens(`- uses: actions/checkout@${sha}`)).toEqual([])
     expect(tokens(`token: ${sha}`)).toEqual([sha])
+  })
+
+  it('proposes a hash that only looks pinned', () => {
+    expect(tokens(`{"payments":{"checkout":"${sha}"}}`)).toEqual([sha])
+    expect(tokens(`secret.revision = "${sha}"`)).toEqual([sha])
+    expect(tokens(`# last commit\n"${sha}"`)).toEqual([sha])
   })
 
   it('does not propose constants from specifications', () => {

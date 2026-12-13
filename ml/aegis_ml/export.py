@@ -32,7 +32,6 @@ import numpy as np
 import onnxruntime as ort
 
 from aegis_ml.dataset import load, subset
-from aegis_ml.evaluate import git_sha
 from aegis_ml.featurize_client import OffsetMap, featurize_records, schema
 from aegis_ml.generators import FORMATS
 from aegis_ml.inject import TEMPLATES, render_template
@@ -78,6 +77,10 @@ def to_onnx(m: Calibrated, n_features: int) -> bytes:
         onx = convert_lightgbm(
             m.model, initial_types=[("input", MLFloat([None, n_features]))], zipmap=False, target_opset=15
         )
+        # The converter declares one label per run, however many rows go in; the runtime
+        # then prints a warning on every batch.
+        for output in onx.graph.output:
+            output.type.tensor_type.shape.dim[0].dim_param = "rows"
     else:
         from skl2onnx import convert_sklearn
         from skl2onnx.common.data_types import FloatTensorType
@@ -210,8 +213,8 @@ def main() -> int:
             "lofo_mean_recall": metrics["lofo_mean_recall"].get(variant),
         },
         "onnx_parity": {"rows": int(len(sample)), "max_abs_diff": float(diff.max())},
-        "git_sha": git_sha(),
-        "trained_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "evaluated_at_commit": metrics["git_sha"],
+        "exported_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
     (MODEL_DIR / "stage2.meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n")
 

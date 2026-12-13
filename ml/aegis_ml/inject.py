@@ -107,6 +107,21 @@ NEUTRAL_IDENTS = [
     "field",
     "constant",
 ]
+# A URL that carries a password is called a URL; few names say that it holds a credential.
+URL_SUFFIX = ["url", "uri", "dsn", "connection_string", "conn_str", "endpoint", "connection"]
+URL_WORDS = [
+    "database",
+    "db",
+    "redis",
+    "broker",
+    "mongo",
+    "postgres",
+    "mysql",
+    "amqp",
+    "cache",
+    "celery_broker",
+    "proxy",
+]
 PASSWORD_SUFFIX = ["password", "passwd", "pwd", "pass", "secret", "passphrase", "db_password", "admin_password"]
 
 
@@ -142,6 +157,8 @@ def make_identifier(rng: random.Random, fmt: Format, kind: str, style: str) -> s
         if rng.random() < 0.3:
             base = f"{base}{rng.randint(1, 9)}"
         return _words_to_case([base], style) if base != "DEFAULT" else base
+    if fmt.kind == "url":
+        return _words_to_case([rng.choice(URL_WORDS), rng.choice(URL_SUFFIX)], style)
     family = fmt.family if fmt.family in VENDOR_WORD else "novel"
     suffix = rng.choice(PASSWORD_SUFFIX if fmt.kind == "password" else CREDENTIAL_SUFFIX)
     words = [suffix] if rng.random() < 0.25 else [rng.choice(VENDOR_WORD[family]), suffix]

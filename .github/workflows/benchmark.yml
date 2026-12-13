@@ -21,9 +21,10 @@ jobs:
   compare:
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    env:
-      AEGIS_DATA_DIR: ${{ github.workspace }}/.data
     steps:
+      # Outside the checkout, whose ignore rules would hide part of the files from Aegis.
+      - run: echo "AEGIS_DATA_DIR=$RUNNER_TEMP/aegis-data" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4

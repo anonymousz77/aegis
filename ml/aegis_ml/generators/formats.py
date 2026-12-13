@@ -16,6 +16,7 @@ import json
 import random
 from collections.abc import Callable
 from dataclasses import dataclass
+from urllib.parse import quote
 
 from aegis_ml.generators.primitives import (
     ALNUM,
@@ -509,11 +510,15 @@ def _pw_strong(rng: random.Random) -> str:
     return rand(rng, alphabet, rng.randint(10, 24))
 
 
-@fmt("password_human", "generic", kind="password", note="word + digits + symbol, low entropy")
-def _pw_human(rng: random.Random) -> str:
+def _pw_human_value(rng: random.Random) -> str:
     w = rng.choice(_WORDS)
     w = w.capitalize() if rng.random() < 0.6 else w
     return w + str(rng.randint(1, 9999)) + rng.choice(["!", "@", "#", "$", "", "?", "*"]) + rng.choice(_WORDS)
+
+
+@fmt("password_human", "generic", kind="password", note="word + digits + symbol, low entropy")
+def _pw_human(rng: random.Random) -> str:
+    return _pw_human_value(rng)
 
 
 @fmt("passphrase", "generic", kind="password")
@@ -561,16 +566,58 @@ def _basic(rng: random.Random) -> str:
     return b64(f"{user}:{pw}".encode())
 
 
-@fmt("database_url_password", "generic", note="secret span = the password inside a connection URL")
+# Symbols that may stand in the password of a URL as they are; others are percent-encoded.
+_URL_SAFE = "!$&*+=-_.~"
+_URL_HOSTS = ["db", "prod-db", "cache", "mq", "pg", "mongo", "redis", "broker", "ftp", "proxy"]
+_URL_DOMAINS = [".internal", ".rds.amazonaws.com", ".cluster.local", ".acme.io", ".corp.net", ".svc", "-1.prod", ""]
+_URL_LOCAL_HOSTS = ["localhost", "127.0.0.1", "0.0.0.0", "db", "host.docker.internal"]
+_URL_TAILS = {
+    "postgres": [":5432/app", "/app?sslmode=require", "/main"],
+    "postgresql": [":5432/app", "/orders", ":5433/main?sslmode=disable"],
+    "postgresql+psycopg2": [":5432/app", "/main"],
+    "mysql": [":3306/main", "/shop?charset=utf8mb4"],
+    "mysql+pymysql": [":3306/main", "/shop"],
+    "mariadb": [":3306/main"],
+    "mongodb": [":27017/admin", "/app?authSource=admin"],
+    "mongodb+srv": ["/admin?retryWrites=true", "/app"],
+    "redis": [":6379/0", "/1", ""],
+    "rediss": [":6380/0", ""],
+    "amqp": [":5672/", "/vhost", ""],
+    "amqps": [":5671/", "/vhost"],
+    "https": ["/simple/", "/repo.git", "/api/v1", ""],
+    "http": [":3128", ":9200", ""],
+    "ftp": ["/backup", ""],
+    "smtp": [":587", ":25"],
+    "sftp": [":22/upload", ""],
+}
+
+
+def _url_password(rng: random.Random) -> str:
+    r = rng.random()
+    if r < 0.55:
+        return rand(rng, ALNUM, rng.randint(10, 28))
+    if r < 0.70:
+        return rand(rng, ALNUM + _URL_SAFE, rng.randint(10, 24))
+    if r < 0.80:
+        return rand(rng, HEX_LOWER, rng.choice([16, 24, 32, 40]))
+    pw = _pw_human_value(rng) if r < 0.95 else rand(rng, ALNUM + "!@#%^&*", rng.randint(10, 20))
+    return quote(pw, safe=_URL_SAFE)
+
+
+@fmt("database_url_password", "generic", kind="url", note="secret span = the password inside a connection URL")
 def _db_url(rng: random.Random) -> Secret:
-    scheme = rng.choice(["postgres", "postgresql", "mysql", "mongodb+srv", "redis", "amqp"])
-    user = rng.choice(["app", "admin", "svc", "api", "root", "deploy", rng.choice(_WORDS)])
-    pw = rand(rng, ALNUM, rng.randint(12, 28))
-    host = rng.choice(["db", "prod-db", "cache", "mq", rng.choice(_WORDS)]) + rng.choice(
-        [".internal", ".example.net", ".rds.amazonaws.com", ".cluster.local", ""]
+    # Databases and queues most of the time, other services with a login in the URL now and then.
+    scheme = rng.choice(
+        [s for s in _URL_TAILS for _ in range(1 if s in ("https", "http", "ftp", "smtp", "sftp") else 2)]
     )
-    tail = rng.choice([":5432/app", ":3306/main", "/prod", ":6379/0", ":5672/", "/admin?retryWrites=true"])
-    return _span(f"{scheme}://{user}:", pw, f"@{host}{tail}")
+    user = rng.choice(["app", "admin", "svc", "api", "root", "deploy", "postgres", "", rng.choice(_WORDS)])
+    if scheme not in ("redis", "rediss") and not user:
+        user = "service_" + rng.choice(_WORDS)
+    if rng.random() < 0.15:
+        host = rng.choice(_URL_LOCAL_HOSTS)
+    else:
+        host = rng.choice([*_URL_HOSTS, rng.choice(_WORDS)]) + rng.choice(_URL_DOMAINS)
+    return _span(f"{scheme}://{user}:", _url_password(rng), f"@{host}{rng.choice(_URL_TAILS[scheme])}")
 
 
 FORMATS_BY_NAME = {f.name: f for f in FORMATS}

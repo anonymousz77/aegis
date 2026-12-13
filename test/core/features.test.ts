@@ -12,7 +12,7 @@ function features(text: string, path = '/repo/src/app.ts'): number[][] {
 describe('stage-2 features', () => {
   it('has a fixed, unique, ordered schema', () => {
     expect(new Set(FEATURE_NAMES).size).toBe(FEATURE_COUNT)
-    expect(tokenFeatures('abc').length + 35).toBe(FEATURE_COUNT)
+    expect(tokenFeatures('abc').length + 39).toBe(FEATURE_COUNT)
   })
 
   it('token shape: hex hash, uuid, jwt, version, path, placeholder', () => {
@@ -131,6 +131,51 @@ describe('stage-2 features', () => {
     expect(features(`# the answer\nvalue = "${tok}"`)[0][idx('near_credential_kw')]).toBe(0)
     expect(features(`"${tok}"`, '/r/__snapshots__/a.test.ts.snap')[0][idx('path_data')]).toBe(1)
     expect(features(`"${tok}"`, '/r/src/a.ts')[0][idx('path_data')]).toBe(0)
+  })
+
+  it('context v7: passwords in URLs', () => {
+    const url = (user: string, password: string, host: string): number[] => {
+      const text = `DATABASE_URL=postgres://${user}:${password}@${host}/app`
+      const candidates = extractCandidates(text)
+      return featurize(text, '/repo/.env', candidates)[candidates.findIndex((c) => c.token === password)]
+    }
+    const strong = ['k7Qz9', 'mB2xV', 'c4Lt8'].join('')
+    const real = url('app', strong, 'db.acme.io:5432')
+    expect(real[idx('in_url_password')]).toBe(1)
+    expect(real[idx('url_host_local')]).toBe(0)
+    expect(real[idx('url_password_is_user')]).toBe(0)
+    expect(real[idx('default_password')]).toBe(0)
+    for (const host of ['localhost', 'localhost:5432', '127.0.0.1:3306', '[::1]:6379', 'host', 'hostname:21', 'example.com', 'db.example.org', 'my-server', 'a.test:80']) {
+      expect(url('app', strong, host)[idx('url_host_local')], host).toBe(1)
+    }
+    for (const host of ['db', 'example.com.acme.io', 'localhost.acme.io', 'testing.acme.io', 'hosted.io']) {
+      expect(url('app', strong, host)[idx('url_host_local')], host).toBe(0)
+    }
+    expect(url('postgres', 'Postgres', 'db')[idx('url_password_is_user')]).toBe(1)
+    expect(features(`const apiKey = "${strong}${strong}"`)[0][idx('in_url_password')]).toBe(0)
+  })
+
+  it('recognises the passwords of examples and default installations', () => {
+    for (const word of ['password', 'Password123!', 'p@ssw0rd', 'passw0rd', 'secret', 's3cr3t', 'changeme', 'admin123', 'root', 'test-password', 'mysecretpassword', 'postgres', 'guest', 'letmein!', 'foobar']) {
+      expect(tokenAt(word), word).toBe(1)
+    }
+    for (const word of ['Sunset42!river', 'k7Qz9mB2xVc4', 'administration', 'secretary-general', 'rooted', 'passenger1']) {
+      expect(tokenAt(word), word).toBe(0)
+    }
+    function tokenAt(password: string): number {
+      const text = password.includes('@') ? `password = "${password}"` : `url = "redis://x:${password}@cache"`
+      const candidates = extractCandidates(text)
+      return featurize(text, '/a.ts', candidates)[candidates.findIndex((c) => c.token === password)][idx('default_password')]
+    }
+  })
+
+  it('looks at a bounded part of very long lines, whatever surrounds it', () => {
+    const tok = 'Zm9vYmFyYmF6cXV4cXV1eA'
+    const far = 'x;'.repeat(1000)
+    const [near, distant] = [features(`expect;y("${tok}")${far}`), features(`expect;${far}y("${tok}")`)].map((r) => r[r.length - 1])
+    expect(near[idx('line_assert_kw')]).toBe(1)
+    expect(distant[idx('line_assert_kw')]).toBe(0)
+    expect(distant[idx('line_len_log2')]).toBeGreaterThan(10)
   })
 
   it('values have at most six decimals, exactly as the training data stores them', () => {

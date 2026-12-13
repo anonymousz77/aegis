@@ -17,6 +17,7 @@ from aegis_ml.inject import (
     choose_ident_kind,
     host_path_is_test,
     insert_into_file,
+    make_identifier,
     render_template,
     snippet,
 )
@@ -82,6 +83,13 @@ def test_identifier_mix_matches_the_design() -> None:
     counts = Counter(choose_ident_kind(rng) for _ in range(20000))
     for kind, p in IDENT_MIX:
         assert abs(counts[kind] / 20000 - p) < 0.015
+
+
+def test_urls_get_the_names_that_urls_have() -> None:
+    url = FORMATS_BY_NAME["database_url_password"]
+    names = {make_identifier(random.Random(i), url, "credential", "upper_snake") for i in range(300)}
+    assert {"DATABASE_URL", "REDIS_URL"} <= names
+    assert not any("PASSWORD" in n for n in names)
 
 
 def test_case_conversion() -> None:

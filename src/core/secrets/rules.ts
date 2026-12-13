@@ -8,10 +8,19 @@ export interface SecretRule {
   source: string
 }
 
-// Regexes are gitleaks' / detect-secrets' actual published patterns, verified
-// against their repos at plan time — not reconstructed from memory. A few
-// patterns had a trailing terminator-consuming group converted to a
-// lookahead so the reported span is exactly the key, not key+quote.
+/**
+ * A password inside a URL. Group 1 is everything before it, from `://` on; group 2
+ * is the password. Both parts are bounded and exclude their own delimiter: the
+ * pattern this one replaced took 45 seconds for 10 KB of `://a:`.
+ */
+export const URL_PASSWORD = /(:\/\/[^\s:@/?#'"`<>\\]{0,64}:)([^\s@/'"`<>\\]{1,128})@/g
+/** The rule whose matches have no format of their own: with the model present, the model decides. */
+export const URL_PASSWORD_RULE = 'generic-uri-credential'
+
+// Regexes are gitleaks' actual published patterns, verified against the repo at
+// plan time — not reconstructed from memory. A few patterns had a trailing
+// terminator-consuming group converted to a lookahead so the reported span is
+// exactly the key, not key+quote.
 export const SECRET_RULES: SecretRule[] = [
   {
     id: 'aws-access-token',
@@ -114,13 +123,16 @@ export const SECRET_RULES: SecretRule[] = [
     source: 'gitleaks gitleaks.toml → private-key, verbatim (inline (?i) converted to the i flag)',
   },
   {
-    id: 'generic-uri-credential',
+    id: URL_PASSWORD_RULE,
     vendor: 'URI with embedded Basic-Auth credential',
-    regex: /:\/\/[^{}\s]+:([^{}\s]+)@/g,
+    regex: URL_PASSWORD,
     baseSeverity: 'high',
-    source: 'detect-secrets basic_auth.py BasicAuthDetector, verbatim',
+    source: 'own pattern, after BasicAuthDetector of detect-secrets',
   },
 ]
+
+/** `${DB_PASSWORD}`, `$DB_PASSWORD`, `%s`, `%(password)s`, `<password>`, `{password}`: a reference, not a value. */
+export const REFERENCE = /^(?:\$[{(].*|\$[A-Z_][A-Z0-9_]*|\$[a-z_]+|%[sdvq]|%\(.*\)s|%[A-Z_]+%|<.*>|\{.*\})$/
 
 /** Password placeholders that make a generic-uri-credential match a non-issue. */
 export const URI_PASSWORD_STOPLIST = new Set([
@@ -135,8 +147,7 @@ export const URI_PASSWORD_STOPLIST = new Set([
 
 export function isPlaceholderPassword(password: string): boolean {
   if (URI_PASSWORD_STOPLIST.has(password.toLowerCase())) return true
-  // Env-var interpolation ($VAR) or template placeholder (<...>) — not a literal credential.
-  return /^[$<]/.test(password)
+  return REFERENCE.test(password)
 }
 
 // Built from parts rather than as contiguous literals: these are AWS's and

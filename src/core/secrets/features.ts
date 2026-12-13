@@ -13,7 +13,7 @@ import { shannonEntropy } from './entropy'
  * Every feature is provider-agnostic: none encodes a vendor prefix or which
  * rule matched, so the classifier can generalise to unseen providers (G2).
  */
-export const FEATURE_SCHEMA_VERSION = 6
+export const FEATURE_SCHEMA_VERSION = 7
 
 export const FEATURE_NAMES = [
   // token shape
@@ -91,6 +91,11 @@ export const FEATURE_NAMES = [
   'path_data',
   // context added in schema v4
   'git_ref_ctx',
+  // schema v7: passwords in URLs are the model's decision
+  'in_url_password',
+  'url_host_local',
+  'url_password_is_user',
+  'default_password',
 ] as const
 
 export type FeatureName = (typeof FEATURE_NAMES)[number]
@@ -116,6 +121,15 @@ const DATA_EXT = new Set(['.snap', '.svg', '.csv', '.tsv', '.map', '.har', '.ipy
 const LINE_BENIGN = /(integrity|sha\d+|sha-\d+|hash|checksum|digest|resolved|version|commit|uuid|guid|etag|fingerprint)/i
 const PLACEHOLDER =
   /(x{4,}|\*{3,}|your[-_ ]?|example|sample|dummy|placeholder|changeme|change[-_]me|replace[-_]?me|insert[-_]|redacted|<[^>]*>|\$\{[^}]*\}|\{\{[^}]*\}\}|%\([^)]*\)s|^\$[A-Z_]+$|0{8,}|1234567)/i
+
+/** `://user:` directly before a token that an `@` follows; group 1 is the user. */
+const URL_USER = /:\/\/([^\s:@/?#'"`<>\\]{0,64}):$/
+/** Hosts that only exist in examples or on the developer's own machine. */
+const LOCAL_HOST =
+  /^(?:localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1?\]|(?:my|your|some)?-?(?:host|hostname|server|domain|ip|address)\d*|(?:[\w-]+\.)*(?:example|test|invalid|localhost|foo|bar)(?:\.(?:com|org|net|dev|io))?)(?![\w.-])/i
+/** Passwords of examples and default installations, whatever number or mark follows. */
+const DEFAULT_PASSWORD =
+  /^(?:my|your|the|some|db|super|test)?[-_]?(?:p[a@][s$][s$](?:w[o0]?r?d|phrase)?|pwd|s[e3]cr[e3]t|admin|administrator|root|user(?:name)?|guest|test(?:ing)?|demo|default|postgres|mysql|redis|mongo|rabbitmq|changeme|change[-_]?it|letmein|qwerty|welcome|foo(?:bar)?|bar|baz|abc|token|hunter)[-_]?(?:p[a@][s$][s$](?:w[o0]?r?d)?|pwd|s[e3]cr[e3]t|key)?[\d!@#$*?.]{0,6}$/i
 
 const LOCKFILE_NAMES = new Set([
   'package-lock.json',
@@ -425,6 +439,12 @@ function buildLineIndex(text: string): LineIndex {
   return { starts }
 }
 
+/** How much of a line is looked at on each side of a token; minified files have a single line. */
+const LINE_WINDOW = 400
+
+const lineEnd = (text: string, index: LineIndex, line: number): number =>
+  line + 1 < index.starts.length ? index.starts[line + 1] - 1 : text.length
+
 function lineNumberAt(index: LineIndex, offset: number): number {
   let lo = 0
   let hi = index.starts.length - 1
@@ -437,9 +457,7 @@ function lineNumberAt(index: LineIndex, offset: number): number {
 }
 
 function lineText(text: string, index: LineIndex, line: number): string {
-  const start = index.starts[line]
-  const end = line + 1 < index.starts.length ? index.starts[line + 1] - 1 : text.length
-  return text.slice(start, end)
+  return text.slice(index.starts[line], lineEnd(text, index, line))
 }
 
 /**
@@ -477,13 +495,15 @@ export function featurize(text: string, filePath: string, candidates: readonly C
   const pem = pemBlocks(text)
 
   return candidates.map((c, i) => {
-    const line = lineText(text, index, lines[i])
     const lineStart = index.starts[lines[i]]
-    const col = c.start - lineStart
+    const lineLength = lineEnd(text, index, lines[i]) - lineStart
+    const from = Math.max(lineStart, c.start - LINE_WINDOW)
+    const line = text.slice(from, Math.min(lineStart + lineLength, c.end + LINE_WINDOW))
+    const col = c.start - from
     const lineWithoutToken = line.slice(0, col) + line.slice(col + c.token.length)
     const ident = identifierHint(text, c.start)
     const before = text.slice(Math.max(0, c.start - 80), c.start)
-    const urlSpans = [...line.matchAll(/[a-z][a-z0-9+.-]*:\/\/[^\s'"`<>]+/gi)]
+    const urlSpans = [...line.matchAll(/[a-z][a-z0-9+.-]{0,20}:\/\/[^\s'"`<>]+/gi)]
     const inUrl = urlSpans.some((u) => u.index !== undefined && col >= u.index && col < u.index + u[0].length)
 
     const sameShape = shapes.get(shapeKey(c.token)) ?? 1
@@ -493,6 +513,8 @@ export function featurize(text: string, filePath: string, candidates: readonly C
       '\n' +
       (lines[i] + 1 < index.starts.length ? lineText(text, index, lines[i] + 1).slice(0, 300) : '')
 
+    const urlUser = text[c.end] === '@' ? URL_USER.exec(before)?.[1] : undefined
+
     const context = [
       ident ? 1 : 0,
       ident && CREDENTIAL_IDENTIFIER.test(ident) ? 1 : 0,
@@ -500,21 +522,21 @@ export function featurize(text: string, filePath: string, candidates: readonly C
       ident && DOWNGRADE_KEYWORDS.some((k) => ident.toLowerCase().includes(k)) ? 1 : 0,
       LINE_CREDENTIAL.test(lineWithoutToken) ? 1 : 0,
       LINE_BENIGN.test(lineWithoutToken) ? 1 : 0,
-      isCommentLine(line) ? 1 : 0,
+      isCommentLine(text.slice(lineStart, Math.min(lineStart + LINE_WINDOW, lineStart + lineLength))) ? 1 : 0,
       inUrl ? 1 : 0,
       pf.test,
       pf.lockfile,
       pf.docs,
       pf.config,
       pf.env,
-      pf.minified || line.length > 500 ? 1 : 0,
+      pf.minified || lineLength > 500 ? 1 : 0,
       pf.source,
       /(sha(1|256|384|512)-|md5-|h1:|sha(1|256)?:)$/i.test(before) || /^(sha(1|256|384|512)|md5)-/i.test(c.token) ? 1 : 0,
       /;base64,[A-Za-z0-9+/=]*$/.test(before) ? 1 : 0,
       c.quote,
       c.origin === 'keyword' ? 1 : 0,
       c.origin === 'assignment' ? 1 : 0,
-      Math.log2(line.length + 1),
+      Math.log2(lineLength + 1),
       perLine.get(lines[i]) ?? 1,
       Math.min(MAX_TOKEN_REPEATS, repeats.get(c.token) ?? 1),
       Math.log2(sameShape),
@@ -529,6 +551,10 @@ export function featurize(text: string, filePath: string, candidates: readonly C
       NEAR_CREDENTIAL.test(neighbours) ? 1 : 0,
       pf.data,
       GIT_REF.test(before) ? 1 : 0,
+      urlUser !== undefined ? 1 : 0,
+      urlUser !== undefined && LOCAL_HOST.test(text.slice(c.end + 1, c.end + 81)) ? 1 : 0,
+      urlUser !== undefined && urlUser.toLowerCase() === c.token.toLowerCase() ? 1 : 0,
+      DEFAULT_PASSWORD.test(c.token) ? 1 : 0,
     ]
     return [...tokenFeatures(c.token), ...context].map(sixDecimals)
   })

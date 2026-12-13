@@ -7,8 +7,9 @@
 #
 # Test-set hygiene: a test repository serves one final run. After the first
 # iteration its false positives were analysed; after the second its results were
-# known. Each time the used test repositories moved to train / val and new ones
-# were added, whose files are never inspected before the next final evaluation.
+# known; after the third its files were used in the first scanner comparison. Each
+# time the used test repositories moved to train / val and new ones were added,
+# whose files are never inspected before the next final evaluation.
 repos:
   # --- train
   - {name: expressjs/express, split: train}
@@ -58,6 +59,16 @@ repos:
   - {name: google/guava, split: train}
   - {name: heartcombo/devise, split: train}
   - {name: Alamofire/Alamofire, split: train}
+  - {name: ReactiveX/RxSwift, split: train}
+  - {name: FluentValidation/FluentValidation, split: train}
+  - {name: pytest-dev/pytest, split: train}
+  - {name: encode/starlette, split: train}
+  - {name: apache/commons-lang, split: train}
+  - {name: square/leakcanary, split: train}
+  - {name: ruby-grape/grape, split: train}
+  - {name: koajs/koa, split: train}
+  - {name: go-gitea/gitea, split: train}
+  - {name: phoenixframework/phoenix, split: train}
   # --- val
   - {name: tailwindlabs/tailwindcss, split: val}
   - {name: vuejs/core, split: val}
@@ -81,19 +92,24 @@ repos:
   - {name: guzzle/guzzle, split: val}
   - {name: App-vNext/Polly, split: val}
   - {name: prometheus-community/helm-charts, split: val}
-  # --- test (added for the third iteration; never inspected before the final run)
-  - {name: ReactiveX/RxSwift, split: test}
-  - {name: FluentValidation/FluentValidation, split: test}
-  - {name: tokio-rs/axum, split: test}
-  - {name: pytest-dev/pytest, split: test}
-  - {name: encode/starlette, split: test}
-  - {name: gofiber/fiber, split: test}
-  - {name: apache/commons-lang, split: test}
-  - {name: square/leakcanary, split: test}
-  - {name: slimphp/Slim, split: test}
-  - {name: ruby-grape/grape, split: test}
-  - {name: TanStack/query, split: test}
-  - {name: koajs/koa, split: test}
-  - {name: grafana/helm-charts, split: test}
-  - {name: go-gitea/gitea, split: test}
-  - {name: phoenixframework/phoenix, split: test}
+  - {name: tokio-rs/axum, split: val}
+  - {name: gofiber/fiber, split: val}
+  - {name: slimphp/Slim, split: val}
+  - {name: TanStack/query, split: val}
+  - {name: grafana/helm-charts, split: val}
+  # --- test (added for the fourth iteration; never inspected before the final run)
+  - {name: pallets/click, split: test}
+  - {name: tornadoweb/tornado, split: test}
+  - {name: psf/black, split: test}
+  - {name: nodejs/undici, split: test}
+  - {name: reduxjs/redux-toolkit, split: test}
+  - {name: argoproj/argo-cd, split: test}
+  - {name: go-gorm/gorm, split: test}
+  - {name: kubernetes-sigs/kustomize, split: test}
+  - {name: spring-projects/spring-boot, split: test}
+  - {name: InsertKoinIO/koin, split: test}
+  - {name: launchbadge/sqlx, split: test}
+  - {name: fastlane/fastlane, split: test}
+  - {name: composer/composer, split: test}
+  - {name: NLog/NLog, split: test}
+  - {name: apple/swift-nio, split: test}

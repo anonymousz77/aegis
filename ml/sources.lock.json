@@ -25,6 +25,13 @@
     "commit": "5903fa65863ec66dabf10646b9c09b33130a03e8",
     "license": "Apache-2.0",
     "license_file": "License.txt",
+    "split": "train"
+  },
+  {
+    "name": "InsertKoinIO/koin",
+    "commit": "3f7ae497c8c614ea6ab57e2d10f03230b27351dc",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE",
     "split": "test"
   },
   {
@@ -35,18 +42,25 @@
     "split": "train"
   },
   {
+    "name": "NLog/NLog",
+    "commit": "fac0b916073a5f6efa199558ca1b170d2f1ebd15",
+    "license": "BSD-3-Clause",
+    "license_file": "LICENSE.txt",
+    "split": "test"
+  },
+  {
     "name": "ReactiveX/RxSwift",
     "commit": "3e33f90c1bcd3cdea25bdb49bd4a594a50c3ab84",
     "license": "MIT",
     "license_file": "LICENSE.md",
-    "split": "test"
+    "split": "train"
   },
   {
     "name": "TanStack/query",
     "commit": "56db3b870cb63519e3adb17dadbdaeba9bbe2ebb",
     "license": "MIT",
     "license_file": "LICENSE",
-    "split": "test"
+    "split": "val"
   },
   {
     "name": "TryGhost/Ghost",
@@ -74,6 +88,20 @@
     "commit": "9642c93f4bc74afbb73284c727eda244e13553b9",
     "license": "Apache-2.0",
     "license_file": "LICENSE.txt",
+    "split": "train"
+  },
+  {
+    "name": "apple/swift-nio",
+    "commit": "e2f141b57716e2d6204cbd2348754b39ae156a85",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE.txt",
+    "split": "test"
+  },
+  {
+    "name": "argoproj/argo-cd",
+    "commit": "d3d3ae7c4ee61c2de91e132a70cd5c431b49321b",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE",
     "split": "test"
   },
   {
@@ -98,6 +126,13 @@
     "split": "train"
   },
   {
+    "name": "composer/composer",
+    "commit": "85321667f66ea468c943928cc05b5c7851c437d2",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "test"
+  },
+  {
     "name": "django/django",
     "commit": "f608b2407eb85b6874ba1b80c7fd4967bfef8164",
     "license": "BSD-3-Clause",
@@ -116,7 +151,7 @@
     "commit": "3b1f01ec1e1900837158b08651377a41d25e9817",
     "license": "BSD-3-Clause",
     "license_file": "LICENSE.md",
-    "split": "test"
+    "split": "train"
   },
   {
     "name": "etcd-io/etcd",
@@ -161,6 +196,13 @@
     "split": "val"
   },
   {
+    "name": "fastlane/fastlane",
+    "commit": "829cc2def8c4a52de050a46159e2d7f179c52074",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "test"
+  },
+  {
     "name": "gin-gonic/gin",
     "commit": "eb4d4b52e5a0cf794e915ac2a62f0b0e3c631fa8",
     "license": "MIT",
@@ -179,6 +221,13 @@
     "commit": "c6e1a45dd2c1d8be9100786c38b7d38e002e2a95",
     "license": "MIT",
     "license_file": "LICENSE",
+    "split": "train"
+  },
+  {
+    "name": "go-gorm/gorm",
+    "commit": "ead4e04ba7c6a49654649131e587133b1d9f3eca",
+    "license": "MIT",
+    "license_file": "LICENSE",
     "split": "test"
   },
   {
@@ -186,7 +235,7 @@
     "commit": "937950a26cdf05669fee8eb4e87d7d8c40de4728",
     "license": "MIT",
     "license_file": "LICENSE",
-    "split": "test"
+    "split": "val"
   },
   {
     "name": "gohugoio/hugo",
@@ -214,7 +263,7 @@
     "commit": "29fb9c2a883bea6526684fdc1a3bb7e385fba790",
     "license": "Apache-2.0",
     "license_file": "LICENSE",
-    "split": "test"
+    "split": "val"
   },
   {
     "name": "guzzle/guzzle",
@@ -249,7 +298,7 @@
     "commit": "0fdc58f62c9d060d62bcc965741811ca018cf12a",
     "license": "MIT",
     "license_file": "LICENSE",
-    "split": "test"
+    "split": "train"
   },
   {
     "name": "ktorio/ktor",
@@ -257,6 +306,13 @@
     "license": "Apache-2.0",
     "license_file": "LICENSE",
     "split": "val"
+  },
+  {
+    "name": "kubernetes-sigs/kustomize",
+    "commit": "046e4a1610746b2c8223985b1190463f56c9f2f7",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE",
+    "split": "test"
   },
   {
     "name": "kubernetes/examples",
@@ -278,6 +334,13 @@
     "license": "MIT",
     "license_file": "LICENSE.md",
     "split": "train"
+  },
+  {
+    "name": "launchbadge/sqlx",
+    "commit": "8d44fea7e6dc80c91b4b7811f269bd38818b19e3",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE-MIT",
+    "split": "test"
   },
   {
     "name": "locustio/locust",
@@ -315,6 +378,20 @@
     "split": "train"
   },
   {
+    "name": "nodejs/undici",
+    "commit": "2d940c44f65d9a840bb4d58cd57195b08a79df3f",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "test"
+  },
+  {
+    "name": "pallets/click",
+    "commit": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+    "license": "BSD-3-Clause",
+    "license_file": "LICENSE.txt",
+    "split": "test"
+  },
+  {
     "name": "pallets/flask",
     "commit": "49943b5a94413a530761350f04e896f76e8d620e",
     "license": "BSD-3-Clause",
@@ -333,7 +410,7 @@
     "commit": "b962e71f36a160fc6312781a15db541bbaf43e83",
     "license": "MIT",
     "license_file": "LICENSE.md",
-    "split": "test"
+    "split": "train"
   },
   {
     "name": "prettier/prettier",
@@ -355,6 +432,13 @@
     "license": "Apache-2.0",
     "license_file": "LICENSE",
     "split": "train"
+  },
+  {
+    "name": "psf/black",
+    "commit": "6afc958c2591bde57e9ff1c10896e8e2ff5b0dd1",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "test"
   },
   {
     "name": "psf/requests",
@@ -382,7 +466,7 @@
     "commit": "31c93e405dc606df16555c12e75f86052e58a2ec",
     "license": "MIT",
     "license_file": "LICENSE",
-    "split": "test"
+    "split": "train"
   },
   {
     "name": "python-poetry/poetry",
@@ -399,6 +483,13 @@
     "split": "train"
   },
   {
+    "name": "reduxjs/redux-toolkit",
+    "commit": "53d701b699b402b5baf1bae740f7c5c82a48f171",
+    "license": "MIT",
+    "license_file": "LICENSE",
+    "split": "test"
+  },
+  {
     "name": "remix-run/react-router",
     "commit": "954972db6b9c329b705e49d0f178470383a45cdf",
     "license": "MIT",
@@ -410,7 +501,7 @@
     "commit": "eb99d42a762205682639431917b2e944481ae1bb",
     "license": "MIT",
     "license_file": "LICENSE",
-    "split": "test"
+    "split": "train"
   },
   {
     "name": "scrapy/scrapy",
@@ -452,7 +543,7 @@
     "commit": "a5deedcc6f62536ea7d0e4a0eca4311e3065091d",
     "license": "MIT",
     "license_file": "LICENSE.md",
-    "split": "test"
+    "split": "val"
   },
   {
     "name": "socketio/socket.io",
@@ -467,6 +558,13 @@
     "license": "Apache-2.0",
     "license_file": "LICENSE.txt",
     "split": "val"
+  },
+  {
+    "name": "spring-projects/spring-boot",
+    "commit": "b74f37dd28c8916764d16fb024d4eb8344d2a075",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE",
+    "split": "test"
   },
   {
     "name": "spring-projects/spring-petclinic",
@@ -487,7 +585,7 @@
     "commit": "7534888044a4acff60a220f5ab951df7b77ca769",
     "license": "Apache-2.0",
     "license_file": "LICENSE.txt",
-    "split": "test"
+    "split": "train"
   },
   {
     "name": "square/okhttp",
@@ -529,7 +627,7 @@
     "commit": "7b4c83c96fd596f61ca787d0b64cc79b542b5b59",
     "license": "MIT",
     "license_file": "LICENSE",
-    "split": "test"
+    "split": "val"
   },
   {
     "name": "tokio-rs/tokio",
@@ -537,6 +635,13 @@
     "license": "MIT",
     "license_file": "LICENSE",
     "split": "train"
+  },
+  {
+    "name": "tornadoweb/tornado",
+    "commit": "3e051be75c64f2cb4610d9cb20a06f10609a3446",
+    "license": "Apache-2.0",
+    "license_file": "LICENSE",
+    "split": "test"
   },
   {
     "name": "traefik/traefik",

@@ -10,7 +10,7 @@ import {
   type Finding,
   type ScanOptions,
 } from './pipeline'
-import type { Severity } from './rules'
+import { URL_PASSWORD_RULE, type Severity } from './rules'
 
 /**
  * Stage-2 decision logic (ADR-0001), independent of any inference runtime:
@@ -18,6 +18,8 @@ import type { Severity } from './rules'
  *   - vendor-rule hits are always reported; the model only annotates them with
  *     a probability and may lower severity by one step when it is very sure
  *     the hit is benign (p < 0.05) *and* a context signal agrees;
+ *   - a password inside a URL has no format of its own, so that rule only points
+ *     at it and the model decides, as for every other candidate;
  *   - every other candidate is reported only if its calibrated probability is
  *     ≥ τ, as `high` when p ≥ τ_high and `medium` otherwise;
  *   - without a model (disabled, failed to load) the stage-1 entropy gate is used.
@@ -167,12 +169,21 @@ export function decide(
   const out: Finding[] = []
 
   for (const rf of ruleFindings) {
+    // Of `://user:password@` only the password counts; a long user name is a candidate of its own.
+    const from = rf.ruleId === URL_PASSWORD_RULE ? text.indexOf(':', rf.startOffset + 3) + 1 : rf.startOffset
     let p: number | undefined
     for (const c of scored) {
-      if (overlaps(c.start, c.end, rf.startOffset, rf.endOffset)) p = Math.max(p ?? 0, c.probability)
+      if (overlaps(c.start, c.end, from, rf.endOffset)) p = Math.max(p ?? 0, c.probability)
     }
     const finding: Finding = { ...rf, signals: [...rf.signals], source: 'rule' }
-    if (p !== undefined) {
+    if (rf.ruleId === URL_PASSWORD_RULE) {
+      // Not scored: a reference such as `$DB_PASSWORD`, or a file with too many candidates.
+      if (p === undefined ? rf.signals.includes('placeholder_password') : p < meta.threshold) continue
+      if (p !== undefined) {
+        finding.probability = p
+        if (!rf.signals.includes('known_example_value')) finding.severity = p >= meta.threshold_high ? 'high' : 'medium'
+      }
+    } else if (p !== undefined) {
       finding.probability = p
       if (p < RULE_DOWNGRADE_PROBABILITY && rf.signals.some((s) => DOWNGRADE_SIGNALS.has(s))) {
         finding.severity = stepDown(finding.severity)

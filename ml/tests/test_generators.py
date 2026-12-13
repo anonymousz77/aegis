@@ -88,7 +88,7 @@ SHAPES = {
     "django_secret_key": r"[a-z0-9!@#$%^&*(\-_=+)]{50}",
     "jwt_token": r"eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+",
     "basic_auth_header": r"[A-Za-z0-9+/]+={0,2}",
-    "database_url_password": r"(postgres|postgresql|mysql|mongodb\+srv|redis|amqp)://\w+:[0-9A-Za-z]{12,28}@.+",
+    "database_url_password": r"[a-z][a-z0-9+]+://\w*:[^\s:@/'\"`<>]{7,60}@[\w.-]+(:\d+)?(/.*)?",
 }
 
 

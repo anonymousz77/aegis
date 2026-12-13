@@ -8,8 +8,10 @@ Corpus: real files from the *test*-split repositories (never seen in training)
 plus test-split placements of every generated format (same generator and
 placement code as training, different seeds). Each tool scans the same
 directory with its default rules. A ground-truth secret counts as found when a
-tool reports any finding on its file and line; every other finding is a false
-positive. Raw tool outputs are committed with secret values removed.
+tool reports any finding on its file and line. Any other finding in a real file
+is a false alarm; those in our own template files are counted apart, because a
+rule that dislikes one template line would otherwise count dozens of times. Raw
+tool outputs are committed with secret values removed.
 
 No tool may check candidate secrets online: TruffleHog runs with
 ``--no-verification`` and detect-secrets with ``--no-verify``.
@@ -118,9 +120,10 @@ def build_corpus() -> None:
 
 # ----------------------------------------------------------------------------- tools
 def _rel(path: str) -> str:
+    """Path inside the corpus, whether a tool prints it absolute or relative to some parent folder."""
     p = Path(path).as_posix()
     marker = "/corpus/"
-    return p.split(marker, 1)[1] if marker in p else p
+    return p.split(marker, 1)[1] if marker in p else p.removeprefix("./")
 
 
 def run_gitleaks(corpus: Path, out: Path) -> list[dict[str, Any]]:
@@ -155,13 +158,14 @@ def run_trufflehog(corpus: Path, out: Path) -> list[dict[str, Any]]:
 
 
 def run_detect_secrets(corpus: Path, out: Path) -> list[dict[str, Any]]:
+    # It silently skips files outside its working directory.
     res = subprocess.run(
-        [sys.executable, "-m", "detect_secrets", "scan", "--no-verify", "--all-files", str(corpus)],
-        check=True, capture_output=True, text=True, encoding="utf-8",
+        [sys.executable, "-m", "detect_secrets", "scan", "--no-verify", "--all-files", "."],
+        check=True, capture_output=True, text=True, encoding="utf-8", cwd=corpus,
     )  # fmt: skip
     data = json.loads(res.stdout)
     return [
-        {"file": _rel(str(Path(corpus) / f)), "line": int(r["line_number"]), "rule": r["type"]}
+        {"file": _rel(f), "line": int(r["line_number"]), "rule": r["type"]}
         for f, items in data["results"].items()
         for r in items
     ]
@@ -178,9 +182,13 @@ def aegis(corpus: Path, *flags: str) -> list[dict[str, Any]]:
     data = json.loads(res.stdout)
     if not flags and data["stats"]["stage2"] == "off":
         raise RuntimeError("the CLI was built without a stage-2 model")
+    total = sum(1 for p in corpus.rglob("*") if p.is_file())
+    print(f"[bench] aegis scanned {data['stats']['files']} of {total} files", flush=True)
+    if data["stats"]["files"] < 0.98 * total:
+        raise RuntimeError("Aegis left out part of the corpus; is it inside a git checkout that ignores it?")
     return [
         {
-            "file": f["file"],
+            "file": _rel(f["file"]),
             "line": int(f["line"]),
             "rule": f.get("ruleId") or f.get("source"),
             "severity": f["severity"],
@@ -231,6 +239,9 @@ def run_tools(only: list[str] | None) -> None:
         t = time.perf_counter()
         rows = fn(corpus, RESULTS)
         timings[name] = round(time.perf_counter() - t, 2)
+        known = {(corpus / r["file"]).is_file() for r in rows}
+        if known != {True}:
+            raise RuntimeError(f"{name} found nothing, or names files that are not in the corpus")
         # Committed raw output: file, line and rule only — never a secret value.
         (RESULTS / f"{name}.findings.json").write_text(
             json.dumps(sorted(rows, key=lambda r: (r["file"], r["line"])), indent=0) + "\n",
@@ -248,6 +259,7 @@ def run_tools(only: list[str] | None) -> None:
 def score() -> None:
     truth = pd.DataFrame(json.loads((bench_dir() / "truth.json").read_text(encoding="utf-8")))
     key = set(zip(truth["file"], truth["line"], strict=True))
+    templates = set(truth.loc[truth["mode"] == "template", "file"])
     clean_files = sum(1 for p in (bench_dir() / "corpus" / "neg").rglob("*") if p.is_file())
     (RESULTS / "corpus.json").write_text(
         json.dumps({"secrets": len(truth), "clean_files": clean_files, "seed": SEED}, indent=2) + "\n",
@@ -256,15 +268,19 @@ def score() -> None:
     )
     rows = []
     per_family = []
+    findings: dict[str, list[dict[str, Any]]] = {}
     for name in TOOLS:
         path = RESULTS / f"{name}.findings.json"
         if not path.exists():
             continue
-        found = pd.DataFrame(json.loads(path.read_text(encoding="utf-8")), columns=["file", "line", "rule"])
-        hits = set(zip(found["file"], found["line"], strict=True))
+        findings[name] = json.loads(path.read_text(encoding="utf-8"))
+        if name == "aegis":
+            findings["aegis-high-severity"] = [r for r in findings[name] if r["severity"] == "high"]
+    for name, reported in findings.items():
+        hits = {(r["file"], r["line"]) for r in reported}
         tp_mask = truth.apply(lambda r, hits=hits: (r["file"], r["line"]) in hits, axis=1)
         wrong = {h for h in hits if h not in key}
-        fp = len(wrong)
+        fp = len({h for h in wrong if h[0] not in templates})
         clean_alarmed = len({f for f, _ in wrong if f.startswith("neg/")})
         tp = int(tp_mask.sum())
         fn = len(truth) - tp
@@ -277,6 +293,7 @@ def score() -> None:
                 "tp": tp,
                 "fp": fp,
                 "fn": fn,
+                "fp_in_templates": len(wrong) - fp,
                 "precision": precision,
                 "recall": recall,
                 "f1": f1,

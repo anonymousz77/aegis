@@ -52,11 +52,17 @@ def head_commit(name: str, branch: str) -> str:
     return run(["gh", "api", f"repos/{name}/commits/{branch}", "--jq", ".sha"])
 
 
+def checked_out(dest: Path) -> str | None:
+    """The commit in the working tree; None when the first checkout did not finish."""
+    try:
+        return run(["git", "rev-parse", "--verify", "--quiet", "HEAD"], cwd=dest)
+    except RuntimeError:
+        return None
+
+
 def clone_at(name: str, commit: str, dest: Path) -> None:
-    if (dest / ".git").exists():
-        current = run(["git", "rev-parse", "HEAD"], cwd=dest)
-        if current == commit:
-            return
+    if (dest / ".git").exists() and checked_out(dest) == commit:
+        return
     dest.mkdir(parents=True, exist_ok=True)
     if not (dest / ".git").exists():
         run(["git", "init", "-q"], cwd=dest)
@@ -65,6 +71,8 @@ def clone_at(name: str, commit: str, dest: Path) -> None:
     # would turn LF into CRLF and make mined files differ from injected lines.
     run(["git", "config", "core.autocrlf", "false"], cwd=dest)
     run(["git", "config", "core.eol", "lf"], cwd=dest)
+    # Some repositories have paths beyond the 260 characters Windows allows by default.
+    run(["git", "config", "core.longpaths", "true"], cwd=dest)
     # Check symlinks out as plain files so nothing in a clone can point outside it.
     run(["git", "config", "core.symlinks", "false"], cwd=dest)
     run(["git", "-c", "protocol.version=2", "fetch", "-q", "--depth", "1", "origin", commit], cwd=dest)
