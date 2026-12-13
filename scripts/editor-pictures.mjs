@@ -97,8 +97,7 @@ try {
   }
   const context = browser.contexts()[0]
   const page = context.pages()[0] ?? (await context.waitForEvent('page'))
-  await page.setViewportSize(SIZE)
-  // Twice the pixels, so that text stays sharp on dense screens.
+  // Twice the pixels, so that text stays sharp on dense screens. setViewportSize() would reset that.
   const devtools = await context.newCDPSession(page)
   await devtools.send('Emulation.setDeviceMetricsOverride', { ...SIZE, deviceScaleFactor: 2, mobile: false })
   const command = async (title) => {
@@ -151,6 +150,7 @@ try {
   await page.mouse.move(edge + 60, 400, { steps: 5 })
   await page.mouse.move(470, 400, { steps: 5 })
   await page.mouse.up()
+  await page.mouse.move(900, 400) // or the edge stays highlighted
   const query = view.locator('#query')
   await wait(60_000) // the index is built in the background
   await query.click()
