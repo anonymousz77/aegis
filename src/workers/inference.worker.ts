@@ -6,10 +6,9 @@
 import * as fs from 'node:fs'
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { Tokenizer } from '@huggingface/tokenizers'
+import { EMBEDDING_DIM } from '../search/model'
 import { loadEmbeddingSession, type EmbeddingSession, type OrtTensorFactory } from './ortSession'
 
-/** hidden_size from Xenova/all-MiniLM-L6-v2 config.json at the pinned revision. */
-export const EMBEDDING_DIM = 384
 /** vocab_size from the same config.json — the tokenizer must match this exactly. */
 export const EXPECTED_VOCAB_SIZE = 30522
 /** Longer inputs are truncated: the model was trained on up to 256 tokens. */

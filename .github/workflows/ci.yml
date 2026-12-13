@@ -46,6 +46,11 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Search view in Chromium (keyboard, themes, contrast, CSP)
+        run: |
+          npx playwright install --with-deps --only-shell chromium
+          npx playwright test
+
       - name: Package
         run: npx vsce package --no-dependencies
 

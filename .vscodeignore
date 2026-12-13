@@ -8,6 +8,9 @@
 !SECURITY.md
 !out/extension.js
 !out/workers/inference.worker.js
+!out/workers/search.worker.js
+!out/webview/search.js
+!out/wasm/**
 !models/*.onnx
 !models/*.json
 !media/**

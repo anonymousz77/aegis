@@ -52,7 +52,7 @@ const start = (over: Partial<SearchWorkerData> = {}): { service: SearchService; 
       maxChunks: 1000,
       ...over,
     },
-    log: { info: () => undefined, warn: (m) => void warnings.push(m) },
+    log: { info: (): void => undefined, warn: (m): void => void warnings.push(m) },
     debounceMs: 20,
     createWorker: (file, data): WorkerPort => {
       const w = new Worker(file, { workerData: data })

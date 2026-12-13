@@ -3,25 +3,26 @@ import * as vscode from 'vscode'
 export interface AegisConfig {
   offlineOnly: boolean
   secretsSeverityThreshold: 'high' | 'medium' | 'low'
-  indexerInclude: string[]
-  indexerExclude: string[]
-  modelEmbeddings: string
-  modelClassifier: 'gbm' | 'transformer'
   stage2Enabled: boolean
+  search: { enabled: boolean; exclude: string[]; maxChunks: number }
 }
 
 const DEFAULTS: AegisConfig = {
   offlineOnly: true,
   secretsSeverityThreshold: 'medium',
-  indexerInclude: ['**/*'],
-  indexerExclude: [
-    'node_modules/**', 'dist/**', 'build/**', '.venv/**',
-    'target/**', '.next/**', '.turbo/**', '.aegis/**',
-  ],
-  modelEmbeddings: 'minilm-l6-v2',
-  modelClassifier: 'gbm',
   stage2Enabled: true,
+  search: {
+    enabled: true,
+    exclude: ['**/dist', '**/build', '**/out', '**/target', '**/coverage', '**/vendor', '**/.next', '**/.turbo', '**/.aegis'],
+    maxChunks: 200_000,
+  },
 }
+
+/** Settings files are edited by hand, so wrong types fall back to the defaults. */
+const globs = (value: unknown): string[] | undefined =>
+  Array.isArray(value) ? value.filter((g): g is string => typeof g === 'string') : undefined
+const chunkLimit = (value: unknown): number =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.min(1_000_000, Math.max(1000, Math.floor(value))) : DEFAULTS.search.maxChunks
 
 export class ConfigService {
   get(): AegisConfig {
@@ -31,12 +32,12 @@ export class ConfigService {
       secretsSeverityThreshold:
         cfg.get<AegisConfig['secretsSeverityThreshold']>('secretsSeverityThreshold') ??
         DEFAULTS.secretsSeverityThreshold,
-      indexerInclude: cfg.get<string[]>('indexer.include') ?? DEFAULTS.indexerInclude,
-      indexerExclude: cfg.get<string[]>('indexer.exclude') ?? DEFAULTS.indexerExclude,
-      modelEmbeddings: cfg.get<string>('model.embeddings') ?? DEFAULTS.modelEmbeddings,
-      modelClassifier:
-        cfg.get<AegisConfig['modelClassifier']>('model.classifier') ?? DEFAULTS.modelClassifier,
       stage2Enabled: cfg.get<boolean>('stage2.enabled') ?? DEFAULTS.stage2Enabled,
+      search: {
+        enabled: cfg.get<boolean>('search.enabled') ?? DEFAULTS.search.enabled,
+        exclude: globs(cfg.get<unknown>('search.exclude')) ?? DEFAULTS.search.exclude,
+        maxChunks: chunkLimit(cfg.get<unknown>('search.maxChunks')),
+      },
     }
   }
 

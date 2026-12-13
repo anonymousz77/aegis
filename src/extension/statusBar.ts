@@ -1,41 +1,50 @@
 import * as vscode from 'vscode'
+import type { Stage2State } from './stage2Service'
 
+/** One item that says what Aegis is doing: ready, indexing, or running without its model. */
 export class AegisStatusBar {
   private readonly item: vscode.StatusBarItem
+  private stage2: Stage2State = { kind: 'loading' }
+  private indexing: number | null = null
 
   constructor(context: vscode.ExtensionContext) {
     this.item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100)
+    this.item.name = 'Aegis'
     this.item.command = 'aegis.verifyOfflineMode'
     context.subscriptions.push(this.item)
-    this.setReady()
+    this.render()
     this.item.show()
   }
 
-  setIndexing(progress: number): void {
-    this.item.text = `$(sync~spin) Aegis: Indexing ${progress}%`
-    this.item.tooltip = 'Aegis is indexing your workspace…'
-  }
-
-  setReady(): void {
-    this.item.text = '🔒 Aegis: Local'
-    this.item.tooltip = 'Aegis: All processing is 100% on-device. Click to verify.'
+  /** Progress of the search index in percent; null when nothing is being indexed. */
+  setIndexing(percent: number | null): void {
+    if (percent === this.indexing) return
+    this.indexing = percent
+    this.render()
   }
 
   /** Reflects stage-2 availability; stage-1 keeps working either way. */
-  setStage2(state: { kind: 'disabled' } | { kind: 'loading' } | { kind: 'ready'; backend: string } | { kind: 'failed'; reason: string }): void {
-    if (state.kind === 'failed') {
-      this.item.text = '$(warning) Aegis: Local (ML off)'
-      this.item.tooltip = `Stage-2 model unavailable, using rules + entropy: ${state.reason}`
-      return
-    }
-    this.setReady()
-    if (state.kind === 'ready') this.item.tooltip += ` Stage-2 model: ${state.backend === 'native' ? 'native' : 'WebAssembly'} runtime.`
-    if (state.kind === 'disabled') this.item.tooltip += ' Stage-2 model disabled in settings.'
+  setStage2(state: Stage2State): void {
+    this.stage2 = state
+    this.render()
   }
 
-  setError(msg: string): void {
-    this.item.text = '$(warning) Aegis: ⚠ Error'
-    this.item.tooltip = msg
+  private render(): void {
+    const { stage2, indexing } = this
+    const model =
+      stage2.kind === 'failed'
+        ? `Stage-2 model unavailable, using rules + entropy: ${stage2.reason}`
+        : stage2.kind === 'ready'
+          ? `Stage-2 model: ${stage2.backend === 'native' ? 'native' : 'WebAssembly'} runtime.`
+          : stage2.kind === 'disabled'
+            ? 'Stage-2 model disabled in settings.'
+            : ''
+    if (indexing !== null) this.item.text = `$(sync~spin) Aegis: Indexing ${indexing}%`
+    else if (stage2.kind === 'failed') this.item.text = '$(warning) Aegis: Local (ML off)'
+    else this.item.text = '$(shield) Aegis: Local'
+    const tooltip = ['Aegis: all processing is on this computer. Click to verify.', model]
+    if (indexing !== null) tooltip.unshift('Aegis is indexing your workspace for search.')
+    this.item.tooltip = tooltip.filter(Boolean).join(' ')
   }
 
   dispose(): void {

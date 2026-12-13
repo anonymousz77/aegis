@@ -39,6 +39,17 @@
   "contributes": {
     "commands": [
       {
+        "command": "aegis.semanticSearch",
+        "title": "Semantic Search",
+        "category": "Aegis",
+        "icon": "$(search)"
+      },
+      {
+        "command": "aegis.rebuildSearchIndex",
+        "title": "Rebuild Search Index",
+        "category": "Aegis"
+      },
+      {
         "command": "aegis.verifyOfflineMode",
         "title": "Verify Offline Mode",
         "category": "Aegis"
@@ -102,51 +113,40 @@
           "default": "medium",
           "description": "Minimum severity level to report as a diagnostic."
         },
-        "aegis.indexer.include": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "default": [
-            "**/*"
-          ],
-          "description": "Glob patterns to include in the workspace index."
-        },
-        "aegis.indexer.exclude": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "default": [
-            "node_modules/**",
-            "dist/**",
-            "build/**",
-            ".venv/**",
-            "target/**",
-            ".next/**",
-            ".turbo/**",
-            ".aegis/**"
-          ],
-          "description": "Glob patterns to exclude from the workspace index."
-        },
-        "aegis.model.embeddings": {
-          "type": "string",
-          "default": "minilm-l6-v2",
-          "description": "Embedding model variant to use for semantic search."
-        },
-        "aegis.model.classifier": {
-          "type": "string",
-          "enum": [
-            "gbm",
-            "transformer"
-          ],
-          "default": "gbm",
-          "description": "Secret detection classifier: 'gbm' (fast, default) or 'transformer' (higher accuracy)."
-        },
         "aegis.stage2.enabled": {
           "type": "boolean",
           "default": true,
           "description": "Score secret candidates with the on-device stage-2 model (ONNX, bundled with the extension). When off, Aegis uses vendor rules plus the entropy check."
+        },
+        "aegis.search.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Semantic code search in the Aegis view. Nothing is indexed until you open the view for the first time in a window."
+        },
+        "aegis.search.exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "**/dist",
+            "**/build",
+            "**/out",
+            "**/target",
+            "**/coverage",
+            "**/vendor",
+            "**/.next",
+            "**/.turbo",
+            "**/.aegis"
+          ],
+          "markdownDescription": "Glob patterns that stay out of the search index. Files ignored by git, dependency folders, lockfiles, `.env` files and key files are always left out."
+        },
+        "aegis.search.maxChunks": {
+          "type": "integer",
+          "default": 200000,
+          "minimum": 1000,
+          "maximum": 1000000,
+          "markdownDescription": "Upper limit for indexed functions, classes and text blocks. Each one takes about 2 KB of memory while search is in use."
         }
       }
     },
@@ -165,17 +165,44 @@
           "when": "false"
         }
       ]
-    }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "aegis",
+          "title": "Aegis",
+          "icon": "media/aegis.svg"
+        }
+      ]
+    },
+    "views": {
+      "aegis": [
+        {
+          "type": "webview",
+          "id": "aegis.searchView",
+          "name": "Semantic Search",
+          "contextualTitle": "Aegis"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "aegis.semanticSearch",
+        "key": "ctrl+shift+alt+f",
+        "mac": "cmd+shift+alt+f"
+      }
+    ]
   },
   "scripts": {
     "build": "node esbuild.js",
     "watch": "node esbuild.js --watch",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/webview && tsc --noEmit -p test/ui",
     "lint": "eslint --max-warnings 0 src test",
     "test": "vitest run",
     "test:integration": "vitest run test/integration/inference.worker.integration.test.ts",
     "download-model": "node esbuild.js && node out/tools/download-model.cjs",
-    "package": "npm run build && vsce package --no-dependencies"
+    "package": "npm run build && vsce package --no-dependencies",
+    "test:ui": "node esbuild.js && playwright test"
   },
   "dependencies": {
     "@huggingface/tokenizers": "0.2.0",
@@ -186,6 +213,7 @@
   "devDependencies": {
     "@eslint/compat": "2.1.1",
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.0",
     "@types/node": "22.20.0",
     "@types/vscode": "1.85.0",
     "@vitest/coverage-v8": "5.1.2",

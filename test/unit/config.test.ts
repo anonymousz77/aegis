@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setMockConfig, resetMockConfig, fireConfigChange } from '../__mocks__/vscode'
 import { ConfigService } from '../../src/extension/config'
+import manifest from '../../package.json'
 
 describe('ConfigService', () => {
   beforeEach(() => {
@@ -22,20 +23,35 @@ describe('ConfigService', () => {
       expect(new ConfigService().get().secretsSeverityThreshold).toBe('medium')
     })
 
-    it('modelClassifier defaults to gbm', () => {
-      expect(new ConfigService().get().modelClassifier).toBe('gbm')
+    it('has search settings with safe defaults', () => {
+      const { search, stage2Enabled } = new ConfigService().get()
+      expect(stage2Enabled).toBe(true)
+      expect(search).toMatchObject({ enabled: true, maxChunks: 200_000 })
+      expect(search.exclude).toContain('**/dist')
     })
 
-    it('returns a complete AegisConfig with array fields', () => {
-      const cfg = new ConfigService().get()
-      expect(cfg).toMatchObject({
-        offlineOnly: true,
-        secretsSeverityThreshold: 'medium',
-        modelEmbeddings: 'minilm-l6-v2',
-        modelClassifier: 'gbm',
-      })
-      expect(Array.isArray(cfg.indexerInclude)).toBe(true)
-      expect(Array.isArray(cfg.indexerExclude)).toBe(true)
+    it('ignores search settings of the wrong type and keeps the limit in range', () => {
+      setMockConfig({ 'search.exclude': ['docs', 7, null], 'search.maxChunks': 'many' })
+      expect(new ConfigService().get().search).toMatchObject({ exclude: ['docs'], maxChunks: 200_000 })
+      setMockConfig({ 'search.exclude': 'docs', 'search.maxChunks': 5, 'search.enabled': false })
+      const { search } = new ConfigService().get()
+      expect(search).toMatchObject({ enabled: false, maxChunks: 1000 })
+      expect(search.exclude).toContain('**/dist')
+    })
+
+    it('matches the defaults shown in the settings editor', () => {
+      const props = (manifest as { contributes: { configuration: { properties: Record<string, { default: unknown }> } } }).contributes
+        .configuration.properties
+      const { search, ...rest } = new ConfigService().get()
+      const all: Record<string, unknown> = {
+        offlineOnly: rest.offlineOnly,
+        secretsSeverityThreshold: rest.secretsSeverityThreshold,
+        'stage2.enabled': rest.stage2Enabled,
+        'search.enabled': search.enabled,
+        'search.exclude': search.exclude,
+        'search.maxChunks': search.maxChunks,
+      }
+      expect(Object.fromEntries(Object.entries(props).map(([k, v]) => [k.replace('aegis.', ''), v.default]))).toEqual(all)
     })
   })
 
