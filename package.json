@@ -201,8 +201,10 @@
     "test": "vitest run",
     "test:integration": "vitest run test/integration/inference.worker.integration.test.ts",
     "download-model": "node esbuild.js && node out/tools/download-model.cjs",
-    "package": "npm run build && vsce package --no-dependencies",
-    "test:ui": "node esbuild.js && playwright test"
+    "package": "npm run build && node scripts/package-vsix.mjs",
+    "test:ui": "node esbuild.js && playwright test",
+    "package:all": "npm run build && node scripts/package-vsix.mjs --all",
+    "test:e2e": "node test/e2e/run.mjs"
   },
   "dependencies": {
     "@huggingface/tokenizers": "0.2.0",
