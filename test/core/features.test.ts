@@ -120,11 +120,12 @@ describe('stage-2 features', () => {
     expect(features(`assertEquals("${tok}", x)`)[0][idx('line_assert_kw')]).toBe(1)
     expect(features(`Base64.decode("${tok}")`)[0][idx('line_codec_kw')]).toBe(1)
     expect(features(`# api key for billing\nvalue = "${tok}"`)[0][idx('near_credential_kw')]).toBe(1)
-    const sha = '37530c08780fa6f6dbb56a633de4b81169bdd174'
-    for (const pin of [`ref: ${sha}`, `  rev = "${sha}"`, `commit: "${sha}"`, `git checkout "${sha}"`, `"gitHead": "${sha}"`]) {
+    // A whole commit hash is never proposed behind such a word; other pins are.
+    const pinned = 'release-2024-06-17-hotfix-b'
+    for (const pin of [`ref: ${pinned}`, `  rev = "${pinned}"`, `commit: "${pinned}"`, `git checkout "${pinned}"`, `"gitHead": "${pinned}"`]) {
       expect(features(pin, '/r/ci.yml')[0][idx('git_ref_ctx')]).toBe(1)
     }
-    for (const other of [`secret: ${sha}`, `preference: ${sha}`, `apiKey = "${sha}"`]) {
+    for (const other of [`secret: ${pinned}`, `preference: ${pinned}`, `apiKey = "${pinned}"`]) {
       expect(features(other, '/r/ci.yml')[0][idx('git_ref_ctx')]).toBe(0)
     }
     expect(features(`# the answer\nvalue = "${tok}"`)[0][idx('near_credential_kw')]).toBe(0)

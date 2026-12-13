@@ -28,11 +28,12 @@ describe('extractCandidates', () => {
     ])
   })
 
-  it('accepts short or symbol-rich values only behind a credential identifier', () => {
+  it('accepts short or symbol-rich values behind a credential identifier, and quoted ones that meet password rules anywhere', () => {
     const pw = 'Tr0ub4dor&3!'
     expect(extractCandidates(`db_password = "${pw}"`).map((x) => [x.token, x.origin])).toEqual([[pw, 'keyword']])
     expect(extractCandidates(`DB_PASSWORD=${pw}`).map((x) => [x.token, x.origin])).toEqual([[pw, 'keyword']])
-    expect(extractCandidates(`greeting = "${pw}"`)).toEqual([])
+    expect(extractCandidates(`greeting = "${pw}"`).map((x) => [x.token, x.origin])).toEqual([[pw, 'string']])
+    for (const text of [`GREETING=${pw}`, 'greeting = "hello w0rld!"', 'greeting = "good-morning!"']) expect(extractCandidates(text)).toEqual([])
     expect(extractCandidates(`password = "short"`)).toEqual([])
   })
 
@@ -87,5 +88,79 @@ describe('extractCandidates', () => {
         expect([...c].sort((a, b) => a.start - b.start)).toEqual(c)
       })
     )
+  })
+})
+
+describe('names and values in one token', () => {
+  const VALUE = ['k7Qz9', 'mB2xV', 'c4Lt8', 'wRp1'].join('')
+  const tokens = (text: string): string[] => extractCandidates(text).map((c) => c.token)
+
+  it.each([
+    ['.npmrc', `//registry.npmjs.org/:_authToken=${VALUE}`],
+    ['cookie', `'Set-Cookie' => 'sid=${VALUE}; path=/'`],
+    ['quoted pair', `"session=${VALUE}"`],
+    ['systemd', `Environment=SESSION=${VALUE}`],
+  ])('%s: proposes the value without its name', (_, text) => {
+    expect(tokens(text)).toEqual([VALUE])
+    expect(text.slice(extractCandidates(text)[0].start)).toMatch(new RegExp(`^${VALUE}`))
+  })
+
+  it('finds a short value behind a credential name inside a longer token', () => {
+    expect(tokens('//registry.npmjs.org/:_password=aG9yc2U4')).toEqual(['aG9yc2U4'])
+  })
+
+  it('keeps padding, and a password that contains an equals sign', () => {
+    const padded = `${VALUE}abc==`
+    expect(tokens(`key = "${padded}"`)).toEqual([padded])
+    expect(tokens(`password = "corn=${VALUE}"`)).toContain(`corn=${VALUE}`)
+  })
+})
+
+describe('strings that are public by definition', () => {
+  const sha = ['37530c08780fa6f6dbb5', '6a633de4b81169bdd174'].join('')
+  const tokens = (text: string): string[] => extractCandidates(text).map((c) => c.token)
+
+  it('does not propose a pinned commit, but does propose the same hash elsewhere', () => {
+    expect(tokens(`    ref: ${sha}`)).toEqual([])
+    expect(tokens(`git checkout "${sha}"`)).toEqual([])
+    expect(tokens(`token: ${sha}`)).toEqual([sha])
+  })
+
+  it('does not propose constants from specifications', () => {
+    expect(tokens('WS_KEY = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"')).toEqual([])
+    expect(tokens('"da39a3ee5e6b4b0d3255bfef95601890afd80709"')).toEqual([])
+  })
+
+  it('does not propose a call that yields the secret', () => {
+    expect(tokens('secret_key = base64.urlsafe_b64decode(fernet_key)')).toEqual([])
+  })
+})
+
+describe('values without quotes and without a telling name', () => {
+  const VALUE = ['k7Qz9', 'mB2xV', 'c4Lt8', 'wRp1'].join('')
+  // Shaped like Django's generated SECRET_KEY, with "%q" and "()" in it by chance.
+  const DJANGO = ['rj#ef5vbvo#tcp*jekf8n=x', '(ujr=)(juj!qpo0%qt+0trm@9xn'].join('')
+  const tokens = (text: string): string[] => extractCandidates(text).map((c) => c.token)
+
+  it.each([
+    ['XML element', `<value>${VALUE}</value>`, VALUE],
+    ['YAML list item', `args:\n  - ${VALUE}\n`, VALUE],
+    ['generated key, quoted', `x = "${DJANGO}"`, DJANGO],
+    ['generated key in .env', `STR_1=${DJANGO}\n`, DJANGO],
+    ['password in a call', 'login("F@rKavKz1x?M")', 'F@rKavKz1x?M'],
+    ['header in a shell command', "curl -H 'Authorization: Bearer lantern72@fjord'", 'lantern72@fjord'],
+  ])('%s', (_, text, expected) => {
+    expect(tokens(text)).toContain(expected)
+  })
+
+  it.each([
+    ['XML text of words', '<artifactId>spring-boot-starter-parent</artifactId>'],
+    ['YAML list of words', '  - some-ordinary-package-name'],
+    ['prose about bearer tokens', 'Use the Bearer authentication scheme.'],
+    ['placeholder call and short selector', 'a = "t(\'Item1?\')"; b = "#Section2"'],
+    ['format string', 'log("%s:%d (%s) [%v] <%q> {%x} #%d!", a)'],
+    ['regular expression', 'const re = "^(?:[a-z0-9]+)@(?:\\\\w+)#{2,}$!%&=;:"'],
+  ])('leaves out %s', (_, text) => {
+    expect(tokens(text)).toEqual([])
   })
 })

@@ -1,5 +1,5 @@
 import type { Candidate } from './candidates'
-import { CREDENTIAL_IDENTIFIER } from './candidates'
+import { CREDENTIAL_IDENTIFIER, GIT_REF } from './candidates'
 import { DOWNGRADE_KEYWORDS, identifierHint, isCommentLine, isTestFilePath } from './contextFeatures'
 import { shannonEntropy } from './entropy'
 
@@ -13,7 +13,7 @@ import { shannonEntropy } from './entropy'
  * Every feature is provider-agnostic: none encodes a vendor prefix or which
  * rule matched, so the classifier can generalise to unseen providers (G2).
  */
-export const FEATURE_SCHEMA_VERSION = 5
+export const FEATURE_SCHEMA_VERSION = 6
 
 export const FEATURE_NAMES = [
   // token shape
@@ -107,9 +107,6 @@ const BENIGN_IDENTIFIER =
   /(hash|sha\d*|md5|checksum|digest|integrity|etag|uuid|guid|nonce|hex|colou?r|version|commit|rev(ision)?|fingerprint|id$|_id\b|key[-_]?id|public[-_]?key|resolved|url|uri|path|file|name|class|style|mime|locale|lang)/i
 const LINE_CREDENTIAL = CREDENTIAL_IDENTIFIER
 const NEAR_CREDENTIAL = /(passw|pwd|secret|token|api[-_ ]?key|access[-_ ]?key|private[-_ ]?key|credential|auth)/i
-/** Directly before a pinned commit: `ref: <sha>`, `rev = "<sha>"`, `git checkout <sha>`, `pkg#<sha>`. */
-const GIT_REF =
-  /(?:\b(?:ref|rev|revision|commit|commit_?(?:id|sha|hash)|git_?(?:head|sha|ref|commit)|target_?commitish|checkout|cherry-pick|reset --hard)\b['"]?\s*(?::|=|=>)?\s*['"`]?|\.git[@#]|\/(?:commit|tree|blob)\/)$/i
 const LINE_ASSERT = /\b(assert\w*|expect\w*|should\w*|verify\w*|equals?|to_?eq\w*)\b/i
 const LINE_CODEC = /(decode|encode|hex|base64|hash|digest|checksum|signature|fingerprint|certificate|\bcert\b)/i
 /** Last word of an identifier that names the credential itself (`apiKey`), not something about it (`tokenType`). */
