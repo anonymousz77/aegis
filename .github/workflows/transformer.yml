@@ -43,6 +43,8 @@ jobs:
 
       - name: Rebuild the training data
         working-directory: ml
+        env:
+          GH_TOKEN: ${{ github.token }} # reads the license of every source repository
         run: |
           uv sync --locked
           make data
