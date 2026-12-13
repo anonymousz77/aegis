@@ -3,7 +3,25 @@
 Questions and functions come from CodeSearchNet, pinned to one revision: the first paragraph of a
 function's documentation is the question, the function without its documentation is the answer.
 Per language, 500 questions are searched in an index of up to 10,000 functions, built by the code
-that the extension runs. Every setting was chosen on the validation part.
+that the extension runs. Every setting was chosen on the validation part;
+the test part was searched once, with the shipped setting.
+
+## Test part (3,000 questions in six languages, searched once)
+
+| | MRR@10 | nDCG@10 | Found in the first 10 | Found first |
+|---|---:|---:|---:|---:|
+| Keyword search (BM25) | 0.606 | 0.653 | 79.9% | 50.6% |
+| Search by meaning (vectors) | 0.520 | 0.565 | 70.5% | 42.8% |
+| **Both, as shipped** | 0.653 | 0.701 | 84.8% | 54.7% |
+
+| Language (MRR@10) | Chunks | Keyword | Meaning | Both | Graph against exact search, recall@10 |
+|---|---:|---:|---:|---:|---:|
+| Python | 10,534 | 0.574 | 0.608 | **0.689** | 0.990 |
+| JavaScript | 6,112 | 0.480 | 0.384 | **0.507** | 0.983 |
+| Go | 10,626 | 0.822 | 0.693 | **0.855** | 0.974 |
+| Java | 11,606 | 0.616 | 0.436 | **0.626** | 0.979 |
+| PHP | 11,659 | 0.543 | 0.414 | **0.581** | 0.984 |
+| Ruby | 2,349 | 0.602 | 0.584 | **0.661** | 0.995 |
 
 ## Validation part (3,000 questions in six languages)
 
@@ -32,7 +50,7 @@ that the extension runs. Every setting was chosen on the validation part.
     vectors alone is 0.518 for both, and for functions of 25 lines or more it is worse
     (0.402 against 0.444).
 *   Of 16 off-topic questions ("how long to boil an egg") asked in each language, more than half get no
-    hit by meaning, because a hit needs a cosine similarity of 0.3. The limit was chosen here too.
+    hit by meaning, because a hit needs a cosine similarity of 0.3. The limit was chosen on the validation part too.
 
 ## Speed and memory
 
@@ -54,5 +72,5 @@ Files: [`search-epyc-9v45`](../perf/search-epyc-9v45) and [`search-epyc-9v74`](.
 [`search-xeon-6973p`](../perf/search-xeon-6973p) is from before inserts into the vector index were made cheaper
 ([ADR-0005](../../adr/0005-ann-index-pure-ts-hnsw.md)).
 
-Files for the quality numbers: `validation-128.json` (shipped setting) and `validation-256.json`. The workflow
+Files for the quality numbers: `test-128.json`, `validation-128.json` (shipped setting) and `validation-256.json`. The workflow
 [`search-eval.yml`](../../../.github/workflows/search-eval.yml) repeats the measurement.
