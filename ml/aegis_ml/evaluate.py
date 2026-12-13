@@ -107,13 +107,17 @@ def fit_variant(
         # Calibration sees them too; the false-alarm budget counts clean OSS files only (-1 = not counted).
         va = pd.concat([va, cva], ignore_index=True)
         clean = np.concatenate([clean, np.full(len(cva), -1)])
+    X, y, n_train = design_matrix(tr, data.xcols, variant, vocab), tr["label"].to_numpy().copy(), len(tr)
+    del tr, ctr
+    Xv, yv = design_matrix(va, data.xcols, variant, vocab), va["label"].to_numpy().copy()
+    del va, cva  # fitting needs the memory more
     m = fit_calibrated(
         kind,
-        design_matrix(tr, data.xcols, variant, vocab),
-        tr["label"].to_numpy(),
+        X,
+        y,
         weights,
-        design_matrix(va, data.xcols, variant, vocab),
-        va["label"].to_numpy(),
+        Xv,
+        yv,
         clean,
         data.n_files["val"],
         seed,
@@ -122,8 +126,8 @@ def fit_variant(
     m.extra = {
         "variant": variant,
         "vocab": vocab,
-        "n_train": int(len(tr)),
-        "n_train_pos": int(tr["label"].sum()),
+        "n_train": n_train,
+        "n_train_pos": int(y.sum()),
         "n_ambiguous_dropped": int(ambiguous.sum()),
         "n_train_human_labelled_secrets": n_cred,
     }
@@ -518,7 +522,8 @@ def main(argv: list[str] | None = None) -> int:
             m, vocab = fit_variant(data, variant, kind, args.seed)
             res = full_result(data, m, vocab, "val")
             res["train_seconds"] = round(time.time() - t, 1)
-            val_results[key] = res
+            val_results[key] = strip_private(res)  # the per-candidate tables are only plotted for test
+            del res["_te"], res["_p"], res["_y"], res["_flag"]
             fitted[key] = (m, vocab)
             blob = pickle.dumps(m)
             (model_dir / f"{variant}__{kind}.pkl").write_bytes(blob)
