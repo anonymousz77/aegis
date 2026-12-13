@@ -11,6 +11,8 @@ on:
         default: validation
   pull_request:
     paths:
+      - 'src/core/search/**'
+      - 'src/search/searchIndex.ts'
       - 'src/tools/searchEval.ts'
       - '.github/workflows/search-eval.yml'
 

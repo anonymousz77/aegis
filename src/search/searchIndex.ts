@@ -16,6 +16,18 @@ import { writeFileAtomic } from '../runtime/fsutil'
 export const INDEX_VERSION = 1
 const MANIFEST = 'manifest.json'
 const CANDIDATES = 50
+/**
+ * How the two rankings are merged, chosen on the validation questions of the
+ * CodeSearchNet evaluation (ADR-0006). A small constant trusts the top of each
+ * list; words weigh a little more than meaning.
+ */
+export const FUSION = { k: 5, weights: [0.85, 1] } as const
+/**
+ * Chunks less similar to the question than this are not results. On validation
+ * the best hit lies above it for more than 99 % of the questions, and below it
+ * for most questions that have nothing to do with the code.
+ */
+export const MIN_SIMILARITY = 0.3
 const COMPACT_ABOVE = 0.2
 
 export type SearchMode = 'hybrid' | 'vector' | 'keyword'
@@ -132,12 +144,13 @@ export class SearchIndex {
   }
 
   search(query: string, vector: Float32Array | null, limit: number, mode: SearchMode = 'hybrid'): SearchHit[] {
-    const near = mode === 'keyword' || !vector ? [] : this.vectors.search(vector, Math.max(CANDIDATES, limit))
+    const near =
+      mode === 'keyword' || !vector ? [] : this.vectors.search(vector, Math.max(CANDIDATES, limit)).filter((r) => r.score >= MIN_SIMILARITY)
     const words = mode === 'vector' ? [] : this.keywords.search(query, Math.max(CANDIDATES, limit))
     const similarity = new Map(near.map((r) => [r.id, r.score]))
     const ranked =
       mode === 'hybrid'
-        ? reciprocalRankFusion([near.map((r) => r.id), words.map((r) => r.id)])
+        ? reciprocalRankFusion([near.map((r) => r.id), words.map((r) => r.id)], FUSION.k, FUSION.weights)
         : mode === 'vector'
           ? near
           : words
