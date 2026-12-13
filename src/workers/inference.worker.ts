@@ -1,7 +1,7 @@
 /**
- * Embedding worker (ADR-0013): tokenizes, runs the sentence model on padded
- * batches, mean-pools over real tokens and L2-normalises. One ORT thread per
- * worker; the pool decides how many workers there are.
+ * Embedding worker (ADR-0013): tokenizes, runs the sentence model, mean-pools
+ * over the tokens and L2-normalises. One ORT thread per worker; the pool
+ * decides how many workers there are.
  */
 import * as fs from 'node:fs'
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
@@ -51,23 +51,36 @@ export function encodeTruncated(tokenizer: Tokenizer, text: string): number[] {
   return ids.length <= MAX_TOKENS ? ids : [...ids.slice(0, MAX_TOKENS - 1), ids[ids.length - 1]]
 }
 
-/** Mean over each row's real tokens, then unit length; rows × hidden values. */
-export function poolRows(hidden: Float32Array, rows: number, seqLen: number, dim: number, lengths: readonly number[]): Float32Array {
-  const out = new Float32Array(rows * dim)
-  for (let r = 0; r < rows; r++) {
-    const base = r * dim
-    for (let t = 0; t < lengths[r]; t++) {
-      const at = (r * seqLen + t) * dim
-      for (let h = 0; h < dim; h++) out[base + h] += hidden[at + h]
-    }
-    let normSq = 0
-    for (let h = 0; h < dim; h++) normSq += out[base + h] * out[base + h]
-    const norm = Math.sqrt(normSq) || 1
-    for (let h = 0; h < dim; h++) out[base + h] /= norm
-  }
+/** Mean over the tokens of one text, then unit length. */
+export function meanPool(hidden: Float32Array, tokens: number, dim: number): Float32Array {
+  const out = new Float32Array(dim)
+  for (let t = 0; t < tokens; t++) for (let h = 0; h < dim; h++) out[h] += hidden[t * dim + h]
+  let normSq = 0
+  for (let h = 0; h < dim; h++) normSq += out[h] * out[h]
+  const norm = Math.sqrt(normSq) || 1
+  for (let h = 0; h < dim; h++) out[h] /= norm
   return out
 }
 
+async function embed(session: EmbeddingSession, tensor: OrtTensorFactory, ids: readonly number[]): Promise<Float32Array> {
+  const dims = [1, ids.length]
+  const outputs = await session.run({
+    input_ids: tensor(BigInt64Array.from(ids, BigInt), dims),
+    attention_mask: tensor(new BigInt64Array(ids.length).fill(1n), dims),
+    token_type_ids: tensor(new BigInt64Array(ids.length), dims),
+  })
+  const output = outputs[Object.keys(outputs)[0]]
+  if (output.dims.length !== 3 || output.dims[0] !== 1 || output.dims[1] !== ids.length) {
+    throw new Error(`embedding model returned shape [${output.dims.join(', ')}] for a text of ${ids.length} tokens`)
+  }
+  return meanPool(output.data as Float32Array, ids.length, output.dims[2])
+}
+
+/**
+ * One model run per text. On a single thread a padded batch is no faster (it
+ * also computes the padding) and the runtime keeps the memory of the largest
+ * batch: 590 MB per worker for 32 texts, against 45 MB for one.
+ */
 export async function embedBatch(
   session: EmbeddingSession,
   tensor: OrtTensorFactory,
@@ -76,28 +89,12 @@ export async function embedBatch(
 ): Promise<{ vectors: Float32Array; dim: number }> {
   if (!Array.isArray(texts) || texts.length === 0) throw new Error('embedBatch: texts must be a non-empty array')
   if (!texts.every((t) => typeof t === 'string' && t.length > 0)) throw new Error('embedBatch: every text must be a non-empty string')
-  const encoded = texts.map((t) => encodeTruncated(tokenizer, t))
-  const rows = texts.length
-  const seqLen = Math.max(...encoded.map((e) => e.length))
-  const ids = new BigInt64Array(rows * seqLen)
-  const mask = new BigInt64Array(rows * seqLen)
-  encoded.forEach((e, r) =>
-    e.forEach((id, t) => {
-      ids[r * seqLen + t] = BigInt(id)
-      mask[r * seqLen + t] = 1n
-    })
-  )
-  const outputs = await session.run({
-    input_ids: tensor(ids, [rows, seqLen]),
-    attention_mask: tensor(mask, [rows, seqLen]),
-    token_type_ids: tensor(new BigInt64Array(rows * seqLen), [rows, seqLen]),
-  })
-  const output = outputs[Object.keys(outputs)[0]]
-  const dim = output.dims[2]
-  if (output.dims.length !== 3 || output.dims[0] !== rows || output.dims[1] !== seqLen) {
-    throw new Error(`embedding model returned shape [${output.dims.join(', ')}] for ${rows} texts of ${seqLen} tokens`)
-  }
-  return { vectors: poolRows(output.data as Float32Array, rows, seqLen, dim, encoded.map((e) => e.length)), dim }
+  const rows: Float32Array[] = []
+  for (const text of texts) rows.push(await embed(session, tensor, encodeTruncated(tokenizer, text)))
+  const dim = rows[0].length
+  const vectors = new Float32Array(rows.length * dim)
+  rows.forEach((row, r) => vectors.set(row, r * dim))
+  return { vectors, dim }
 }
 
 /**

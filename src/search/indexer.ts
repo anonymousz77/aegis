@@ -141,23 +141,41 @@ export class Indexer {
     let skipped = 0
     let pending: Pending[] = []
     let waiting = 0
+    /** The round the workers are busy with; its files are not in the index yet. */
+    let embedding: Array<{ file: Pending; vectors: Promise<Float32Array[]> }> = []
+    let embeddingChunks = 0
     let limited = false
     const maxChunks = this.o.maxChunks ?? Infinity
 
-    const flush = async (): Promise<void> => {
-      const round = pending
-      pending = []
-      waiting = 0
-      const vectors = await this.o.embed(
-        round.flatMap((p) => p.documents),
-        signal
-      )
-      let at = 0
-      for (const p of round) {
-        index.setFile(p.rel, p, p.chunks, p.documents, vectors.slice(at, at + p.chunks.length))
-        at += p.chunks.length
+    const store = async (round: typeof embedding): Promise<void> => {
+      for (const { file, vectors } of round) {
+        let all: Float32Array[]
+        try {
+          all = await vectors
+        } catch (err) {
+          if (signal?.aborted) continue // the files that were finished in time are kept
+          throw err
+        }
+        index.setFile(file.rel, file, file.chunks, file.documents, all)
         updated++
       }
+    }
+    /**
+     * Hands the collected files to the workers, then stores the round before. Reading,
+     * chunking and inserting keep this thread about as busy as embedding keeps the
+     * workers, so the two run side by side instead of in turns.
+     */
+    const flush = async (): Promise<void> => {
+      const before = embedding
+      embedding = pending.map((file) => {
+        const vectors = this.o.embed(file.documents, signal)
+        vectors.catch(() => undefined) // reported when the file is stored
+        return { file, vectors }
+      })
+      embeddingChunks = waiting
+      pending = []
+      waiting = 0
+      await store(before)
     }
 
     let done = 0
@@ -165,7 +183,7 @@ export class Indexer {
       if (signal?.aborted) break
       const p = await this.prepare(rel)
       if (p === 'skipped') skipped++
-      else if (p !== 'unchanged' && index.chunkCount + waiting + p.chunks.length > maxChunks) {
+      else if (p !== 'unchanged' && index.chunkCount + embeddingChunks + waiting + p.chunks.length > maxChunks) {
         index.removeFile(rel)
         limited = true
         skipped++
@@ -178,6 +196,7 @@ export class Indexer {
       if (done % 20 === 0 || done === files.length) onProgress({ phase: 'embedding', done, total: files.length })
     }
     if (pending.length > 0 && !signal?.aborted) await flush()
+    await store(embedding)
     // A cancelled build keeps what it finished; the next one continues from there.
     onProgress({ phase: 'saving', done, total: files.length })
     if (index.needsSave) index.save()

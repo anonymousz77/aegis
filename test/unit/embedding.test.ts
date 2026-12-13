@@ -2,7 +2,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { Tokenizer } from '@huggingface/tokenizers'
 import { describe, expect, it } from 'vitest'
-import { assertVocabSize, embedBatch, encodeTruncated, MAX_TOKENS, poolRows } from '../../src/workers/inference.worker'
+import { assertVocabSize, embedBatch, encodeTruncated, MAX_TOKENS, meanPool } from '../../src/workers/inference.worker'
 import type { EmbeddingSession } from '../../src/workers/ortSession'
 
 const FIXTURES = path.resolve(__dirname, '../fixtures/tokenizer')
@@ -56,28 +56,28 @@ describe('encodeTruncated', () => {
   })
 })
 
-describe('poolRows', () => {
-  it('averages only real tokens and normalises every row', () => {
-    // two rows of two tokens, two dimensions; the second token of row 2 is padding
-    const hidden = Float32Array.from([1, 0, 0, 1, 3, 4, 100, 100])
-    const out = poolRows(hidden, 2, 2, 2, [2, 1])
-    expect(Array.from(out).map((x) => +x.toFixed(4))).toEqual([0.7071, 0.7071, 0.6, 0.8])
+describe('meanPool', () => {
+  it('averages the tokens and normalises the result', () => {
+    const pool = (hidden: number[]): number[] => Array.from(meanPool(Float32Array.from(hidden), hidden.length / 2, 2), (x) => +x.toFixed(4))
+    expect(pool([1, 0, 0, 1])).toEqual([0.7071, 0.7071])
+    expect(pool([3, 4])).toEqual([0.6, 0.8])
+    expect(pool([0, 0])).toEqual([0, 0])
   })
 })
 
 describe('embedBatch', () => {
-  it('pads to the longest text and masks the padding', async () => {
+  it('runs every text on its own, without padding', async () => {
     const session = recordingSession()
     const { vectors, dim } = await embedBatch(session, tensor, makeTokenizer(), ['one', 'one two three four'])
     expect(dim).toBe(2)
     expect(vectors).toHaveLength(4)
-    const { input_ids: ids, attention_mask: mask, token_type_ids: types } = session.feeds[0]
-    const [rows, len] = ids.dims
-    expect(rows).toBe(2)
-    const real = Array.from(mask.data.slice(0, len), Number)
-    expect(real).toEqual([1, 1, 1, ...Array(len - 3).fill(0)])
-    expect(Array.from(ids.data.slice(3, len), Number).every((x) => x === 0)).toBe(true)
-    expect(types.data.every((x) => x === 0n)).toBe(true)
+    expect(session.feeds).toHaveLength(2)
+    expect(session.feeds[0].input_ids.dims).toEqual([1, 3])
+    for (const { input_ids: ids, attention_mask: mask, token_type_ids: types } of session.feeds) {
+      expect(ids.data).toHaveLength(ids.dims[1])
+      expect(mask.data.every((x) => x === 1n)).toBe(true)
+      expect(types.data.every((x) => x === 0n)).toBe(true)
+    }
   })
 
   it('gives a text the same vector alone and inside a batch', async () => {

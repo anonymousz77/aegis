@@ -108,6 +108,48 @@ describe('what reaches the index', () => {
   }, 30_000)
 })
 
+describe('embedding and storing side by side', () => {
+  /** 600 one-chunk files: two full rounds of 256 and a rest. Each vector encodes the number in its text. */
+  const many = (maxChunks?: number): { index: SearchIndex; indexer: Indexer; storedAtRequest: number[] } => {
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    for (let i = 0; i < 600; i++) write(`f${i}.txt`, `item ${i} of a list with enough words to be indexed\n`)
+    const { index } = SearchIndex.open(path.join(root, '.index'), 'm', 2)
+    const storedAtRequest: number[] = []
+    const embed = async (texts: readonly string[]): Promise<Float32Array[]> => {
+      storedAtRequest.push(index.chunkCount)
+      return texts.map((t) => {
+        const angle = Number(/item (\d+)/.exec(t)?.[1]) / 600
+        return Float32Array.from([Math.cos(angle), Math.sin(angle)])
+      })
+    }
+    const include = (f: string): boolean => !f.startsWith('.index/')
+    return { index, storedAtRequest, indexer: new Indexer({ root, index, parser: plainParser, embed, include, maxChunks }) }
+  }
+
+  it('asks for the next round before the last one is stored, and gives every file its own vector', async () => {
+    const { index, indexer, storedAtRequest } = many()
+    expect(await indexer.build()).toMatchObject({ files: 600, chunks: 600, updated: 600, limited: false })
+    expect([0, 255, 256, 511, 512, 599].map((i) => storedAtRequest[i])).toEqual([0, 0, 0, 0, 256, 256])
+    for (const i of [0, 255, 256, 511, 512, 599]) {
+      const v = Float32Array.from([Math.cos(i / 600), Math.sin(i / 600)])
+      expect(index.search('', v, 1, 'vector')[0].file).toBe(`f${i}.txt`)
+    }
+  }, 60_000)
+
+  it('keeps the finished files when the build is cancelled', async () => {
+    const { index, indexer } = many()
+    const ac = new AbortController()
+    expect((await indexer.build((p) => p.done >= 300 && ac.abort(), ac.signal)).files).toBe(256)
+    expect(index.chunkCount).toBe(256)
+    expect((await indexer.build()).files).toBe(600)
+  }, 60_000)
+
+  it('counts chunks that are still being embedded towards the limit', async () => {
+    const { indexer } = many(300)
+    expect(await indexer.build()).toMatchObject({ chunks: 300, skipped: 300, limited: true })
+  }, 60_000)
+})
+
 describe('withPreviews', () => {
   it('shows current file content and drops hits whose file is gone or outside the folder', () => {
     write('a.ts', 'function alpha() {\n  return retryRequest()\n}\n')
