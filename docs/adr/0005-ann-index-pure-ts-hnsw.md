@@ -32,7 +32,8 @@ recall@10 ≥ 0.95 against exact brute force on 20k random vectors.
 
 *   Inserting took 2.3 ms per chunk at 100k chunks, more than half of what three workers need to embed
     one. efConstruction was lowered from 200, and a full node now drops a quarter of its links at once
-    instead of one per insert; the next run measured 1.0 ms, on another processor (`docs/results/perf`).
+    instead of one per insert; later runs measured 0.8 to 1.0 ms, on other processors
+    (`docs/results/perf`).
     Inserting and embedding run side by side (ADR-0013). The retrieval evaluation records recall@10
     against exact search on real embeddings: 0.973 to 0.999 (`docs/results/search`).
 *   If indexes exceed ~500k chunks, revisit with int8 quantisation or a native backend behind the same

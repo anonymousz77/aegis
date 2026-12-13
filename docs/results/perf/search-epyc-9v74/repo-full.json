@@ -3,21 +3,21 @@
   "files": 7330,
   "skipped": 194,
   "chunks": 105036,
-  "index_seconds": 524.2,
-  "chunks_per_second": 200.4,
-  "minutes_per_10k_files": 11.92,
+  "index_seconds": 516.4,
+  "chunks_per_second": 203.4,
+  "minutes_per_10k_files": 11.74,
   "rebuild_without_changes_seconds": 0.37,
   "end_to_end_query_ms": {
-    "p50": 10.64,
-    "p95": 15.21,
-    "p99": 24.72
+    "p50": 10.28,
+    "p95": 14.33,
+    "p99": 22.52
   },
-  "process_memory_mb": 1314.7,
+  "process_memory_mb": 1337.3,
   "machine": {
     "cpu": "AMD EPYC 9V74 80-Core Processor",
     "threads": 4,
     "node": "v22.16.0",
     "os": "linux"
   },
-  "commit": "c5388e8"
+  "commit": "fadd20c"
 }
