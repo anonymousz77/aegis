@@ -1,0 +1,63 @@
+name: Transformer experiment
+
+# Rebuilds the training data from the pinned repositories and compares a small
+# character-level transformer with the trees, on validation only (ADR-0003).
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'ml/aegis_ml/char_transformer.py'
+      - '.github/workflows/transformer.yml'
+
+concurrency:
+  group: transformer-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  AEGIS_DATA_DIR: ${{ github.workspace }}/.data
+  TORCH: '2.15.0'
+
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+          cache: 'npm'
+
+      - run: npm ci
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: '3.11'
+          enable-cache: true
+          cache-dependency-glob: ml/uv.lock
+
+      - name: Rebuild the training data
+        working-directory: ml
+        run: |
+          uv sync --locked
+          make data
+          git diff --stat -- ../docs/results/stage2/negatives_summary.json
+
+      - name: Train and compare
+        working-directory: ml
+        run: |
+          uv pip install "torch==${TORCH}" --index-url https://download.pytorch.org/whl/cpu
+          uv run --no-sync python -u -m aegis_ml.char_transformer --out ../transformer.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: transformer-experiment
+          path: |
+            transformer.json
+            docs/results/stage2/negatives_summary.json
