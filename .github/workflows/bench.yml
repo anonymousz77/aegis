@@ -1,0 +1,62 @@
+name: Search benchmarks
+
+# Speed and memory of semantic search against the budgets in docs/DESIGN.md.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/core/search/**'
+      - 'src/search/**'
+      - 'src/workers/**'
+      - 'src/tools/search*.ts'
+      - '.github/workflows/bench.yml'
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.16.0'
+          cache: 'npm'
+
+      - run: npm ci
+
+      # Fetches the pinned model through the extension's own verified downloader.
+      - run: npm run download-model
+
+      - name: 100,000 chunks (synthetic)
+        run: node --expose-gc out/tools/search-bench.cjs scale --chunks 100000 --out scale.json
+
+      - name: Check out a large public repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: microsoft/vscode
+          ref: '1.95.0'
+          path: corpus
+
+      - name: Index it with 1, 2 and 4 workers
+        run: |
+          mkdir -p part && cp -r corpus/src/vs/base part/base
+          node out/tools/search-bench.cjs repo --root part --workers 1 --out repo-part-1.json
+          node out/tools/search-bench.cjs repo --root part --workers 2 --out repo-part-2.json
+          node out/tools/search-bench.cjs repo --root part --workers 4 --out repo-part-4.json
+          node out/tools/search-bench.cjs repo --root corpus --workers 3 --out repo-full.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: search-benchmarks
+          path: |
+            scale.json
+            repo-*.json

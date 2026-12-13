@@ -18,6 +18,9 @@ function stage2Sha256() {
 
 const cliVersion = JSON.parse(fs.readFileSync(path.join(__dirname, 'cli', 'package.json'), 'utf8')).version
 
+/** Grammars the chunker loads; a test keeps this equal to GRAMMAR_NAMES in src/core/search/chunk.ts. */
+const GRAMMARS = ['typescript', 'tsx', 'javascript', 'python', 'go', 'java', 'rust', 'c-sharp', 'cpp', 'ruby', 'php', 'bash']
+
 /** onnxruntime-web files the CLI needs for WASM inference in Node (ADR-0004). */
 const ORT_WEB_FILES = ['ort.node.min.js', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']
 
@@ -39,6 +42,17 @@ function stageCliAssets() {
   const ortDist = path.dirname(require.resolve('onnxruntime-web'))
   fs.mkdirSync(path.join(dist, 'ort'), { recursive: true })
   for (const f of ORT_WEB_FILES) fs.copyFileSync(path.join(ortDist, f), path.join(dist, 'ort', f))
+}
+
+/** The tree-sitter runtime and the grammars the chunker uses (ADR-0007) go to out/wasm. */
+function stageGrammars() {
+  const from = path.dirname(require.resolve('@vscode/tree-sitter-wasm/wasm/tree-sitter.js'))
+  const to = path.join(__dirname, 'out', 'wasm')
+  fs.rmSync(to, { recursive: true, force: true })
+  fs.mkdirSync(to, { recursive: true })
+  for (const f of ['tree-sitter.js', 'tree-sitter.wasm', ...GRAMMARS.map((g) => `tree-sitter-${g}.wasm`)]) {
+    fs.copyFileSync(path.join(from, f), path.join(to, f))
+  }
 }
 
 /**
@@ -69,6 +83,23 @@ const bundles = {
     entryPoints: ['src/workers/inference.worker.ts'],
     outfile: 'out/workers/inference.worker.js',
   },
+  searchWorker: {
+    ...sharedOptions,
+    entryPoints: ['src/workers/search.worker.ts'],
+    outfile: 'out/workers/search.worker.js',
+  },
+  // The search view's page script: runs in VS Code's webview sandbox, not in Node.
+  searchView: {
+    ...sharedOptions,
+    entryPoints: ['src/webview/search/main.ts'],
+    outfile: 'out/webview/search.js',
+    platform: 'browser',
+    format: 'iife',
+    target: ['chrome118'], // Electron 27
+    sourcemap: false,
+    external: [],
+    define: {},
+  },
   featurize: {
     ...sharedOptions,
     entryPoints: ['src/ml/featurize.ts'],
@@ -85,6 +116,17 @@ const bundles = {
     ...sharedOptions,
     entryPoints: ['src/tools/scanBench.ts'],
     outfile: 'out/tools/scan-bench.cjs',
+  },
+  // Development only: retrieval quality on CodeSearchNet (docs/results/search).
+  searchEval: {
+    ...sharedOptions,
+    entryPoints: ['src/tools/searchEval.ts'],
+    outfile: 'out/tools/search-eval.cjs',
+  },
+  searchBench: {
+    ...sharedOptions,
+    entryPoints: ['src/tools/searchBench.ts'],
+    outfile: 'out/tools/search-bench.cjs',
   },
   // The npm package `aegis-secretscan`: core bundled in, zero runtime dependencies (ADR-0014).
   cli: {
@@ -110,9 +152,10 @@ async function main() {
   }
   await Promise.all(configs.map((cfg) => esbuild.build(cfg)))
   stageCliAssets()
+  stageGrammars()
 }
 
-module.exports = { bundles, sharedOptions }
+module.exports = { bundles, sharedOptions, GRAMMARS }
 
 if (require.main === module) {
   main().catch((err) => {

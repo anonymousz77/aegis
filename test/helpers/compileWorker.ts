@@ -9,25 +9,28 @@ import * as path from 'node:path'
 const TMP_ROOT = path.resolve(__dirname, '../../.vitest-tmp')
 
 /**
- * Compiles src/workers/inference.worker.ts to a standalone .cjs file in a
+ * Compiles one of src/workers/*.ts to a standalone .cjs file in a
  * project-local temp directory, independent of `npm run build`. Keeps
  * worker-spawning tests hermetic and immune to CI step ordering (CI currently
  * runs `test` before `build`).
  */
-export function compileInferenceWorker(): string {
+function compileWorker(name: string): string {
   fs.mkdirSync(TMP_ROOT, { recursive: true })
   const outDir = fs.mkdtempSync(path.join(TMP_ROOT, 'worker-'))
-  const outfile = path.join(outDir, 'inference.worker.cjs')
+  const outfile = path.join(outDir, `${name}.cjs`)
 
   esbuild.buildSync({
-    entryPoints: [path.resolve(__dirname, '../../src/workers/inference.worker.ts')],
+    entryPoints: [path.resolve(__dirname, `../../src/workers/${name}.ts`)],
     bundle: true,
     outfile,
     platform: 'node',
     format: 'cjs',
     target: ['node18'],
-    external: ['onnxruntime-node'],
+    external: ['onnxruntime-node', 'onnxruntime-web'],
   })
 
   return outfile
 }
+
+export const compileInferenceWorker = (): string => compileWorker('inference.worker')
+export const compileSearchWorker = (): string => compileWorker('search.worker')

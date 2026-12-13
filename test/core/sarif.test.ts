@@ -35,7 +35,7 @@ describe('toSarif', () => {
   const log = toSarif(
     [
       result(),
-      result({ ruleId: null, vendor: 'Likely secret (no vendor rule)', severity: 'medium', source: 'model', probability: 0.97 }),
+      result({ ruleId: null, vendor: 'Credential of an unknown vendor', severity: 'medium', source: 'model', probability: 0.97 }),
       result({ severity: 'low', file: 'docs/readme.md', commit: 'a'.repeat(40) }),
     ],
     { toolVersion: '1.2.3' }

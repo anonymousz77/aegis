@@ -140,6 +140,13 @@ export function scanRules(text: string, opts: ScanOptions): Finding[] {
   return findings
 }
 
+/** What the editor calls a finding. `vendor` alone is a label for lists and reports. */
+export function headline(finding: Finding): string {
+  if (finding.ruleId !== null) return `Possible ${finding.vendor}`
+  const label = finding.vendor.charAt(0).toLowerCase() + finding.vendor.slice(1)
+  return finding.source === 'model' ? `Possible ${label}` : `Possible credential: ${label}`
+}
+
 /**
  * Stage-1 only: vendor rules plus the entropy gate for everything else. Used
  * when stage-2 is disabled or its model cannot be loaded (ADR-0001 fallback).
@@ -161,7 +168,7 @@ export function scan(text: string, opts: ScanOptions): Finding[] {
 
     findings.push({
       ruleId: null,
-      vendor: `High-entropy ${charset} string (no vendor match)`,
+      vendor: `Random-looking ${charset} string`,
       severity,
       startOffset: candidate.start,
       endOffset: candidate.end,

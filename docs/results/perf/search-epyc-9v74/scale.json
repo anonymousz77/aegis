@@ -1,0 +1,25 @@
+{
+  "chunks": 100000,
+  "insert_ms_per_chunk": 0.908,
+  "hybrid_query_ms": {
+    "p50": 61.88,
+    "p95": 107.08,
+    "p99": 133.39
+  },
+  "hybrid_query_ms_after_reopen": {
+    "p50": 63.62,
+    "p95": 97.44,
+    "p99": 113.41
+  },
+  "index_memory_mb": 416.4,
+  "disk_mb": 258.6,
+  "save_ms": 510.8,
+  "open_ms": 874.1,
+  "machine": {
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "threads": 4,
+    "node": "v22.16.0",
+    "os": "linux"
+  },
+  "commit": "fadd20c"
+}

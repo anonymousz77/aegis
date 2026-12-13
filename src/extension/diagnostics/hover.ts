@@ -1,5 +1,5 @@
 import * as vscode from 'vscode'
-import type { Finding } from '../../core/secrets/pipeline'
+import { headline, type Finding } from '../../core/secrets/pipeline'
 import type { SecretsDiagnosticProvider } from './provider'
 
 export class SecretsHoverProvider implements vscode.HoverProvider {
@@ -20,7 +20,7 @@ export class SecretsHoverProvider implements vscode.HoverProvider {
 
 export function renderFindingMarkdown(finding: Finding): vscode.MarkdownString {
   const md = new vscode.MarkdownString()
-  md.appendMarkdown(`**Possible ${finding.vendor}**\n\n`)
+  md.appendMarkdown(`**${headline(finding)}**\n\n`)
   md.appendMarkdown(`Masked value: \`${finding.maskedPreview}\`\n\n`)
 
   if (finding.entropyBits !== undefined) {

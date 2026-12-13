@@ -84,6 +84,11 @@ export default defineConfig(
     },
   },
   {
+    // The search page runs in a browser sandbox.
+    files: ['src/webview/**/*.ts'],
+    languageOptions: { globals: { ...globals.browser } },
+  },
+  {
     files: ['test/**/*.ts'],
     rules: {
       'no-console': 'off',

@@ -44,7 +44,7 @@ function isSpecialFile(file: string): boolean {
  * repository cannot redirect Aegis's writes (baseline, report) to another file.
  * Devices and pipes (`--output /dev/null`) are written to directly.
  */
-export function writeFileAtomic(file: string, data: string, mode = 0o644, confineTo: readonly string[] = []): void {
+export function writeFileAtomic(file: string, data: string | Uint8Array, mode = 0o644, confineTo: readonly string[] = []): void {
   if (isSpecialFile(file)) {
     fs.writeFileSync(file, data)
     return

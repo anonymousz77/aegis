@@ -28,45 +28,39 @@ describe.skipIf(!runIntegration)('inference worker — real model integration', 
     await worker.terminate()
   })
 
-  it('embeds a single string into a valid unit vector', async () => {
-    worker.postMessage({ type: 'embed', id: 'single', text: 'const apiKey = "sk_live_abc123"' })
-    const response = await waitForMessage(worker, (msg) => 'id' in msg && msg.id === 'single')
+  const embed = async (id: number, texts: string[]): Promise<{ rows: Float32Array[]; durationMs: number }> => {
+    worker.postMessage({ type: 'embedBatch', id, texts })
+    const r = await waitForMessage(worker, (msg) => 'id' in msg && msg.id === id)
+    if (r.type !== 'embedBatchResult') throw new Error(JSON.stringify(r))
+    return { rows: texts.map((_, i) => r.vectors.slice(i * r.dim, (i + 1) * r.dim)), durationMs: r.durationMs }
+  }
+  const dot = (a: Float32Array, b: Float32Array): number => a.reduce((s, x, i) => s + x * b[i], 0)
 
-    expect(response.type).toBe('embedResult')
-    if (response.type !== 'embedResult') throw new Error('unreachable')
-    expect(response.vector).toHaveLength(384)
-    const norm = Math.sqrt(response.vector.reduce((sum, v) => sum + v * v, 0))
-    expect(Number.isFinite(norm)).toBe(true)
-    expect(norm).toBeCloseTo(1, 5)
+  it('puts a question closer to the code that answers it than to other code', async () => {
+    const { rows } = await embed(1, [
+      'where do we retry failed webhook deliveries?',
+      'async function redeliverWebhook(event) { for (let attempt = 0; attempt < 5; attempt++) { if (await post(event)) return } }',
+      'function formatCurrency(amount, locale) { return new Intl.NumberFormat(locale).format(amount) }',
+    ])
+    expect(rows[0]).toHaveLength(384)
+    expect(Math.hypot(...rows[0])).toBeCloseTo(1, 4)
+    expect(dot(rows[0], rows[1])).toBeGreaterThan(dot(rows[0], rows[2]) + 0.1)
   })
 
-  it('logs p50 latency for one string (5 runs, 1 warm-up)', async () => {
-    const text = 'where do we retry failed webhook deliveries?'
-    const durations: number[] = []
-    for (let i = 0; i < 6; i++) {
-      worker.postMessage({ type: 'embed', id: `warm-${i}`, text })
-      const response = await waitForMessage(worker, (msg) => 'id' in msg && msg.id === `warm-${i}`)
-      if (response.type === 'embedResult' && i > 0) durations.push(response.durationMs)
-    }
-    durations.sort((a, b) => a - b)
-    const p50 = durations[Math.floor(durations.length / 2)]
-    console.log(`[M1 latency] single string p50 over ${durations.length} runs: ${p50.toFixed(2)}ms`)
+  it('changes a vector only slightly when it is padded inside a batch (int8 model)', async () => {
+    const text = 'function parseConfig(raw) { return JSON.parse(raw) }'
+    const alone = (await embed(2, [text])).rows[0]
+    const batched = (await embed(3, [text, 'a considerably longer text '.repeat(20)])).rows[0]
+    expect(dot(alone, batched)).toBeGreaterThan(0.97)
+  })
+
+  it('logs latency for a query and for a batch of 32 chunks', async () => {
+    const query: number[] = []
+    for (let i = 0; i < 6; i++) query.push((await embed(10 + i, ['where do we retry failed webhook deliveries?'])).durationMs)
+    const p50 = query.slice(1).sort((a, b) => a - b)[2]
+    const batch = (await embed(20, Array.from({ length: 32 }, (_, i) => `function sample${i}() { return compute(${i}) }`))).durationMs
+    console.log(`[embedding latency] query p50 ${p50.toFixed(2)} ms; batch of 32 ${batch.toFixed(1)} ms`)
     expect(p50).toBeGreaterThan(0)
-  }, 60_000)
-
-  it('logs latency for a batch of 32 strings', async () => {
-    const texts = Array.from({ length: 32 }, (_, i) => `sample code snippet number ${i}`)
-    worker.postMessage({ type: 'embedBatch', id: 'batch-32', texts })
-    const response = await waitForMessage(worker, (msg) => 'id' in msg && msg.id === 'batch-32')
-
-    expect(response.type).toBe('embedBatchResult')
-    if (response.type !== 'embedBatchResult') throw new Error('unreachable')
-    expect(response.vectors).toHaveLength(32)
-    console.log(
-      `[M1 latency] batch of 32 total: ${response.durationMs.toFixed(2)}ms ` +
-        `(${(response.durationMs / 32).toFixed(2)}ms/item avg)`
-    )
-    expect(response.durationMs).toBeGreaterThan(0)
   }, 60_000)
 })
 

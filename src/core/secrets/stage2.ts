@@ -63,7 +63,7 @@ export class Stage2MetaError extends Error {
 /** Below this probability a rule hit with an agreeing context signal is stepped down (ADR-0001). */
 export const RULE_DOWNGRADE_PROBABILITY = 0.05
 const DOWNGRADE_SIGNALS = new Set(['is_test_file', 'identifier_hint', 'known_example_value', 'placeholder_password'])
-export const MODEL_VENDOR = 'Likely secret (no vendor rule)'
+export const MODEL_VENDOR = 'Credential of an unknown vendor'
 
 const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
