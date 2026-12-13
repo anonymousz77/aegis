@@ -10,17 +10,17 @@ that the extension runs. Every setting was chosen on the validation part.
 | | MRR@10 | nDCG@10 | Found in the first 10 | Found first |
 |---|---:|---:|---:|---:|
 | Keyword search (BM25) | 0.604 | 0.648 | 78.8% | 50.9% |
-| Search by meaning (vectors) | 0.518 | 0.562 | 70.0% | 42.1% |
-| **Both, as shipped** | 0.647 | 0.692 | 83.4% | 54.5% |
+| Search by meaning (vectors) | 0.518 | 0.563 | 70.3% | 42.2% |
+| **Both, as shipped** | 0.647 | 0.693 | 83.4% | 54.5% |
 
 | Language (MRR@10) | Chunks | Keyword | Meaning | Both | Graph against exact search, recall@10 |
 |---|---:|---:|---:|---:|---:|
-| Python | 10,818 | 0.572 | 0.588 | **0.656** | 0.988 |
-| JavaScript | 7,572 | 0.432 | 0.340 | **0.465** | 0.983 |
-| Go | 10,344 | 0.837 | 0.698 | **0.852** | 0.962 |
-| Java | 10,867 | 0.635 | 0.426 | **0.653** | 0.974 |
-| PHP | 11,931 | 0.535 | 0.425 | **0.570** | 0.987 |
-| Ruby | 2,251 | 0.612 | 0.630 | **0.685** | 0.999 |
+| Python | 10,818 | 0.572 | 0.585 | **0.654** | 0.988 |
+| JavaScript | 7,572 | 0.432 | 0.341 | **0.466** | 0.985 |
+| Go | 10,345 | 0.837 | 0.704 | **0.854** | 0.974 |
+| Java | 10,867 | 0.635 | 0.428 | **0.651** | 0.973 |
+| PHP | 11,931 | 0.535 | 0.424 | **0.572** | 0.984 |
+| Ruby | 2,251 | 0.612 | 0.629 | **0.685** | 0.999 |
 
 ## What the numbers say
 
@@ -29,8 +29,8 @@ that the extension runs. Every setting was chosen on the validation part.
     still adds to keyword search: the combination wins in every language.
 *   **JavaScript is the weakest language** for both kinds of search.
 *   **The model reads 128 tokens of a chunk.** Reading 256 takes longer and does not help: MRR@10 of
-    vectors alone is 0.519 against 0.518, and for functions of 25 lines or more it is worse
-    (0.402 against 0.443).
+    vectors alone is 0.518 for both, and for functions of 25 lines or more it is worse
+    (0.402 against 0.444).
 *   Of 16 off-topic questions ("how long to boil an egg") asked in each language, more than half get no
     hit by meaning, because a hit needs a cosine similarity of 0.3. The limit was chosen here too.
 
