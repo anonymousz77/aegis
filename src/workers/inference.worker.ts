@@ -7,6 +7,7 @@ import * as fs from 'node:fs'
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { Tokenizer } from '@huggingface/tokenizers'
 import { EMBEDDING_DIM } from '../search/model'
+import type { OrtBackend } from '../runtime/stage2Loader'
 import { loadEmbeddingSession, type EmbeddingSession, type OrtTensorFactory } from './ortSession'
 
 /** vocab_size from the same config.json — the tokenizer must match this exactly. */
@@ -19,7 +20,7 @@ const MAX_INPUT_CHARS = 4000
 export type WorkerRequest = { type: 'embedBatch'; id: number; texts: string[] }
 
 export type WorkerResponse =
-  | { type: 'ready' }
+  | { type: 'ready'; backend: OrtBackend }
   /** `vectors` holds texts.length × dim values. */
   | { type: 'embedBatchResult'; id: number; vectors: Float32Array; dim: number; durationMs: number }
   | { type: 'error'; id: number | 'startup'; message: string }
@@ -131,8 +132,8 @@ async function main(): Promise<void> {
     JSON.parse(fs.readFileSync(data.tokenizerConfigPath, 'utf-8'))
   )
   assertVocabSize(tokenizer)
-  const { session, tensor } = data.fakeSession
-    ? { session: fakeSession(), tensor: (d: BigInt64Array, dims: readonly number[]): unknown => ({ data: d, dims }) }
+  const { session, tensor, backend } = data.fakeSession
+    ? { session: fakeSession(), tensor: (d: BigInt64Array, dims: readonly number[]): unknown => ({ data: d, dims }), backend: 'native' as const }
     : await loadEmbeddingSession(data.onnxPath as string)
 
   port.on('message', async (msg: WorkerRequest) => {
@@ -146,7 +147,7 @@ async function main(): Promise<void> {
       port.postMessage({ type: 'error', id: msg.id, message: err instanceof Error ? err.message : String(err) } satisfies WorkerResponse)
     }
   })
-  port.postMessage({ type: 'ready' } satisfies WorkerResponse)
+  port.postMessage({ type: 'ready', backend } satisfies WorkerResponse)
 }
 
 if (!isMainThread) {

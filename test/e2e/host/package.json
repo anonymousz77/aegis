@@ -1,0 +1,8 @@
+{
+  "name": "aegis-e2e-host",
+  "publisher": "aegis-dev",
+  "description": "Empty extension: VS Code needs one to run tests against the installed VSIX.",
+  "version": "0.0.0",
+  "private": true,
+  "engines": { "vscode": "^1.85.0" }
+}

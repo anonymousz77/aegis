@@ -43,6 +43,7 @@ export class EmbedPool {
   private closed = false
   private nextId = 1
   private texts = 0
+  private slow = false
 
   constructor(private readonly options: PoolOptions) {
     for (let i = 0; i < Math.max(1, options.size); i++) this.spawn()
@@ -109,6 +110,10 @@ export class EmbedPool {
     slot.worker.on('message', (msg: WorkerResponse) => {
       if (msg.type === 'ready') {
         slot.ready = true
+        if (msg.backend === 'wasm' && !this.slow) {
+          this.slow = true
+          this.options.onWarning?.('no native ONNX Runtime on this machine: indexing uses WebAssembly and takes longer')
+        }
       } else if (msg.type === 'embedBatchResult') {
         this.texts += slot.job?.texts.length ?? 0
         slot.job?.resolve({ vectors: msg.vectors, dim: msg.dim })
