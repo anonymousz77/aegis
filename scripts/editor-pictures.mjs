@@ -97,9 +97,13 @@ try {
   }
   const context = browser.contexts()[0]
   const page = context.pages()[0] ?? (await context.waitForEvent('page'))
-  // Twice the pixels, so that text stays sharp on dense screens. setViewportSize() would reset that.
+  await page.setViewportSize(SIZE)
   const devtools = await context.newCDPSession(page)
-  await devtools.send('Emulation.setDeviceMetricsOverride', { ...SIZE, deviceScaleFactor: 2, mobile: false })
+  /** A picture with twice the pixels, so that text stays sharp on dense screens. */
+  const picture = async (name, clip = { x: 0, y: 0, ...SIZE }) => {
+    const { data } = await devtools.send('Page.captureScreenshot', { format: 'png', clip: { ...clip, scale: 2 } })
+    fs.writeFileSync(path.join(out, name), Buffer.from(data, 'base64'))
+  }
   const command = async (title) => {
     await page.keyboard.press('F1')
     await page.locator('.quick-input-widget input').first().fill(`>${title}`)
@@ -114,7 +118,7 @@ try {
   await command('Notifications: Clear All Notifications')
   await command('Problems: Focus on Problems View')
   await wait(1200)
-  await page.screenshot({ path: path.join(out, 'findings.png') })
+  await picture('findings.png')
   await shoot(page, 3)
 
   // 2. The quick fix.
@@ -124,7 +128,7 @@ try {
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+.' : 'Control+.')
   await page.locator('.action-widget').first().waitFor()
   await wait(600)
-  await page.screenshot({ path: path.join(out, 'fix.png') })
+  await picture('fix.png')
   await shoot(page, 3)
   await page.getByText(/environment variable/i).first().click()
   await wait(2500)
@@ -165,10 +169,10 @@ try {
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await wait(1500)
-  await page.screenshot({ path: path.join(out, 'search.png') })
+  await picture('search.png')
   // The view alone, for narrow screens.
   const { x, y, width, height } = await page.locator('.part.sidebar').boundingBox()
-  await page.screenshot({ path: path.join(out, 'search-view.png'), clip: { x, y, width, height: Math.min(height, 560) } })
+  await picture('search-view.png', { x, y, width, height: Math.min(height, 560) })
   await shoot(page, 4)
   list.push(list.at(-1).split('\n')[0]) // the concat format repeats the last file
   fs.writeFileSync(path.join(out, 'frames', 'list.txt'), `${list.join('\n')}\n`)
