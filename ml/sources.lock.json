@@ -24,7 +24,7 @@
     "name": "FluentValidation/FluentValidation",
     "commit": "5903fa65863ec66dabf10646b9c09b33130a03e8",
     "license": "Apache-2.0",
-    "license_file": "LICENSE.txt",
+    "license_file": "License.txt",
     "split": "test"
   },
   {
@@ -444,7 +444,7 @@
     "name": "sindresorhus/got",
     "commit": "25cb4bfae8cee947865f508cf66bc3fd8ab86569",
     "license": "MIT",
-    "license_file": "LICENSE",
+    "license_file": "license",
     "split": "train"
   },
   {

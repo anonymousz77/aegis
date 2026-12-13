@@ -72,9 +72,15 @@ def clone_at(name: str, commit: str, dest: Path) -> None:
 
 
 def license_file_present(dest: Path) -> str | None:
+    """The license file's name as the repository spells it ("license", "License.txt").
+
+    Comparing without case keeps Linux in step with Windows and macOS, whose file
+    systems find "LICENSE" whichever way it is written.
+    """
+    present = {entry.name.lower(): entry.name for entry in dest.iterdir()}
     for f in LICENSE_FILES:
-        if (dest / f).exists():
-            return f
+        if f.lower() in present:
+            return present[f.lower()]
     return None
 
 
