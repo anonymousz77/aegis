@@ -78,11 +78,11 @@ exports.run = async () => {
 
   // A question finds the function that is named differently.
   const best = async (query) => (await api.search.search(query))[0]
-  assert.equal((await best('try a request again when it fails'))?.path, 'src/retry.ts')
+  assert.equal((await best('try a request again when it fails'))?.file, 'src/retry.ts')
 
   // A saved change is found without a rebuild. The index on disk follows minutes later.
   fs.writeFileSync(path.join(folder, 'src', 'added.ts'), 'export function parseInvoice(text: string) {\n  return JSON.parse(text)\n}\n')
-  await until('the new file in the search results', async () => (await best('parse an invoice'))?.path === 'src/added.ts')
+  await until('the new file in the search results', async () => (await best('parse an invoice'))?.file === 'src/added.ts')
   step('a new file is found')
   assert.equal(api.guard.stats().allowed, requests, 'indexing made a network request')
   assert.equal(api.guard.stats().blocked, 0)
