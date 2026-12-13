@@ -66,7 +66,7 @@ def load() -> Data:
     data = assemble(
         read_compact(ds / "negatives.parquet"),
         read_compact(ds / "positives.parquet"),
-        read_compact(ds / "files.parquet", ["split", "bytes"]),
+        read_compact(ds / "files.parquet", ["repo", "split", "bytes"]),
         names=schema()["names"],
     )
     if (ds / "creddata.parquet").exists():
