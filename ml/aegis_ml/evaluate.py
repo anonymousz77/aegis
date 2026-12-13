@@ -533,6 +533,37 @@ def full_result(data: Data, m: Calibrated, vocab: list[str] | None, split: str) 
     return res
 
 
+def value_shape(token: str) -> str:
+    """`hunter2!` -> `a6 0 #`: what kind of value it was, without showing it."""
+    out: list[tuple[str, int]] = []
+    for c in token:
+        k = "a" if c.islower() else "A" if c.isupper() else "0" if c.isdigit() else "#"
+        out = [*out[:-1], (k, out[-1][1] + 1)] if out and out[-1][0] == k else [*out, (k, 1)]
+    return " ".join(k if n == 1 else f"{k}{n}" for k, n in out)
+
+
+def validation_report(data: Data, m: Calibrated, vocab: list[str] | None, limit: int = 120) -> str:
+    """Where the model is wrong on validation data: missed secrets by format and place,
+    and the clean files with a false alarm. Names places and shapes, never a value."""
+    va = subset(data, "val")
+    p = m.prob(design_matrix(va, data.xcols, m.extra["variant"], vocab))
+    pos = va["label"].to_numpy() == 1
+    best = va[pos].assign(p=np.where(va.loc[pos, "rule"].astype(bool), 1.0, p[pos]))
+    best = best.sort_values("p").drop_duplicates("secret_id", keep="last")
+    low = best[best["p"] < m.tau]
+    _, unproposed = secret_ids("val", ("provider",))
+    out = [f"{len(best)} secrets proposed, {len(low)} of them rejected, {len(unproposed)} never proposed"]
+    for by in ("format", "template", "ident_kind"):
+        g = best.assign(missed=best["p"] < m.tau).groupby(by, observed=True)["missed"].agg(["sum", "count"])
+        out.append(g[g["sum"] > 0].sort_values("sum", ascending=False).head(15).to_string())
+    for r in low.head(limit).itertuples():
+        out.append(f"rejected p={r.p:.3f} {r.format} in {r.template}, name {r.ident_kind}: {value_shape(str(r.tok))}")
+    worst = va[~pos].assign(p=p[~pos]).sort_values("p", ascending=False).drop_duplicates(["repo", "path"])
+    for r in worst[worst["p"] >= m.tau].head(limit).itertuples():
+        out.append(f"alarm p={r.p:.3f} {r.repo} {r.path}:{r.line} {r.ntype}/{r.ident_kind}: {value_shape(str(r.tok))}")
+    return "\n".join(out)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=7)
@@ -604,6 +635,9 @@ def main(argv: list[str] | None = None) -> int:
     for v in args.variants:
         print(f"[lofo] {v}: mean validation recall {mean_lofo(v, 'val'):.4f}", flush=True)
     if not args.final:
+        for v in args.variants:
+            if v != "vendor_identity":
+                print(f"[report] {v}/{best_kind[v]}\n{validation_report(data, *fitted[f'{v}/{best_kind[v]}'])}")
         print(f"[eval] development run, {time.time() - t0:.0f} s; test data not used")
         return 0
 
