@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { globToRegExp, SearchService, type SearchState, type WorkerPort } from '../../src/extension/search/service'
+import { SearchService, type SearchState, type WorkerPort } from '../../src/extension/search/service'
 import type { SearchRequest, SearchResponse, SearchWorkerData } from '../../src/workers/search.worker'
 
-const summary = { files: 3, chunks: 9, updated: 3, removed: 0, skipped: 0, durationMs: 5 }
+const summary = { files: 3, chunks: 9, updated: 3, removed: 0, skipped: 0, limited: false, durationMs: 5 }
 
 /** Stands in for the worker thread: records requests, lets the test answer them. */
 class FakeWorker implements WorkerPort {
@@ -78,7 +78,7 @@ describe('SearchService', () => {
     workers[0].emit('message', { type: 'done', id: 1, result: summary })
     expect(await done).toEqual(summary)
     expect(states).toEqual(['starting', 'ready', 'indexing', 'ready'])
-    expect(service.state).toEqual({ kind: 'ready', files: 3, chunks: 9 })
+    expect(service.state).toEqual({ kind: 'ready', files: 3, chunks: 9, limited: false })
     expect(log.warn.mock.calls[0][0]).toMatch(/will be rebuilt: index format 0/)
   })
 
@@ -128,21 +128,5 @@ describe('SearchService', () => {
     await vi.advanceTimersByTimeAsync(6000)
     await closed
     expect(workers[0].terminate).toHaveBeenCalledOnce()
-  })
-})
-
-describe('globToRegExp', () => {
-  it.each([
-    ['**/node_modules', 'a/node_modules/x.js', true],
-    ['**/node_modules', 'my_node_modules.ts', false],
-    ['dist/**', 'dist/a/b.js', true],
-    ['dist/**', 'src/dist.ts', false],
-    ['**/*.{test,spec}.ts', 'src/a.spec.ts', true],
-    ['**/*.{test,spec}.ts', 'src/a.ts', false],
-    ['src/?.ts', 'src/a.ts', true],
-    ['docs', 'docs/guide.md', true],
-    ['a+b(1).ts', 'a+b(1).ts', true],
-  ])('%s on %s', (glob, file, expected) => {
-    expect(new RegExp(globToRegExp(glob)).test(file)).toBe(expected)
   })
 })

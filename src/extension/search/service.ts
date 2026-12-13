@@ -12,7 +12,7 @@ export type SearchState =
   | { kind: 'idle' }
   | { kind: 'starting' }
   | { kind: 'indexing'; progress: IndexProgress }
-  | { kind: 'ready'; files: number; chunks: number }
+  | { kind: 'ready'; files: number; chunks: number; limited?: boolean }
   | { kind: 'failed'; reason: string }
 
 /** The part of a worker thread this service uses. */
@@ -127,14 +127,14 @@ export class SearchService {
     })
   }
 
-  /** Indexes everything that changed since the last build. */
-  async build(): Promise<IndexSummary> {
+  /** Indexes everything that changed since the last build; `fresh` starts over. */
+  async build(fresh = false): Promise<IndexSummary> {
     try {
-      const r = await this.request<IndexSummary>((id) => ({ type: 'build', id }))
+      const r = await this.request<IndexSummary>((id) => (fresh ? { type: 'build', id, fresh } : { type: 'build', id }))
       this.o.log.info(
         `search index: ${r.files} files, ${r.chunks} chunks (${r.updated} updated, ${r.removed} removed) in ${(r.durationMs / 1000).toFixed(1)} s`
       )
-      this.set({ kind: 'ready', files: r.files, chunks: r.chunks })
+      this.set({ kind: 'ready', files: r.files, chunks: r.chunks, limited: r.limited })
       return r
     } catch (err) {
       if (this.current.kind === 'indexing') this.set({ kind: 'failed', reason: (err as Error).message })
@@ -164,7 +164,9 @@ export class SearchService {
     this.changed.clear()
     try {
       const r = await this.request<IndexSummary>((id) => ({ type: 'update', id, files }))
-      if (this.current.kind === 'ready') this.set({ kind: 'ready', files: r.files, chunks: r.chunks })
+      if (this.current.kind === 'ready') {
+        this.set({ kind: 'ready', files: r.files, chunks: r.chunks, limited: r.limited || this.current.limited })
+      }
     } catch (err) {
       this.o.log.warn(`could not update the search index: ${(err as Error).message}`)
     }
@@ -181,34 +183,4 @@ export class SearchService {
     await worker.terminate()
     this.listeners.clear()
   }
-}
-
-/**
- * Turns a glob from `files.exclude` / `aegis.search.exclude` into a regular
- * expression over root-relative paths. Supports `**`, `*`, `?` and `{a,b}`; a
- * match on a folder excludes everything below it.
- */
-export function globToRegExp(glob: string): string {
-  let out = ''
-  let group = 0
-  for (let i = 0; i < glob.length; i++) {
-    const c = glob[i]
-    if (c === '*' && glob[i + 1] === '*') {
-      i++
-      if (glob[i + 1] === '/') {
-        i++
-        out += '(?:[^/]+/)*'
-      } else out += '.*'
-    } else if (c === '*') out += '[^/]*'
-    else if (c === '?') out += '[^/]'
-    else if (c === '{') {
-      group++
-      out += '(?:'
-    } else if (c === '}' && group > 0) {
-      group--
-      out += ')'
-    } else if (c === ',' && group > 0) out += '|'
-    else out += c.replace(/[.+^$()|[\]\\{}]/g, '\\$&')
-  }
-  return `^${out}${')'.repeat(group)}(?:/|$)`
 }

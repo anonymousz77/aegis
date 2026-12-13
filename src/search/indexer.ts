@@ -8,6 +8,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { insideRepository, listFiles } from '../cli/git'
 import { chunkDocument, type Chunk } from '../core/search/chunk'
+import { blankSecrets } from '../core/search/redact'
 import { decodeText, within } from '../runtime/fsutil'
 import type { CodeParser } from './parser'
 import type { SearchIndex } from './searchIndex'
@@ -35,6 +36,8 @@ export interface IndexSummary {
   updated: number
   removed: number
   skipped: number
+  /** True when the chunk limit left files out. */
+  limited: boolean
   durationMs: number
 }
 
@@ -45,6 +48,8 @@ export interface IndexerOptions {
   embed: (texts: readonly string[], signal?: AbortSignal) => Promise<Float32Array[]>
   /** Extra filter, e.g. the user's exclude globs. */
   include?: (rel: string) => boolean
+  /** Files that would push the index past this many chunks are left out. */
+  maxChunks?: number
 }
 
 
@@ -109,6 +114,13 @@ export class Indexer {
     })
   }
 
+  /** Forgets every file, so the next build starts from nothing. */
+  clear(): Promise<void> {
+    return this.serial(async () => {
+      for (const rel of this.o.index.filePaths()) this.o.index.removeFile(rel)
+    })
+  }
+
   /** Re-indexes single files after a change, creation or deletion. */
   update(files: readonly string[]): Promise<IndexSummary> {
     return this.serial(async () => {
@@ -129,6 +141,8 @@ export class Indexer {
     let skipped = 0
     let pending: Pending[] = []
     let waiting = 0
+    let limited = false
+    const maxChunks = this.o.maxChunks ?? Infinity
 
     const flush = async (): Promise<void> => {
       const round = pending
@@ -151,7 +165,11 @@ export class Indexer {
       if (signal?.aborted) break
       const p = await this.prepare(rel)
       if (p === 'skipped') skipped++
-      else if (p !== 'unchanged') {
+      else if (p !== 'unchanged' && index.chunkCount + waiting + p.chunks.length > maxChunks) {
+        index.removeFile(rel)
+        limited = true
+        skipped++
+      } else if (p !== 'unchanged') {
         pending.push(p)
         waiting += p.chunks.length
         if (waiting >= ROUND) await flush()
@@ -169,6 +187,7 @@ export class Indexer {
       updated,
       removed: 0,
       skipped,
+      limited,
       durationMs: performance.now() - started,
     }
   }
@@ -201,7 +220,7 @@ export class Indexer {
       index.removeFile(rel)
       return 'skipped'
     }
-    const chunks = await parser.chunk(rel, text)
+    const chunks = await parser.chunk(rel, blankSecrets(text, rel))
     return { rel, hash, size: st.size, mtimeMs: st.mtimeMs, chunks, documents: chunks.map((c) => chunkDocument(rel, c)) }
   }
 }

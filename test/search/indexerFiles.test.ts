@@ -2,10 +2,12 @@ import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { chunkText, type SyntaxNode } from '../../src/core/search/chunk'
+import { chunkText, type Chunk, type SyntaxNode } from '../../src/core/search/chunk'
 import { Indexer, workspaceFiles } from '../../src/search/indexer'
 import type { CodeParser } from '../../src/search/parser'
+import { withPreviews } from '../../src/search/previews'
 import { SearchIndex } from '../../src/search/searchIndex'
+import { FAKE_GITHUB_PAT } from '../helpers/fakeSecrets'
 
 /** Which files may enter the index; no model or grammar needed. */
 let root: string
@@ -20,11 +22,14 @@ beforeEach(() => {
 })
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
+const plainParser = {
+  chunk: async (_f: string, text: string): Promise<Chunk[]> => chunkText(text, null, null),
+} as unknown as CodeParser
+
 const setup = (): { index: SearchIndex; indexer: Indexer } => {
   const { index } = SearchIndex.open(path.join(root, '.index'), 'm', 2)
-  const parser = { chunk: async (_f: string, text: string) => chunkText(text, null, null) } as unknown as CodeParser
-  const embed = async (texts: readonly string[]): Promise<Float32Array[]> => texts.map(() => Float32Array.from([1, 0]))
-  return { index, indexer: new Indexer({ root, index, parser, embed, include: (f) => !f.startsWith('.index/') }) }
+  const embed = async (texts: readonly string[]): Promise<Float32Array[]> => texts.map((): Float32Array => Float32Array.from([1, 0]))
+  return { index, indexer: new Indexer({ root, index, parser: plainParser, embed, include: (f): boolean => !f.startsWith('.index/') }) }
 }
 
 describe('files that may be indexed', () => {
@@ -70,5 +75,45 @@ describe('symbol names', () => {
     const cls = { ...leaf('class_declaration', 0, text.length - 1), childForFieldName: (n: string): SyntaxNode | null => (n === 'name' ? id : null) }
     const [chunk] = chunkText(text, { ...leaf('program', 0, text.length), namedChildren: [cls] }, 'typescript')
     expect(chunk.symbol?.length).toBeLessThanOrEqual(200)
+  })
+})
+
+describe('what reaches the index', () => {
+  it('never includes a credential found in the source', async () => {
+    write('src/a.ts', `export const token = "${FAKE_GITHUB_PAT}"\nexport const retries = computeRetries()\n`)
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    const { index } = SearchIndex.open(path.join(root, '.index'), 'm', 2)
+    const seen: string[] = []
+    const embed = async (texts: readonly string[]): Promise<Float32Array[]> => {
+      seen.push(...texts)
+      return texts.map((): Float32Array => Float32Array.from([1, 0]))
+    }
+    await new Indexer({ root, index, parser: plainParser, embed, include: (f): boolean => !f.startsWith('.index/') }).build()
+    expect(seen.join('\n')).toContain('computeRetries')
+    expect(seen.join('\n')).not.toContain(FAKE_GITHUB_PAT.slice(4, 14))
+    for (const f of fs.readdirSync(path.join(root, '.index'))) {
+      expect(fs.readFileSync(path.join(root, '.index', f), 'latin1').toLowerCase()).not.toContain(FAKE_GITHUB_PAT.slice(4, 14).toLowerCase())
+    }
+  }, 30_000)
+
+  it('stops at the chunk limit and says so', async () => {
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    for (let i = 0; i < 6; i++) write(`f${i}.txt`, `file number ${i} has some words in it\n`)
+    const { index } = SearchIndex.open(path.join(root, '.index'), 'm', 2)
+    const embed = async (texts: readonly string[]): Promise<Float32Array[]> => texts.map((): Float32Array => Float32Array.from([1, 0]))
+    const indexer = new Indexer({ root, index, parser: plainParser, embed, include: (f): boolean => !f.startsWith('.index/'), maxChunks: 4 })
+    expect(await indexer.build()).toMatchObject({ chunks: 4, skipped: 2, limited: true })
+    await indexer.clear()
+    expect(index.chunkCount).toBe(0)
+  }, 30_000)
+})
+
+describe('withPreviews', () => {
+  it('shows current file content and drops hits whose file is gone or outside the folder', () => {
+    write('a.ts', 'function alpha() {\n  return retryRequest()\n}\n')
+    const hit = { startLine: 1, endLine: 3, symbol: null, kind: 'function' as const, score: 1 }
+    const out = withPreviews(root, [{ ...hit, file: 'a.ts' }, { ...hit, file: 'gone.ts' }, { ...hit, file: '../../package.json' }], ['retry'])
+    expect(out).toHaveLength(1)
+    expect(out[0].preview.lines[1].text).toBe('  return retryRequest()')
   })
 })

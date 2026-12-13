@@ -4,7 +4,10 @@
  * The host only exchanges small messages with it.
  */
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
+import { globMatcher } from '../core/search/glob'
+import { queryTerms, type Preview } from '../core/search/preview'
 import { Indexer, type IndexProgress, type IndexSummary } from '../search/indexer'
+import { withPreviews } from '../search/previews'
 import { CodeParser } from '../search/parser'
 import { EmbedPool } from '../search/pool'
 import { SearchIndex, type SearchHit, type SearchMode } from '../search/searchIndex'
@@ -20,19 +23,23 @@ export interface SearchWorkerData {
   embedWorkerFile: string
   embed: WorkerStartupData
   poolSize: number
-  /** Root-relative path prefixes or suffixes are matched by the host's globs, compiled to regular expressions. */
+  /** Globs over root-relative paths that stay out of the index. */
   exclude: string[]
+  maxChunks: number
 }
 
 export type SearchRequest =
-  | { type: 'build'; id: number }
+  /** `fresh` forgets the stored index first. */
+  | { type: 'build'; id: number; fresh?: boolean }
   | { type: 'cancel' }
   | { type: 'update'; id: number; files: string[] }
   | { type: 'search'; id: number; query: string; limit: number; mode: SearchMode }
   | { type: 'close'; id: number }
 
+export type PreviewedHit = SearchHit & { preview: Preview }
+
 export interface SearchReply {
-  hits: SearchHit[]
+  hits: PreviewedHit[]
   durationMs: number
   files: number
   chunks: number
@@ -56,13 +63,14 @@ async function main(): Promise<void> {
   const parser = await CodeParser.create(d.wasmDir, warn)
   const pool = new EmbedPool({ workerFile: d.embedWorkerFile, workerData: d.embed, size: d.poolSize, onWarning: warn })
   const { index, reason } = SearchIndex.open(d.indexDir, d.modelId, d.dim)
-  const exclude = d.exclude.map((e) => new RegExp(e))
+  const exclude = d.exclude.map(globMatcher)
   const indexer = new Indexer({
     root: d.root,
     index,
     parser,
     embed: (texts, signal): Promise<Float32Array[]> => pool.embed(texts, signal),
-    include: (rel): boolean => !exclude.some((e) => e.test(rel)),
+    include: (rel): boolean => !exclude.some((matches) => matches(rel)),
+    maxChunks: d.maxChunks,
   })
   let building: AbortController | null = null
 
@@ -71,6 +79,7 @@ async function main(): Promise<void> {
       case 'build': {
         building?.abort()
         const ac = (building = new AbortController())
+        if (m.fresh) await indexer.clear()
         try {
           return await indexer.build((progress) => post({ type: 'progress', progress }), ac.signal)
         } finally {
@@ -81,8 +90,8 @@ async function main(): Promise<void> {
         return indexer.update(m.files)
       case 'search': {
         const started = performance.now()
-        const vector = m.mode === 'keyword' ? null : (await pool.embed([m.query]))[0]
-        const hits = index.search(m.query, vector, m.limit, m.mode)
+        const vector = m.mode === 'keyword' ? null : (await pool.embed([m.query], undefined, true))[0]
+        const hits = withPreviews(d.root, index.search(m.query, vector, m.limit, m.mode), queryTerms(m.query))
         return { hits, durationMs: performance.now() - started, files: index.fileCount, chunks: index.chunkCount }
       }
       case 'close':

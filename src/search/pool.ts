@@ -53,7 +53,8 @@ export class EmbedPool {
     return this.texts
   }
 
-  async embed(texts: readonly string[], signal?: AbortSignal): Promise<Float32Array[]> {
+  /** `urgent` texts (a typed query) go before everything that is waiting. */
+  async embed(texts: readonly string[], signal?: AbortSignal, urgent = false): Promise<Float32Array[]> {
     if (texts.length === 0) return []
     const size = this.options.batchSize ?? BATCH
     const order = texts.map((_, i) => i).sort((a, b) => texts[a].length - texts[b].length)
@@ -64,7 +65,8 @@ export class EmbedPool {
       batches.push(
         this.run(
           part.map((x) => texts[x]),
-          signal
+          signal,
+          urgent
         ).then(({ vectors, dim }) => part.forEach((x, r) => (out[x] = vectors.slice(r * dim, (r + 1) * dim))))
       )
     }
@@ -72,11 +74,11 @@ export class EmbedPool {
     return out
   }
 
-  private run(texts: string[], signal?: AbortSignal): Promise<{ vectors: Float32Array; dim: number }> {
+  private run(texts: string[], signal: AbortSignal | undefined, urgent: boolean): Promise<{ vectors: Float32Array; dim: number }> {
     return new Promise((resolve, reject) => {
       const error = this.failure ?? (this.closed ? new Error('the embedding pool is closed') : null)
       if (error) return reject(error)
-      this.queue.push({ texts, attempts: 0, signal, resolve, reject })
+      this.queue[urgent ? 'unshift' : 'push']({ texts, attempts: 0, signal, resolve, reject })
       this.dispatch()
     })
   }
