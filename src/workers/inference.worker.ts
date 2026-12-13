@@ -28,6 +28,8 @@ export interface WorkerStartupData {
   onnxPath?: string
   tokenizerJsonPath: string
   tokenizerConfigPath: string
+  /** Evaluation only: cut texts shorter than MAX_TOKENS. */
+  maxTokens?: number
   /** Test-only: deterministic vectors without a model. */
   fakeSession?: boolean
   /** Test-only: exit when a text contains this marker. */
@@ -45,10 +47,10 @@ export function assertVocabSize(tokenizer: Tokenizer, expected: number = EXPECTE
   }
 }
 
-/** Token ids of one text, at most MAX_TOKENS long, always ending with the separator token. */
-export function encodeTruncated(tokenizer: Tokenizer, text: string): number[] {
+/** Token ids of one text, at most `max` long, always ending with the separator token. */
+export function encodeTruncated(tokenizer: Tokenizer, text: string, max = MAX_TOKENS): number[] {
   const ids = tokenizer.encode(text.slice(0, MAX_INPUT_CHARS)).ids
-  return ids.length <= MAX_TOKENS ? ids : [...ids.slice(0, MAX_TOKENS - 1), ids[ids.length - 1]]
+  return ids.length <= max ? ids : [...ids.slice(0, max - 1), ids[ids.length - 1]]
 }
 
 /** Mean over the tokens of one text, then unit length. */
@@ -85,12 +87,13 @@ export async function embedBatch(
   session: EmbeddingSession,
   tensor: OrtTensorFactory,
   tokenizer: Tokenizer,
-  texts: readonly string[]
+  texts: readonly string[],
+  maxTokens?: number
 ): Promise<{ vectors: Float32Array; dim: number }> {
   if (!Array.isArray(texts) || texts.length === 0) throw new Error('embedBatch: texts must be a non-empty array')
   if (!texts.every((t) => typeof t === 'string' && t.length > 0)) throw new Error('embedBatch: every text must be a non-empty string')
   const rows: Float32Array[] = []
-  for (const text of texts) rows.push(await embed(session, tensor, encodeTruncated(tokenizer, text)))
+  for (const text of texts) rows.push(await embed(session, tensor, encodeTruncated(tokenizer, text, maxTokens)))
   const dim = rows[0].length
   const vectors = new Float32Array(rows.length * dim)
   rows.forEach((row, r) => vectors.set(row, r * dim))
@@ -136,7 +139,7 @@ async function main(): Promise<void> {
     if (data.crashOn !== undefined && msg.texts.some((t) => t.includes(data.crashOn as string))) process.exit(9)
     const started = performance.now()
     try {
-      const { vectors, dim } = await embedBatch(session, tensor, tokenizer, msg.texts)
+      const { vectors, dim } = await embedBatch(session, tensor, tokenizer, msg.texts, data.maxTokens)
       const reply: WorkerResponse = { type: 'embedBatchResult', id: msg.id, vectors, dim, durationMs: performance.now() - started }
       port.postMessage(reply, [vectors.buffer as ArrayBuffer])
     } catch (err) {

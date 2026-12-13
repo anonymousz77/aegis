@@ -69,15 +69,17 @@ async function main(): Promise<void> {
       languages: { type: 'string', default: 'python,javascript,go,java,php,ruby' },
       workers: { type: 'string', default: String(Math.max(1, Math.min(4, os.cpus().length - 1))) },
       tune: { type: 'boolean', default: false },
+      'max-tokens': { type: 'string' },
       out: { type: 'string' },
     },
   })
   const say = (m: string): void => void process.stdout.write(`${m}\n`)
   const out = path.resolve(__dirname, '..')
+  const maxTokens = a['max-tokens'] ? Number(a['max-tokens']) : undefined
   const parser = await CodeParser.create(path.join(out, 'wasm'), say)
   const pool = new EmbedPool({
     workerFile: path.join(out, 'workers', 'inference.worker.js'),
-    workerData: embeddingModelPaths(process.env.AEGIS_MODEL_DIR ?? path.resolve('.aegis', 'models')),
+    workerData: { ...embeddingModelPaths(process.env.AEGIS_MODEL_DIR ?? path.resolve('.aegis', 'models')), maxTokens },
     size: Number(a.workers),
     onWarning: say,
   })
@@ -89,7 +91,7 @@ async function main(): Promise<void> {
 
   for (const language of a.languages.split(',')) {
     const dir = path.join(a.data, a.split, language)
-    const { index } = SearchIndex.open(path.join(a.data, 'index', a.split, language), EMBEDDING_MODEL_ID, EMBEDDING_DIM)
+    const { index } = SearchIndex.open(path.join(a.data, 'index', a['max-tokens'] ?? 'default', a.split, language), EMBEDDING_MODEL_ID, EMBEDDING_DIM)
     const indexer = new Indexer({ root: path.join(dir, 'corpus'), index, parser, embed: (t, s): Promise<Float32Array[]> => pool.embed(t, s) })
     const built = await indexer.build()
     const questions = fs
