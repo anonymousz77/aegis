@@ -1,0 +1,32 @@
+---
+title: GitHub Actions
+description: Scan every pull request and show the findings in GitHub code scanning.
+order: 5
+---
+
+```yaml
+name: Secrets
+on: [push, pull_request]
+permissions:
+  contents: read
+  security-events: write
+jobs:
+  aegis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: anonymousz77/aegis@v1.0.0
+```
+
+The job fails on findings of high severity, and all findings appear under Security → Code scanning. The action runs only a release file whose signed build statement names this repository.
+
+## Inputs
+
+| Input | Default | Meaning |
+|---|---|---|
+| `path` | `.` | Paths to scan |
+| `mode` | `files` | `history` scans every line ever added; check out with `fetch-depth: 0` |
+| `since` | | With `history`: only commits after this date |
+| `fail-on` | `high` | Severity that fails the job |
+| `baseline` | `.aegis-baseline.json` | Accepted findings |
+| `upload-sarif` | `true` | Send the report to code scanning |

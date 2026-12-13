@@ -48,3 +48,22 @@ test('an unknown address gets the 404 page', async ({ page }) => {
   expect(response?.status()).toBe(404)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('No card at this address')
 })
+
+test('every documentation page fits a phone, is accessible and has working links', async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/docs/install')
+  const pages = await page.locator('.contents a').evaluateAll((links) => links.map((a) => (a as HTMLAnchorElement).href))
+  expect(pages.length).toBeGreaterThan(4)
+  for (const url of pages) {
+    await page.goto(url)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), url).toBeLessThanOrEqual(0)
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()
+    expect(violations.map((v) => `${url} ${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual([])
+    for (const href of await page.locator('a[href^="/"]').evaluateAll((links) => links.map((a) => (a as HTMLAnchorElement).href))) {
+      expect((await request.get(href)).status(), href).toBe(200)
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/docs/command-line')
+  await page.screenshot({ path: 'shots/docs.png', fullPage: true })
+})
