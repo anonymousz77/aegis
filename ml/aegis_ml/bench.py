@@ -10,6 +10,9 @@ placement code as training, different seeds). Each tool scans the same
 directory with its default rules. A ground-truth secret counts as found when a
 tool reports any finding on its file and line; every other finding is a false
 positive. Raw tool outputs are committed with secret values removed.
+
+No tool may check candidate secrets online: TruffleHog runs with
+``--no-verification`` and detect-secrets with ``--no-verify``.
 """
 
 from __future__ import annotations
@@ -142,7 +145,7 @@ def run_trufflehog(corpus: Path, out: Path) -> list[dict[str, Any]]:
 
 def run_detect_secrets(corpus: Path, out: Path) -> list[dict[str, Any]]:
     res = subprocess.run(
-        [sys.executable, "-m", "detect_secrets", "scan", "--all-files", str(corpus)],
+        [sys.executable, "-m", "detect_secrets", "scan", "--no-verify", "--all-files", str(corpus)],
         check=True, capture_output=True, text=True, encoding="utf-8",
     )  # fmt: skip
     data = json.loads(res.stdout)
