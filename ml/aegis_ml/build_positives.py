@@ -95,8 +95,17 @@ class HostPool:
 
 
 def make_positive(
-    rng: random.Random, pool: HostPool, fmt: Format, secret: Secret, split: str, rid: str, force_template: bool = False
+    rng: random.Random,
+    pool: HostPool,
+    fmt: Format,
+    secret: Secret,
+    split: str,
+    rid: str,
+    force_template: bool = False,
+    sibling_share: float = SIBLING_SHARE,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
+    """One file with one labelled secret. Some files get unlabelled siblings of the same format,
+    which only suits training: a benchmark must know every secret, so it passes `sibling_share=0`."""
     templates_for_split = [t for t, s in TEMPLATE_SPLIT.items() if s == split]
     if not force_template and rng.random() < OSS_CONTEXT_SHARE:
         host = pool.pick(rng, split)
@@ -110,7 +119,7 @@ def make_positive(
         path, text, start, end, ident_kind = render_template(rng, tname, fmt, secret)
         meta = {"mode": "template", "host_repo": None, "template": tname}
     siblings = 0
-    if rng.random() < SIBLING_SHARE:
+    if rng.random() < sibling_share:
         siblings = rng.randint(1, 4)
         text, start, end = add_siblings(rng, text, start, end, lambda r: fmt.gen(r).secret, siblings)
     assert text[start:end] == secret.secret, (fmt.name, rid)

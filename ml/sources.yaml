@@ -5,10 +5,10 @@
 # `split` assigns whole repositories to train / val / test so no repository's
 # code appears in two splits.
 #
-# Test-set hygiene: the test repositories of the first model iteration were used
-# for error analysis (which false positives, and why). They were therefore moved
-# to train / val, and the current test repositories were added afterwards. Their
-# files are never inspected before the final evaluation of an iteration.
+# Test-set hygiene: a test repository serves one final run. After the first
+# iteration its false positives were analysed; after the second its results were
+# known. Each time the used test repositories moved to train / val and new ones
+# were added, whose files are never inspected before the next final evaluation.
 repos:
   # --- train
   - {name: expressjs/express, split: train}
@@ -50,6 +50,14 @@ repos:
   - {name: JamesNK/Newtonsoft.Json, split: train}
   - {name: serilog/serilog, split: train}
   - {name: vapor/vapor, split: train}
+  - {name: nestjs/nest, split: train}
+  - {name: socketio/socket.io, split: train}
+  - {name: locustio/locust, split: train}
+  - {name: prometheus/prometheus, split: train}
+  - {name: actix/actix-web, split: train}
+  - {name: google/guava, split: train}
+  - {name: heartcombo/devise, split: train}
+  - {name: Alamofire/Alamofire, split: train}
   # --- val
   - {name: tailwindlabs/tailwindcss, split: val}
   - {name: vuejs/core, split: val}
@@ -66,19 +74,26 @@ repos:
   - {name: symfony/console, split: val}
   - {name: puma/puma, split: val}
   - {name: terraform-aws-modules/terraform-aws-vpc, split: val}
-  # --- test (added after the first iteration; never inspected before the final run)
-  - {name: nestjs/nest, split: test}
-  - {name: socketio/socket.io, split: test}
-  - {name: remix-run/react-router, split: test}
-  - {name: locustio/locust, split: test}
-  - {name: aio-libs/aiohttp, split: test}
-  - {name: prometheus/prometheus, split: test}
-  - {name: go-chi/chi, split: test}
-  - {name: actix/actix-web, split: test}
-  - {name: google/guava, split: test}
-  - {name: ktorio/ktor, split: test}
-  - {name: heartcombo/devise, split: test}
-  - {name: guzzle/guzzle, split: test}
-  - {name: App-vNext/Polly, split: test}
-  - {name: Alamofire/Alamofire, split: test}
-  - {name: prometheus-community/helm-charts, split: test}
+  - {name: remix-run/react-router, split: val}
+  - {name: aio-libs/aiohttp, split: val}
+  - {name: go-chi/chi, split: val}
+  - {name: ktorio/ktor, split: val}
+  - {name: guzzle/guzzle, split: val}
+  - {name: App-vNext/Polly, split: val}
+  - {name: prometheus-community/helm-charts, split: val}
+  # --- test (added for the third iteration; never inspected before the final run)
+  - {name: ReactiveX/RxSwift, split: test}
+  - {name: FluentValidation/FluentValidation, split: test}
+  - {name: tokio-rs/axum, split: test}
+  - {name: pytest-dev/pytest, split: test}
+  - {name: encode/starlette, split: test}
+  - {name: gofiber/fiber, split: test}
+  - {name: apache/commons-lang, split: test}
+  - {name: square/leakcanary, split: test}
+  - {name: slimphp/Slim, split: test}
+  - {name: ruby-grape/grape, split: test}
+  - {name: TanStack/query, split: test}
+  - {name: koajs/koa, split: test}
+  - {name: grafana/helm-charts, split: test}
+  - {name: go-gitea/gitea, split: test}
+  - {name: phoenixframework/phoenix, split: test}

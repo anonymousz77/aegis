@@ -50,7 +50,7 @@ SHIPPABLE_VARIANTS = ("agnostic", "agnostic_novel")  # never the vendor-identity
 MODEL_KINDS = ("hgb", "lgbm")
 
 
-def load_pickled_model(variant: str, kind: str) -> Calibrated:
+def load_pickled_model(variant: str, kind: str, evaluated_sha256: str) -> Calibrated:
     """Load a model written by `aegis_ml.evaluate` in the local data directory.
 
     Unpickling runs code, so the file must be the one evaluate wrote: the path is
@@ -64,6 +64,8 @@ def load_pickled_model(variant: str, kind: str) -> Calibrated:
     expected = path.with_name(path.name + ".sha256").read_text(encoding="ascii").strip()
     if hashlib.sha256(blob).hexdigest() != expected:
         raise SystemExit(f"{path.name}: SHA-256 does not match the digest written by aegis_ml.evaluate")
+    if expected != evaluated_sha256:
+        raise SystemExit(f"{path.name} is newer than metrics.json: run `python -m aegis_ml.evaluate --final` first")
     model: Calibrated = pickle.loads(blob)  # noqa: S301 - digest-verified local artifact (see docstring)
     return model
 
@@ -158,7 +160,7 @@ def main() -> int:
     variant, kind = ship.split("/")
     if variant not in SHIPPABLE_VARIANTS or kind not in MODEL_KINDS:
         raise SystemExit(f"refusing to export {ship!r}: only {SHIPPABLE_VARIANTS} x {MODEL_KINDS} can ship")
-    m = load_pickled_model(variant, kind)
+    m = load_pickled_model(variant, kind, metrics["selection"]["shipped_model_sha256"])
 
     sch = schema()
     data = load()

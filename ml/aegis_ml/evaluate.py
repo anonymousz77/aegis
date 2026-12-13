@@ -38,7 +38,9 @@ import time
 from pathlib import Path
 from typing import Any
 
+import lightgbm
 import matplotlib
+import sklearn
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -188,8 +190,9 @@ def secret_ids(
 
 
 def inputs_digest() -> str:
-    """Changes whenever the training code or the dataset does."""
+    """Changes whenever the training code, its settings, its libraries or the dataset do."""
     h = hashlib.sha256()
+    h.update(f"{CRED_WEIGHT};{sklearn.__version__};{lightgbm.__version__};{np.__version__};".encode())
     for name in ("dataset.py", "evaluate.py", "metrics.py", "models.py"):
         h.update((Path(__file__).parent / name).read_bytes())
     for f in sorted((data_dir() / "datasets").glob("*.parquet")):
@@ -618,7 +621,54 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[test] {describe(key, res)}", flush=True)
     shipped = test_results[ship]
 
+    # Written before any table or plot: a failure there must not cost the one-time result.
+    metrics = {
+        "git_sha": git_sha(),
+        "seed": args.seed,
+        "feature_schema_version": schema_version,
+        "dataset": {
+            "candidates_by_split": {s: int((data.cands["split"] == s).sum()) for s in ("train", "val", "test")},
+            "positives_by_split": {
+                s: int(((data.cands["split"] == s) & (data.cands["label"] == 1)).sum())
+                for s in ("train", "val", "test")
+            },
+            "negative_files_by_split": data.n_files,
+            "extractor_misses": int(len(data.misses)),
+        },
+        "operating_point": {
+            "budget_clean_files_per_1k": BUDGET_FILES_PER_1K,
+            "budget_clean_files_per_1k_high": BUDGET_FILES_PER_1K_HIGH,
+            "set_on": "val",
+        },
+        "selection": {
+            "decided_on": "val",
+            "val_secret_recall_model": {k: v["secret_level"]["recall_model"] for k, v in val_results.items()},
+            "val_pr_auc": {k: v["pr_auc"] for k, v in val_results.items()},
+            "val_lofo_mean_recall": {v: mean_lofo(v, "val") for v in VARIANTS},
+            "best_kind": best_kind,
+            "shipped": ship,
+            # export.py refuses any other model.
+            "shipped_model_sha256": (model_dir / f"{ship.replace('/', '__')}.pkl.sha256").read_text(encoding="ascii"),
+            "rule": "agnostic_novel if its mean validation LOFO recall >= agnostic's and its validation secret recall is within 0.005, else agnostic",
+        },
+        "validation": {k: strip_private(v) for k, v in val_results.items()},
+        "in_distribution": {k: strip_private(v) for k, v in test_results.items()},
+        "lofo_mean_recall": {v: mean_lofo(v, "test") for v in VARIANTS},
+        "lofo_mean_gap": {v: mean_lofo(v, "test", "gap") for v in VARIANTS},
+        "environment": {
+            "python": platform.python_version(),
+            "sklearn": sklearn.__version__,
+            "lightgbm": lightgbm.__version__,
+            "machine": platform.processor() or platform.machine(),
+            "threads": int(__import__("os").environ.get("AEGIS_ML_THREADS", "4")),
+        },
+        "wall_seconds": round(time.time() - t0, 1),
+    }
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    (RESULTS_DIR / "metrics.json").write_text(
+        json.dumps(metrics, indent=2, default=float) + "\n", encoding="utf-8", newline="\n"
+    )
+
     lofo.to_csv(RESULTS_DIR / "lofo.csv", index=False)
     plot_lofo(lofo[lofo["split"] == "test"], str(RESULTS_DIR / "lofo.png"))
     per_group_recall(shipped, "family").to_csv(RESULTS_DIR / "per_family_recall.csv", index=False)
@@ -661,52 +711,6 @@ def main(argv: list[str] | None = None) -> int:
     s1 = shipped["stage1_alone"]
     plot_pr(curves, (s1["precision"], s1["recall"]), str(RESULTS_DIR / "pr_curve.png"))
 
-    import lightgbm
-    import sklearn
-
-    metrics = {
-        "git_sha": git_sha(),
-        "seed": args.seed,
-        "feature_schema_version": schema_version,
-        "dataset": {
-            "candidates_by_split": {s: int((data.cands["split"] == s).sum()) for s in ("train", "val", "test")},
-            "positives_by_split": {
-                s: int(((data.cands["split"] == s) & (data.cands["label"] == 1)).sum())
-                for s in ("train", "val", "test")
-            },
-            "negative_files_by_split": data.n_files,
-            "extractor_misses": int(len(data.misses)),
-        },
-        "operating_point": {
-            "budget_clean_files_per_1k": BUDGET_FILES_PER_1K,
-            "budget_clean_files_per_1k_high": BUDGET_FILES_PER_1K_HIGH,
-            "set_on": "val",
-        },
-        "selection": {
-            "decided_on": "val",
-            "val_secret_recall_model": {k: v["secret_level"]["recall_model"] for k, v in val_results.items()},
-            "val_pr_auc": {k: v["pr_auc"] for k, v in val_results.items()},
-            "val_lofo_mean_recall": {v: mean_lofo(v, "val") for v in VARIANTS},
-            "best_kind": best_kind,
-            "shipped": ship,
-            "rule": "agnostic_novel if its mean validation LOFO recall >= agnostic's and its validation secret recall is within 0.005, else agnostic",
-        },
-        "validation": {k: strip_private(v) for k, v in val_results.items()},
-        "in_distribution": {k: strip_private(v) for k, v in test_results.items()},
-        "lofo_mean_recall": {v: mean_lofo(v, "test") for v in VARIANTS},
-        "lofo_mean_gap": {v: mean_lofo(v, "test", "gap") for v in VARIANTS},
-        "environment": {
-            "python": platform.python_version(),
-            "sklearn": sklearn.__version__,
-            "lightgbm": lightgbm.__version__,
-            "machine": platform.processor() or platform.machine(),
-            "threads": int(__import__("os").environ.get("AEGIS_ML_THREADS", "4")),
-        },
-        "wall_seconds": round(time.time() - t0, 1),
-    }
-    (RESULTS_DIR / "metrics.json").write_text(
-        json.dumps(metrics, indent=2, default=float) + "\n", encoding="utf-8", newline="\n"
-    )
     print(f"[eval] shipped {ship}; results in {RESULTS_DIR}; {metrics['wall_seconds']} s")
     return 0
 

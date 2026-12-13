@@ -11,7 +11,8 @@ import { identifierHint } from './contextFeatures'
  *   - `assignment`: bare right-hand side of `key = value` / `key: value`
  *   - `keyword`:    a value of any printable charset (length ≥ 8) assigned to
  *                   an identifier that names a credential (password, token, …),
- *                   or the password of a `scheme://user:password@host` URL
+ *                   the password of a `scheme://user:password@host` URL, the
+ *                   text of such an XML element or the value of such a flag
  *
  * A quoted literal that mixes letters, digits and symbols like a generated key
  * (Django's SECRET_KEY) is proposed whole, even without a telling identifier.
@@ -62,6 +63,14 @@ function looksGenerated(s: string): boolean {
 
 /** `scheme://user:password@`; group 1 is everything before the password, group 2 the password. */
 const URL_PASSWORD = /([a-z][a-z0-9+.-]{1,20}:\/\/[^\s:@/'"`]{0,64}:)([^\s@/'"`]{6,128})@/gi
+
+/** Text of an XML element, `<password>…</password>`; groups as above. */
+const ELEMENT_TEXT = /(<[A-Za-z_][\w.-]*(?:\s[^<>]{0,120})?>)([^<>\s]{8,512})(?=<\/)/g
+/** Value of a command-line flag, `--password …`; groups as above. `--password=…` is an assignment. */
+const FLAG_VALUE = /((?:^|\s)--[A-Za-z][\w-]{0,40}[ \t]+)([^\s'"`-][^\s'"`]{7,511})/g
+
+/** `${DB_PASSWORD}`, `$DB_PASSWORD`, `%s`, `%(password)s`, `<password>`, `{password}`: a reference, not a value. */
+const REFERENCE = /^(?:\$[{(].*|\$[A-Z_][A-Z0-9_]*|\$[a-z_]+|%[sdvq]|%\(.*\)s|%[A-Z_]+%|<.*>|\{.*\})$/
 
 export function extractCandidates(text: string): Candidate[] {
   const out: Candidate[] = []
@@ -120,10 +129,13 @@ export function extractCandidates(text: string): Candidate[] {
     }
   }
 
-  for (const u of text.matchAll(URL_PASSWORD)) {
-    const start = u.index + u[1].length
-    // `${DB_PASSWORD}`, `%s`, `<password>` are references, not values.
-    if (!/^[$%<{]|[>}]$/.test(u[2])) add(u[2], start, 0, 'keyword')
+  for (const source of [URL_PASSWORD, ELEMENT_TEXT, FLAG_VALUE]) {
+    for (const u of text.matchAll(source)) {
+      const start = u.index + u[1].length
+      if (!REFERENCE.test(u[2]) && PRINTABLE.test(u[2]) && (source === URL_PASSWORD || credentialContext(start))) {
+        add(u[2], start, 0, 'keyword')
+      }
+    }
   }
 
   return out.sort((a, b) => a.start - b.start || a.end - b.end)

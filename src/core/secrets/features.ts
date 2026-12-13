@@ -13,7 +13,7 @@ import { shannonEntropy } from './entropy'
  * Every feature is provider-agnostic: none encodes a vendor prefix or which
  * rule matched, so the classifier can generalise to unseen providers (G2).
  */
-export const FEATURE_SCHEMA_VERSION = 4
+export const FEATURE_SCHEMA_VERSION = 5
 
 export const FEATURE_NAMES = [
   // token shape
@@ -294,18 +294,25 @@ function shapeKey(token: string): string {
 
 const isBlobLine = (token: string): boolean => token.length >= 40 && /^[A-Za-z0-9+/=]+$/.test(token)
 
-/** For each PEM armour line: its offset and whether it opens a private (2), other (1) or closes (0) block. */
-function pemMarkers(text: string): Array<{ at: number; kind: 0 | 1 | 2 }> {
+/** Every PEM block, from its header to the footer of the same name. A header alone opens nothing. */
+function pemBlocks(text: string): Array<{ from: number; to: number; private: boolean }> {
   if (!text.includes('-----BEGIN ')) return []
-  return [...text.matchAll(/-----(BEGIN|END) ([A-Z0-9 ]+)-----/g)].map((m) => ({
-    at: m.index,
-    kind: m[1] === 'END' ? 0 : m[2].includes('PRIVATE') ? 2 : 1,
-  }))
+  const blocks: Array<{ from: number; to: number; private: boolean }> = []
+  let open: { at: number; label: string } | null = null
+  for (const m of text.matchAll(/-----(BEGIN|END) ([A-Z0-9 ]+)-----/g)) {
+    if (m[1] === 'BEGIN') open = { at: m.index, label: m[2] }
+    else {
+      if (open?.label === m[2]) blocks.push({ from: open.at, to: m.index, private: m[2].includes('PRIVATE') })
+      open = null
+    }
+  }
+  return blocks
 }
 
 /** True when the identifier's last meaningful word names a credential. */
 function namesCredential(ident: string): boolean {
-  const w = words(ident).map((x) => x.toLowerCase())
+  // `apiKey2` and `password1` are as telling as `apiKey` and `password`.
+  const w = words(ident).map((x) => x.toLowerCase().replace(/(?<=[a-z])\d+$/, ''))
   while (w.length > 1 && /^(\d+|v\d+|base|value|str|string|env|default|prod|production|dev|test|old|new)$/.test(w[w.length - 1])) w.pop()
   const last = w[w.length - 1] ?? ''
   if (!CREDENTIAL_TAIL.test(last)) return false
@@ -470,15 +477,7 @@ export function featurize(text: string, filePath: string, candidates: readonly C
     shapes.set(k, (shapes.get(k) ?? 0) + 1)
     if (isBlobLine(c.token)) blobLines.add(lines[i])
   })
-  const pem = pemMarkers(text)
-  const pemAt = (offset: number): 0 | 1 | 2 => {
-    let kind: 0 | 1 | 2 = 0
-    for (const m of pem) {
-      if (m.at > offset) break
-      kind = m.kind
-    }
-    return kind
-  }
+  const pem = pemBlocks(text)
 
   return candidates.map((c, i) => {
     const line = lineText(text, index, lines[i])
@@ -491,7 +490,7 @@ export function featurize(text: string, filePath: string, candidates: readonly C
     const inUrl = urlSpans.some((u) => u.index !== undefined && col >= u.index && col < u.index + u[0].length)
 
     const sameShape = shapes.get(shapeKey(c.token)) ?? 1
-    const inPem = pemAt(c.start)
+    const inPem = pem.find((b) => c.start > b.from && c.start < b.to)
     const neighbours =
       (lines[i] > 0 ? lineText(text, index, lines[i] - 1).slice(0, 300) : '') +
       '\n' +
@@ -525,8 +524,8 @@ export function featurize(text: string, filePath: string, candidates: readonly C
       sameShape / candidates.length,
       Math.log2(candidates.length + 1),
       isBlobLine(c.token) ? Number(blobLines.has(lines[i] - 1)) + Number(blobLines.has(lines[i] + 1)) : 0,
-      inPem === 1 ? 1 : 0,
-      inPem === 2 ? 1 : 0,
+      inPem && !inPem.private ? 1 : 0,
+      inPem?.private ? 1 : 0,
       ident && namesCredential(ident) ? 1 : 0,
       LINE_ASSERT.test(lineWithoutToken) ? 1 : 0,
       LINE_CODEC.test(lineWithoutToken) ? 1 : 0,

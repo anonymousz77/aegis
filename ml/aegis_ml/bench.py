@@ -82,7 +82,7 @@ def build_corpus() -> None:
         placements.append((fmt, sub_rng(SEED, "novel", v), f"novel-{v}"))
 
     for fmt, rng, rid in placements:
-        rec, meta = make_positive(rng, pool, fmt, fmt.gen(rng), "test", rid)
+        rec, meta = make_positive(rng, pool, fmt, fmt.gen(rng), "test", rid, sibling_share=0)
         rel = f"pos/{rid}/{rec['path']}"
         write(rel, rec["text"])
         p = rec["positives"][0]

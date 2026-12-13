@@ -21,7 +21,8 @@ secret is ever committed). Results: [`docs/results/stage2/`](../docs/results/sta
 cd ml
 uv sync --extra bench          # creates the virtual environment
 export AEGIS_DATA_DIR=/path/to/scratch   # default: ~/.cache/aegis-ml
-make all                        # clone → mine → generate → evaluate → export
+make all                        # clone → mine → generate → final evaluation → export
+make evaluate                   # while changing things: validation only, no test number is computed
 make test lint typecheck
 ```
 
@@ -29,10 +30,10 @@ make test lint typecheck
 
 | Step | Module | Output |
 |---|---|---|
-| Clone 69 permissively licensed repositories at pinned commits | `aegis_ml.mine.clone` | `$AEGIS_DATA_DIR/repos/`, `sources.lock.json` (committed) |
+| Clone 84 permissively licensed repositories at pinned commits | `aegis_ml.mine.clone` | `$AEGIS_DATA_DIR/repos/`, `sources.lock.json` (committed) |
 | Mine hard negatives: every candidate the shipped extractor proposes in sampled files (≤ 600 files and ≤ 4 lockfiles per repository), minus vendor-rule overlaps | `aegis_ml.mine.extract` | `negatives.parquet`, `files.parquet`, `docs/results/stage2/negatives_summary.json` |
 | Generate positives: 70 credential formats in 9 provider families (GitHub and npm tokens carry valid CRC32 checksums) plus procedurally generated "novel vendor" formats, placed into real files of the same split or into 12 template kinds | `aegis_ml.generators`, `aegis_ml.inject`, `aegis_ml.build_positives` | `positives.parquet` |
-| Train HistGradientBoosting and LightGBM, isotonic calibration and threshold on the validation split, in-distribution and leave-one-family-out evaluation, three feature ablations | `aegis_ml.evaluate` | `docs/results/stage2/*.json, *.csv, *.png` |
+| Train HistGradientBoosting and LightGBM, isotonic calibration and threshold on the validation split, in-distribution and leave-one-family-out evaluation, three feature ablations; with `--final` also the test repositories, once | `aegis_ml.evaluate` | `docs/results/stage2/*.json, *.csv, *.png` |
 | Export the selected model | `aegis_ml.export` | `models/stage2.onnx`, `models/stage2.meta.json`, `test/fixtures/stage2/feature-parity.json` |
 
 ### Splits and leakage control
