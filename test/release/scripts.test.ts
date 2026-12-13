@@ -1,4 +1,5 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
@@ -62,5 +63,27 @@ describe('platform packages', () => {
     // Loaded in a child process: a loaded native library cannot be deleted on Windows.
     const script = `const o = require(${JSON.stringify(path.join(dir, (TARGETS as Record<string, string | null>)[target] ? 'onnxruntime-node' : 'onnxruntime-web'))}); if (!o.InferenceSession) process.exit(3)`
     expect(() => execFileSync(process.execPath, ['-e', script])).not.toThrow()
+  })
+})
+
+describe('installing the command line', () => {
+  it('never points at the registry name, which somebody else could own', () => {
+    for (const file of ['action.yml', '.pre-commit-hooks.yaml', 'cli/README.md', 'README.md', 'src/cli/hook.ts', 'src/extension/workflow.ts']) {
+      expect(fs.readFileSync(file, 'utf8'), file).not.toMatch(/(npx|npm (i|install)( -g)?|registry\S*) [^\n]*"?aegis-secretscan(?!\.tgz)/)
+    }
+  })
+
+  it('the action refuses a release file that does not match its checksum', () => {
+    const script = /node -e '([\s\S]*?)'/.exec(fs.readFileSync('action.yml', 'utf8'))?.[1] as string
+    const cwd = temp()
+    fs.writeFileSync(path.join(cwd, 'aegis-secretscan.tgz'), 'release file')
+    const sum = createHash('sha256').update('release file').digest('hex')
+    const run = (sums: string): number | null => {
+      fs.writeFileSync(path.join(cwd, 'SHA256SUMS'), sums)
+      return spawnSync(process.execPath, ['-e', script], { cwd }).status
+    }
+    expect(run(`${'0'.repeat(64)}  other.vsix\n${sum}  aegis-secretscan.tgz\n`)).toBe(0)
+    expect(run(`${'0'.repeat(64)}  aegis-secretscan.tgz\n`)).toBe(2)
+    expect(run('')).toBe(2)
   })
 })

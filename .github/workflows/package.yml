@@ -27,7 +27,9 @@ jobs:
         run: node scripts/package-vsix.mjs --all --out dist
 
       - name: CLI package
-        run: npm pack --pack-destination ../dist
+        run: |
+          npm pack --pack-destination ../dist
+          mv ../dist/aegis-secretscan-*.tgz ../dist/aegis-secretscan.tgz # stable download address
         working-directory: cli
 
       - name: Software bill of materials and checksums

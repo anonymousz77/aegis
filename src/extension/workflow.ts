@@ -14,6 +14,7 @@ import { createEngine } from '../cli/engine'
 import { commitCount, gitCommonDir, hooksDir, insideRepository, isEnvIgnored, isEnvTracked, repoRoot } from '../cli/git'
 import { scanHistory } from '../cli/history'
 import { installHook, uninstallHook } from '../cli/hook'
+import { CLI_INSTALL } from '../cli/install'
 import { fingerprintSalt } from '../cli/salt'
 import { safe } from '../cli/report'
 import { decodeText, isSymlink, writeFileAtomic } from '../runtime/fsutil'
@@ -252,7 +253,7 @@ export async function installPreCommitHook(folder: string): Promise<string> {
   if (!root) throw new Error(`${folder} is not inside a git repository.`)
   const dir = await hooksDir(root)
   const result = installHook(dir, { failOn: 'high', confineTo: [root, await gitCommonDir(root)] })
-  return `Pre-commit hook ${result} (${path.relative(root, dir) || dir}). It runs \`aegis scan --staged --fail-on high\`; install the CLI with \`npm install -g aegis-secretscan\`.`
+  return `Pre-commit hook ${result} (${path.relative(root, dir) || dir}). It runs \`aegis scan --staged --fail-on high\`; install the CLI with \`${CLI_INSTALL}\`.`
 }
 
 export async function uninstallPreCommitHook(folder: string): Promise<string> {

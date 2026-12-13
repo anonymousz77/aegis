@@ -28,7 +28,7 @@ inputs:
     description: Upload the report to GitHub code scanning (needs the security-events write permission).
     default: 'true'
   version:
-    description: Version of the aegis-secretscan npm package to run. Defaults to the one released with this action, so pinning the action pins the scanner; "latest" opts out.
+    description: Aegis release to run. Defaults to the one released with this action, so pinning the action pins the scanner; "latest" opts out.
     default: '0.0.1'
   cli:
     description: Path to a local aegis.cjs to run instead of the npm package (used to test unreleased builds).
@@ -67,12 +67,20 @@ runs:
           if ! [[ "$AEGIS_VERSION" =~ ^(latest|[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?)$ ]]; then
             echo "::error::version must be 'latest' or an exact semver version"; exit 2
           fi
-          # Installed outside the workspace from the public registry, scripts off: the scanned
-          # repository's node_modules, .npmrc or package.json cannot substitute the scanner.
+          # The release file of this very project, unpacked outside the workspace: no registry
+          # name, install script or file of the scanned repository can substitute the scanner.
           tool_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/aegis-cli.XXXXXX")"
-          (cd "$tool_dir" && npm install --silent --no-audit --no-fund --ignore-scripts \
-            --registry=https://registry.npmjs.org/ "aegis-secretscan@$AEGIS_VERSION")
-          cmd=(node "$tool_dir/node_modules/aegis-secretscan/dist/aegis.cjs")
+          releases=https://github.com/anonymousz77/aegis/releases
+          if [ "$AEGIS_VERSION" = latest ]; then from="$releases/latest/download"; else from="$releases/download/v$AEGIS_VERSION"; fi
+          for f in aegis-secretscan.tgz SHA256SUMS; do
+            curl --fail --silent --show-error --location --proto '=https' --retry 3 --output "$tool_dir/$f" "$from/$f"
+          done
+          (cd "$tool_dir" && node -e '
+            const sum = require("node:crypto").createHash("sha256").update(require("node:fs").readFileSync("aegis-secretscan.tgz")).digest("hex")
+            const lines = require("node:fs").readFileSync("SHA256SUMS", "utf8").split(/\r?\n/)
+            if (!lines.includes(sum + "  aegis-secretscan.tgz")) { console.error("::error::the Aegis release file does not match its checksum"); process.exit(2) }
+          ' && tar -xzf aegis-secretscan.tgz)
+          cmd=(node "$tool_dir/package/dist/aegis.cjs")
         fi
         args=(scan --format sarif --output "$AEGIS_SARIF" --fail-on "$AEGIS_FAIL_ON")
         case "$AEGIS_MODE" in
@@ -100,7 +108,7 @@ runs:
 
     - name: Upload SARIF to code scanning
       if: ${{ inputs.upload-sarif == 'true' && steps.scan.outputs.exit-code != '' && steps.scan.outputs.exit-code != '2' }}
-      uses: github/codeql-action/upload-sarif@v4
+      uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
       with:
         sarif_file: ${{ inputs.sarif-file }}
         category: aegis

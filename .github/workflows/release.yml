@@ -44,38 +44,53 @@ jobs:
           node scripts/check-version.mjs "$GITHUB_REF_NAME" --notes > notes.md
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Aegis $GITHUB_REF_NAME" --notes-file notes.md dist/*
 
+  # Publishing tools come from package-lock.json and are installed before any
+  # token is in reach; only the last step of each job sees its credential.
   marketplace:
     needs: github
     runs-on: ubuntu-latest
     env:
-      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      READY: ${{ secrets.VSCE_PAT != '' }}
     steps:
-      - if: env.VSCE_PAT == ''
+      - if: env.READY != 'true'
         run: echo "::notice::VSCE_PAT is not set; skipped the VS Code Marketplace"
-      - if: env.VSCE_PAT != ''
+      - if: env.READY == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: env.READY == 'true'
+        run: npm ci --ignore-scripts
+      - if: env.READY == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: packages
           path: dist
-      - if: env.VSCE_PAT != ''
-        run: npx --yes @vscode/vsce@4.1.1 publish --skip-duplicate --packagePath dist/*.vsix
+      - if: env.READY == 'true'
+        run: npx --no-install vsce publish --skip-duplicate --packagePath dist/*.vsix
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
 
   open-vsx:
     needs: github
     runs-on: ubuntu-latest
     env:
-      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+      READY: ${{ secrets.OVSX_PAT != '' }}
     steps:
-      - if: env.OVSX_PAT == ''
+      - if: env.READY != 'true'
         run: echo "::notice::OVSX_PAT is not set; skipped Open VSX"
-      - if: env.OVSX_PAT != ''
+      - if: env.READY == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: env.READY == 'true'
+        run: npm ci --ignore-scripts
+      - if: env.READY == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: packages
           path: dist
-      - if: env.OVSX_PAT != ''
-        run: npx --yes ovsx@1.5.0 publish --skip-duplicate --packagePath dist/*.vsix
+      - if: env.READY == 'true'
+        run: npx --no-install ovsx publish --skip-duplicate --packagePath dist/*.vsix
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
 
+  # Nothing Aegis ships refers to the npm name, so a release without this job is complete.
   npm:
     needs: github
     runs-on: ubuntu-latest
@@ -83,19 +98,21 @@ jobs:
       contents: read
       id-token: write # provenance
     env:
-      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      READY: ${{ secrets.NPM_TOKEN != '' }}
     steps:
-      - if: env.NODE_AUTH_TOKEN == ''
+      - if: env.READY != 'true'
         run: echo "::notice::NPM_TOKEN is not set; skipped npm"
-      - if: env.NODE_AUTH_TOKEN != ''
+      - if: env.READY == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22.16.0'
           registry-url: 'https://registry.npmjs.org'
-      - if: env.NODE_AUTH_TOKEN != ''
+      - if: env.READY == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: packages
           path: dist
-      - if: env.NODE_AUTH_TOKEN != ''
-        run: npm publish ./dist/aegis-secretscan-*.tgz --provenance --access public
+      - if: env.READY == 'true'
+        run: npm publish ./dist/aegis-secretscan.tgz --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
