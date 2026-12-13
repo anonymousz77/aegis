@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -168,18 +169,30 @@ def vendor_identity_columns(train: pd.DataFrame) -> list[str]:
     return [str(p) for p in pos["pfx"].astype(str).value_counts().head(PREFIX_VOCAB).index]
 
 
-def design_matrix(df: pd.DataFrame, xcols: list[str], variant: str, vocab: list[str] | None = None) -> np.ndarray:
-    X: np.ndarray = df[xcols].to_numpy(dtype=np.float32)
-    if variant != "vendor_identity":
-        return X
-    assert vocab is not None
-    pfx = df["pfx"].astype(str).to_numpy()
-    onehot = np.zeros((len(df), len(vocab)), dtype=np.float32)
-    index = {p: i for i, p in enumerate(vocab)}
-    for r, p in enumerate(pfx):
-        j = index.get(p)
-        if j is not None:
-            onehot[r, j] = 1.0
-    rule = df["rule"].to_numpy(dtype=np.float32)[:, None]
-    out: np.ndarray = np.hstack([X, rule, onehot])
-    return out
+def design_matrix(
+    df: pd.DataFrame,
+    xcols: list[str],
+    variant: str,
+    vocab: list[str] | None = None,
+    *,
+    dtype: type[np.floating[Any]] = np.float32,
+    file: Path | None = None,
+) -> np.ndarray:
+    """Model inputs, one row per candidate. With `file` the matrix lives in that
+    file instead of process memory: scikit-learn copies its input twice in double
+    precision, and a float64 file spares it the first copy."""
+    extra = 0
+    if variant == "vendor_identity":
+        assert vocab is not None
+        extra = 1 + len(vocab)
+    shape = (len(df), len(xcols) + extra)
+    X: np.ndarray = np.zeros(shape, dtype) if file is None else np.memmap(file, dtype, "w+", shape=shape)
+    for j, col in enumerate(xcols):
+        X[:, j] = df[col].to_numpy()
+    if extra:
+        X[:, len(xcols)] = df["rule"].to_numpy()
+        column = {p: len(xcols) + 1 + i for i, p in enumerate(vocab or [])}
+        at = df["pfx"].astype(str).map(column)
+        known = at.notna().to_numpy()
+        X[np.flatnonzero(known), at[known].astype(np.int64).to_numpy()] = 1
+    return X

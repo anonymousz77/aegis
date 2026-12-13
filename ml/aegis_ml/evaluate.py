@@ -33,7 +33,9 @@ import pickle
 import platform
 import subprocess
 import sys
+import tempfile
 import time
+from pathlib import Path
 from typing import Any
 
 import matplotlib
@@ -107,22 +109,18 @@ def fit_variant(
         # Calibration sees them too; the false-alarm budget counts clean OSS files only (-1 = not counted).
         va = pd.concat([va, cva], ignore_index=True)
         clean = np.concatenate([clean, np.full(len(cva), -1)])
-    X, y, n_train = design_matrix(tr, data.xcols, variant, vocab), tr["label"].to_numpy().copy(), len(tr)
-    del tr, ctr
-    Xv, yv = design_matrix(va, data.xcols, variant, vocab), va["label"].to_numpy().copy()
-    del va, cva  # fitting needs the memory more
-    m = fit_calibrated(
-        kind,
-        X,
-        y,
-        weights,
-        Xv,
-        yv,
-        clean,
-        data.n_files["val"],
-        seed,
-        data.xcols,
-    )
+    dtype = np.float64 if kind == "hgb" else np.float32  # what each library works with
+    scratch = data_dir() / "scratch"
+    scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=scratch, ignore_cleanup_errors=True) as tmp:
+        X = design_matrix(tr, data.xcols, variant, vocab, dtype=dtype, file=Path(tmp) / "train.f")
+        y, n_train = tr["label"].to_numpy().copy(), len(tr)
+        del tr, ctr
+        Xv = design_matrix(va, data.xcols, variant, vocab, dtype=dtype, file=Path(tmp) / "val.f")
+        yv = va["label"].to_numpy().copy()
+        del va, cva  # fitting needs the memory more
+        m = fit_calibrated(kind, X, y, weights, Xv, yv, clean, data.n_files["val"], seed, data.xcols)
+        del X, Xv  # Windows cannot delete a mapped file
     m.extra = {
         "variant": variant,
         "vocab": vocab,

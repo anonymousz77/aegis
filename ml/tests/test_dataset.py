@@ -212,3 +212,21 @@ def test_compact_loading_gives_the_same_candidates(tmp_path: Path) -> None:
         assert a.where(a.notna(), None).tolist() == b.where(b.notna(), None).tolist(), col
     assert plain.misses["id"].tolist() == compact.misses["id"].tolist()
     assert plain.n_files == compact.n_files
+
+
+def test_design_matrix_on_disk_equals_the_one_in_memory(tmp_path: Path) -> None:
+    df = pd.DataFrame(
+        {
+            "x0": np.float32([0.1, 2.5, -1]),
+            "x1": np.float32([1, 0, 7]),
+            "rule": [0, 1, 0],
+            "pfx": ["AKIA", "none", "sk_l"],
+        }
+    )
+    expected = [[0.1, 1, 0, 0, 1], [2.5, 0, 1, 0, 0], [-1, 7, 0, 1, 0]]
+    memory = design_matrix(df, ["x0", "x1"], "vendor_identity", ["sk_l", "AKIA"])
+    disk = design_matrix(df, ["x0", "x1"], "vendor_identity", ["sk_l", "AKIA"], dtype=np.float64, file=tmp_path / "x.f")
+    assert memory.dtype == np.float32 and disk.dtype == np.float64
+    np.testing.assert_array_equal(memory, np.float32(expected))
+    np.testing.assert_array_equal(np.asarray(disk), memory.astype(np.float64))
+    assert design_matrix(df, ["x0", "x1"], "agnostic").shape == (3, 2)
