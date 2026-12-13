@@ -260,7 +260,7 @@ masked. ADR-0012.
    other text → 60-line windows with 10-line overlap
    ▼
  embed pool (N = min(4, cores-1) worker_threads; tokenizer + ORT session per worker;
-   one model run per chunk, max 256 tokens; vectors L2-normalised Float32[384])
+   one model run per chunk, max 128 tokens; vectors L2-normalised Float32[384])
    ▼
  index (in memory + persisted under context.storageUri/search/<folder hash>/)
    HNSW (pure TS, M=16, efConstruction=200, efSearch=64, cosine) with tombstones + compaction

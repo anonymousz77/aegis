@@ -13,7 +13,7 @@ VS Code. M1 embedded one string at a time in a single worker.
 A pool of `min(4, cores − 1)` `worker_threads` (shared between the folders of a multi-root
 workspace), each with its own tokenizer and ORT session (`intraOpNumThreads = 1`, so total
 threads = pool size). Workers get messages of up to 8 chunks and run the model once per chunk,
-truncated to 256 tokens. While they embed one round of files, the indexing thread reads and chunks the
+truncated to 128 tokens. While they embed one round of files, the indexing thread reads and chunks the
 next one and stores the previous one. The pool restarts crashed workers (max 3 per 5 minutes), retries an in-flight batch once
 and can be cancelled. A typed query goes ahead of everything that waits.
 

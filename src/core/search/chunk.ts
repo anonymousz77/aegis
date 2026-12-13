@@ -27,7 +27,7 @@ export interface Chunk {
   text: string
 }
 
-/** Longest chunk. The embedding model reads 256 tokens, about 1,000 characters of code. */
+/** Longest chunk. The embedding model reads the first 128 tokens, about 500 characters of code; the keyword index reads all of it. */
 export const MAX_CHUNK_LINES = 60
 const OVERLAP_LINES = 10
 /** Longer chunks (minified or generated lines) are cut: the model would not read the rest. */

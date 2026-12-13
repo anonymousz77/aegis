@@ -32,8 +32,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # How much of a chunk the model reads; more than 256 is beyond what it was trained on.
-        max-tokens: ${{ fromJSON(inputs.split == 'test' && '[256]' || '[128, 256]') }}
+        # How much of a chunk the model reads: the shipped limit, and the most it was trained on.
+        max-tokens: ${{ fromJSON(inputs.split == 'test' && '[128]' || '[128, 256]') }}
 
     steps:
       - uses: actions/checkout@v4

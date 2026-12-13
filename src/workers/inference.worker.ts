@@ -11,9 +11,12 @@ import { loadEmbeddingSession, type EmbeddingSession, type OrtTensorFactory } fr
 
 /** vocab_size from the same config.json — the tokenizer must match this exactly. */
 export const EXPECTED_VOCAB_SIZE = 30522
-/** Longer inputs are truncated: the model was trained on up to 256 tokens. */
-export const MAX_TOKENS = 256
-/** No 256-token window needs more characters than this, so the rest is never tokenized. */
+/**
+ * Longer inputs are truncated. Twice as many tokens took twice the time and did not find
+ * more (docs/results/search); what is cut off can still be found by its words.
+ */
+export const MAX_TOKENS = 128
+/** No window of MAX_TOKENS needs more characters than this, so the rest is never tokenized. */
 const MAX_INPUT_CHARS = 4000
 
 export type WorkerRequest = { type: 'embedBatch'; id: number; texts: string[] }

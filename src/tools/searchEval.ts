@@ -61,6 +61,9 @@ const quantile = (xs: readonly number[], q: number): number => {
   return s.length === 0 ? NaN : s[Math.min(s.length - 1, Math.floor(q * s.length))]
 }
 
+/** Functions of this many lines are longer than what the model reads. */
+const LONG_FUNCTION = 25
+
 async function main(): Promise<void> {
   const { values: a } = parseArgs({
     options: {
@@ -84,6 +87,7 @@ async function main(): Promise<void> {
     onWarning: say,
   })
   const ranks: Record<SearchMode, (number | null)[]> = { keyword: [], vector: [], hybrid: [] }
+  const long: Record<SearchMode, (number | null)[]> = { keyword: [], vector: [], hybrid: [] }
   const tuning = new Map<string, (number | null)[]>()
   const relevant: number[] = []
   const unrelated: number[] = []
@@ -113,6 +117,7 @@ async function main(): Promise<void> {
         const rank = rankOf(hits, q)
         own[mode].push(rank)
         ranks[mode].push(rank)
+        if (q.endLine - q.startLine >= LONG_FUNCTION) long[mode].push(rank)
       }
       const near = index.search(q.query, vectors[i], DEPTH, 'vector')
       relevant.push(near[0]?.similarity ?? 0)
@@ -133,11 +138,13 @@ async function main(): Promise<void> {
   parser.dispose()
 
   const overall = Object.fromEntries(MODES.map((m) => [m, shown(rankingScore(ranks[m]))]))
+  // The model reads the start of a chunk only, so these show what the cut costs.
+  const longFunctions = { min_lines: LONG_FUNCTION, questions: long.hybrid.length, ...Object.fromEntries(MODES.map((m) => [m, shown(rankingScore(long[m]))])) }
   const similarity = {
     best_hit_for_questions: { p01: round(quantile(relevant, 0.01)), p05: round(quantile(relevant, 0.05)), p50: round(quantile(relevant, 0.5)) },
     best_hit_for_off_topic_questions: { p50: round(quantile(unrelated, 0.5)), p95: round(quantile(unrelated, 0.95)), max: round(Math.max(...unrelated)) },
   }
-  say(`overall ${JSON.stringify(overall)}\nsimilarity ${JSON.stringify(similarity)}`)
+  say(`overall ${JSON.stringify(overall)}\nlong functions ${JSON.stringify(longFunctions)}\nsimilarity ${JSON.stringify(similarity)}`)
   if (a.tune) {
     const rows = [...tuning].map(([name, r]) => ({ name, ...rankingScore(r) })).sort((x, y) => y.mrr - x.mrr)
     for (const r of rows) say(`${r.name.padEnd(34)} mrr ${r.mrr.toFixed(4)} ndcg ${r.ndcg.toFixed(4)} recall ${r.recall.toFixed(4)}`)
@@ -149,6 +156,7 @@ async function main(): Promise<void> {
       model: EMBEDDING_MODEL_ID,
       questions: ranks.hybrid.length,
       overall,
+      long_functions: longFunctions,
       languages,
       similarity,
     }
@@ -168,8 +176,8 @@ function tune(near: readonly SearchHit[], words: readonly SearchHit[], q: LineRa
   }
   const lists = [near.map(idOf), words.map(idOf)]
   for (const depth of [20, 50])
-    for (const k of [5, 10, 20, 60])
-      for (const weight of [1, 1.5, 2, 3, 5]) {
+    for (const k of [1, 2, 5, 10, 20, 60])
+      for (const weight of [0.5, 0.7, 0.85, 1, 1.25, 1.5, 2]) {
         const fused = reciprocalRankFusion(
           lists.map((l) => l.slice(0, depth)),
           k,
