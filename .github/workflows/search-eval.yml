@@ -1,0 +1,80 @@
+name: Search quality
+
+# Retrieval quality on CodeSearchNet (docs/results/search). Pull requests only ever
+# see the validation split; the test split is run by hand, after the settings are final.
+on:
+  workflow_dispatch:
+    inputs:
+      split:
+        type: choice
+        options: [validation, test]
+        default: validation
+  pull_request:
+    paths:
+      - 'src/core/search/**'
+      - 'src/search/searchIndex.ts'
+      - 'src/tools/searchEval.ts'
+      - '.github/workflows/search-eval.yml'
+
+concurrency:
+  group: search-eval-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  SPLIT: ${{ inputs.split || 'validation' }}
+  AEGIS_DATA_DIR: ${{ github.workspace }}/.data
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        # How much of a chunk the model reads: the shipped limit, and the most it was trained on.
+        max-tokens: ${{ fromJSON(inputs.split == 'test' && '[128]' || '[128, 256]') }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+          cache: 'npm'
+
+      - run: npm ci
+
+      # Fetches the pinned model through the extension's own verified downloader.
+      - run: npm run download-model
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: '3.11'
+          enable-cache: true
+          cache-dependency-glob: ml/uv.lock
+
+      - name: Fetch the pinned dataset and write the corpora
+        working-directory: ml
+        run: |
+          uv sync --locked
+          uv run python -m aegis_ml.codesearch fetch --split "$SPLIT"
+          uv run python -m aegis_ml.codesearch build --split "$SPLIT"
+
+      - name: Evaluate
+        env:
+          MAX_TOKENS: ${{ matrix.max-tokens }}
+        run: |
+          tune=(); [ "$SPLIT" = validation ] && tune=(--tune)
+          node out/tools/search-eval.cjs --split "$SPLIT" --max-tokens "$MAX_TOKENS" "${tune[@]}" --out "result/$SPLIT-$MAX_TOKENS.json" | tee "result-$SPLIT-$MAX_TOKENS.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: search-quality-${{ env.SPLIT }}-${{ matrix.max-tokens }}
+          path: |
+            result/
+            result-*.txt

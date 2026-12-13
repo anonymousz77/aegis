@@ -7,6 +7,8 @@ import { SecretsHoverProvider } from './diagnostics/hover'
 import { createLogger } from './log'
 import { downloadModels, modelBaseDir, verifyOfflineMode } from './models'
 import { createGuard, type EgressGuard } from '../net'
+import { registerSearch } from './search/register'
+import type { SearchController } from './search/controller'
 import { Stage2Service } from './stage2Service'
 import { ADD_TO_BASELINE, ALLOW_EVERYWHERE, MOVE_TO_ENV, SecretCodeActionProvider } from './codeActions'
 import { SuppressionStore } from './suppressions'
@@ -24,6 +26,7 @@ import {
 let statusBar: AegisStatusBar | undefined
 let diagnosticsProvider: SecretsDiagnosticProvider | undefined
 let stage2: Stage2Service | undefined
+let search: SearchController | undefined
 
 /** Returned from activate() so integration tests can inspect activation cost and the guard. */
 export interface AegisApi {
@@ -42,6 +45,12 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
   stage2 = new Stage2Service({ modelDir: context.asAbsolutePath('models') }, log, () => config.get().stage2Enabled)
   const stage2Service = stage2
   context.subscriptions.push(stage2.onDidChangeState((s) => statusBar?.setStage2(s)))
+  search = registerSearch(context, { guard, modelBaseDir: baseDir, config, log })
+  context.subscriptions.push(
+    search.onDidChangeState((s) =>
+      statusBar?.setIndexing(s.kind === 'indexing' && s.total > 0 ? Math.floor((100 * s.done) / s.total) : null)
+    )
+  )
   const suppressions = new SuppressionStore(suppressionRootFor, (message, detail) => {
     log.warn(`${message} ${detail}`)
     void vscode.window.showWarningMessage(`Aegis: ${message}`)
@@ -185,5 +194,5 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
 export async function deactivate(): Promise<void> {
   statusBar?.dispose()
   diagnosticsProvider?.dispose()
-  await stage2?.dispose()
+  await Promise.all([stage2?.dispose(), search?.dispose()])
 }

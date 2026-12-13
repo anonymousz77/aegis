@@ -1,0 +1,151 @@
+/* Aegis search view. Every colour comes from the active VS Code theme. */
+:root {
+  --gap: 8px;
+  --edge: 12px;
+  --quiet: var(--vscode-descriptionForeground);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  color: var(--vscode-foreground);
+  background: transparent;
+  font: var(--vscode-font-weight, normal) var(--vscode-font-size, 13px) / 1.4 var(--vscode-font-family, system-ui, sans-serif);
+}
+
+/* ---- search field ---- */
+.field { position: relative; flex: none; padding: var(--gap) var(--edge) 0; }
+
+input {
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 1px solid var(--vscode-input-border, transparent);
+  border-radius: 2px;
+  outline: none;
+  color: var(--vscode-input-foreground);
+  caret-color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  font: inherit;
+}
+input::placeholder { color: var(--vscode-input-placeholderForeground); opacity: 1; }
+input:focus { border-color: var(--vscode-focusBorder); }
+input:disabled { opacity: 0.6; }
+
+/* ---- progress: the same 2px bar the workbench uses ---- */
+.busy { position: absolute; inset: auto var(--edge) -5px; height: 2px; overflow: hidden; }
+.busy::after {
+  content: '';
+  display: block;
+  height: 100%;
+  background: var(--vscode-progressBar-background);
+  transform-origin: left;
+  animation: slide 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.busy.determinate::after { animation: none; transform: scaleX(var(--share)); transition: transform 200ms ease-out; }
+@keyframes slide {
+  from { transform: translateX(-40%) scaleX(0.3); }
+  to { transform: translateX(110%) scaleX(0.3); }
+}
+
+.status {
+  display: flex;
+  flex: none;
+  gap: var(--gap);
+  justify-content: space-between;
+  margin: 0;
+  padding: 10px var(--edge) 6px;
+  min-height: 34px;
+  color: var(--quiet);
+  font-size: 0.92em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- results ---- */
+.results { flex: 1; min-height: 0; margin: 0; padding: 0 0 var(--gap); overflow-y: auto; list-style: none; }
+
+.hit { padding: 6px var(--edge) 8px; border: 1px solid transparent; cursor: pointer; }
+.hit + .hit { border-top-color: var(--vscode-sideBarSectionHeader-border, var(--vscode-panel-border, transparent)); }
+.hit:hover { color: var(--vscode-list-hoverForeground, inherit); background: var(--vscode-list-hoverBackground); }
+.hit[aria-selected='true'] {
+  color: var(--vscode-list-activeSelectionForeground, inherit);
+  background: var(--vscode-list-activeSelectionBackground);
+}
+
+.head { display: flex; gap: var(--gap); align-items: baseline; }
+.title { flex: 1; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.symbol { font-family: var(--vscode-editor-font-family, monospace); }
+.range { flex: none; color: var(--quiet); font-size: 0.92em; font-variant-numeric: tabular-nums; }
+
+.where { display: flex; gap: 6px; min-width: 0; font-size: 0.92em; white-space: nowrap; }
+.name { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; }
+.dir { min-width: 0; overflow: hidden; color: var(--quiet); text-overflow: ellipsis; }
+
+.preview {
+  margin-top: 4px;
+  overflow: hidden;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 0.92em;
+  line-height: 1.5;
+}
+.line { display: flex; gap: 10px; white-space: pre; }
+.no { flex: none; min-width: 3ch; color: var(--quiet); text-align: right; font-variant-numeric: tabular-nums; }
+.code { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+mark {
+  border-radius: 2px;
+  outline: 1px solid var(--vscode-editor-findMatchHighlightBorder, transparent);
+  outline-offset: -1px;
+  color: inherit;
+  background: var(--vscode-editor-findMatchHighlightBackground);
+}
+
+/* A selected row has its own text colour; quieter text must follow it to stay readable. */
+.hit[aria-selected='true'] :is(.range, .dir, .no) { color: inherit; }
+
+/* ---- messages ---- */
+.notice { max-width: 52ch; padding: var(--gap) var(--edge) 16px; overflow-y: auto; }
+.notice h2 { margin: 0 0 6px; font-size: 1.08em; font-weight: 600; text-wrap: balance; }
+.notice p { margin: 0 0 12px; overflow-wrap: anywhere; text-wrap: pretty; }
+.examples { margin: 0 0 16px; padding: 0; list-style: none; }
+.keys { color: var(--quiet); font-size: 0.92em; line-height: 2; }
+.gap { display: inline-block; width: 12px; }
+.limit { color: var(--quiet); }
+kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--vscode-keybindingLabel-border, var(--vscode-panel-border, transparent));
+  border-radius: 3px;
+  color: var(--vscode-keybindingLabel-foreground, inherit);
+  background: var(--vscode-keybindingLabel-background, transparent);
+  font: inherit;
+}
+
+button { font: inherit; cursor: pointer; }
+.primary {
+  min-height: 28px;
+  padding: 4px 12px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 2px;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+}
+.primary:hover { background: var(--vscode-button-hoverBackground); }
+.link { padding: 3px 0; border: 0; color: var(--vscode-textLink-foreground); background: none; text-align: left; text-underline-offset: 2px; }
+.link:hover { color: var(--vscode-textLink-activeForeground); text-decoration: underline; }
+.status .link { padding: 0; }
+button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
+
+/* ---- high contrast themes mark selection with outlines, not fills ---- */
+body:is(.vscode-high-contrast, .vscode-high-contrast-light) .hit:hover { outline: 1px dashed var(--vscode-contrastActiveBorder); outline-offset: -2px; }
+body:is(.vscode-high-contrast, .vscode-high-contrast-light) .hit[aria-selected='true'] { outline: 1px solid var(--vscode-contrastActiveBorder); outline-offset: -2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .busy::after { animation: none; transform: none; opacity: 0.6; }
+  .busy.determinate::after { opacity: 1; transform: scaleX(var(--share)); transition: none; }
+}

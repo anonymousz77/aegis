@@ -15,6 +15,24 @@ export enum ProgressLocation {
   Notification = 15,
 }
 
+export enum ViewColumn {
+  Active = -1,
+  Beside = -2,
+}
+
+export enum ConfigurationTarget {
+  Global = 1,
+  Workspace = 2,
+  WorkspaceFolder = 3,
+}
+
+export class RelativePattern {
+  constructor(
+    public readonly base: Uri | string,
+    public readonly pattern: string
+  ) {}
+}
+
 export enum DiagnosticSeverity {
   Error = 0,
   Warning = 1,
@@ -107,6 +125,9 @@ export class Uri {
   ) {}
   static file(fsPath: string): Uri {
     return new Uri(fsPath, 'file')
+  }
+  static joinPath(base: Uri, ...parts: string[]): Uri {
+    return new Uri([base.fsPath, ...parts].join('/'), base.scheme)
   }
   toString(): string {
     return `${this.scheme}://${this.fsPath}`
@@ -228,6 +249,8 @@ export const window = {
   ),
   activeTextEditor: undefined as { document: unknown } | undefined,
   visibleTextEditors: [] as Array<{ document: unknown }>,
+  registerWebviewViewProvider: vi.fn((_id: string, _provider: unknown) => ({ dispose: vi.fn() })),
+  showTextDocument: vi.fn(async (_uri: Uri, _options?: unknown) => undefined as unknown),
   onDidChangeActiveTextEditor: vi.fn((_listener: (editor: { document: unknown } | undefined) => void) => ({
     dispose: vi.fn(),
   })),
@@ -249,10 +272,11 @@ export const workspace = {
   applyEdit: vi.fn(async (_edit: WorkspaceEdit) => true),
   openTextDocument: vi.fn(async (_uri: Uri) => undefined as unknown),
   findFiles: vi.fn(async (_include: string, _exclude?: string) => [] as Uri[]),
-  createFileSystemWatcher: vi.fn((_glob: string) => ({
-    onDidChange: vi.fn(() => ({ dispose: vi.fn() })),
-    onDidCreate: vi.fn(() => ({ dispose: vi.fn() })),
-    onDidDelete: vi.fn(() => ({ dispose: vi.fn() })),
+  onDidChangeWorkspaceFolders: vi.fn((_listener: () => void) => ({ dispose: vi.fn() })),
+  createFileSystemWatcher: vi.fn((_glob: string | RelativePattern) => ({
+    onDidChange: vi.fn((_f: (uri: Uri) => void) => ({ dispose: vi.fn() })),
+    onDidCreate: vi.fn((_f: (uri: Uri) => void) => ({ dispose: vi.fn() })),
+    onDidDelete: vi.fn((_f: (uri: Uri) => void) => ({ dispose: vi.fn() })),
     dispose: vi.fn(),
   })),
   onDidOpenTextDocument: vi.fn((_listener: (document: unknown) => void) => ({ dispose: vi.fn() })),
