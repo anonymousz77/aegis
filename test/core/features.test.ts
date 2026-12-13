@@ -132,6 +132,13 @@ describe('stage-2 features', () => {
     expect(features(`"${tok}"`, '/r/src/a.ts')[0][idx('path_data')]).toBe(0)
   })
 
+  it('values have at most six decimals, exactly as the training data stores them', () => {
+    const value = ['q7Zp2Lx9', 'Vt4Rk8Wm', '1Yc6Nb3Hd5'].join('')
+    const rows = features(`const apiKey = "${value}"\nconst other = "some/longer/path_to.thing"`)
+    expect(rows.length).toBeGreaterThan(1)
+    for (const v of rows.flat()) expect(v).toBe(Number(v.toFixed(6)))
+  })
+
   it('property: vectors are finite and fixed-length for arbitrary input', () => {
     fc.assert(
       fc.property(fc.string({ maxLength: 300 }), fc.constantFrom('/a.ts', '/b/.env', '/c/yarn.lock', 'x'), (text, p) => {

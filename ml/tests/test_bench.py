@@ -21,6 +21,7 @@ def commands(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
         return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps({"results": {}}), stderr="")
 
     monkeypatch.setattr(bench.subprocess, "run", fake_run)
+    monkeypatch.setattr(bench, "tool", lambda name: name)
     return seen
 
 

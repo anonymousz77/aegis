@@ -35,11 +35,17 @@ from aegis_ml.generators import FORMATS, Format, sample_spec
 from aegis_ml.paths import REPO_ROOT, data_dir
 
 RESULTS = REPO_ROOT / "docs" / "results" / "benchmark"
-TOOLS_DIR = Path("F:/asus/tools")
 SEED = 4242
 PER_FORMAT = 20
 NOVEL_VENDORS = 50
 NEG_FILES = 2000
+
+
+def tool(name: str) -> str:
+    found = shutil.which(name)
+    if found is None:
+        raise SystemExit(f"{name} is not on the PATH")
+    return found
 
 
 def bench_dir() -> Path:
@@ -115,7 +121,7 @@ def _rel(path: str) -> str:
 def run_gitleaks(corpus: Path, out: Path) -> list[dict[str, Any]]:
     report = out / "gitleaks.raw.json"
     subprocess.run(
-        [str(TOOLS_DIR / "gitleaks/gitleaks.exe"), "dir", str(corpus), "--no-banner", "--exit-code", "0",
+        [tool("gitleaks"), "dir", str(corpus), "--no-banner", "--exit-code", "0",
          "--report-format", "json", "--report-path", str(report), "--redact"],
         check=True, capture_output=True,
     )  # fmt: skip
@@ -126,7 +132,7 @@ def run_gitleaks(corpus: Path, out: Path) -> list[dict[str, Any]]:
 
 def run_trufflehog(corpus: Path, out: Path) -> list[dict[str, Any]]:
     res = subprocess.run(
-        [str(TOOLS_DIR / "trufflehog/trufflehog.exe"), "filesystem", str(corpus), "--json", "--no-verification",
+        [tool("trufflehog"), "filesystem", str(corpus), "--json", "--no-verification",
          "--no-update", "--results=unverified,unknown,verified"],
         check=True, capture_output=True, text=True, encoding="utf-8",
     )  # fmt: skip

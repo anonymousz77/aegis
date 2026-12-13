@@ -185,7 +185,7 @@ Each goal has a measurable acceptance criterion; the numbers we actually achieve
      key: value, header values; len ≥ 16, token shape; not in rule span)                 │
    context signals (identifier hint, test path, comment, known examples, placeholders)   │
    ▼                                                                                     │
- features (core/secrets/features.ts, schema v1, ~45 floats, provider-agnostic)           │
+ features (core/secrets/features.ts, schema v4, 71 floats, provider-agnostic)            │
    ▼                                                                                     │
  stage-2 scorer (GBM ONNX; ORT native in extension, ORT WASM in CLI/web)                 │
    p = calibrate(model(features))                                                        │

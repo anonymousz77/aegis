@@ -6,7 +6,7 @@ Usage:
 `--pin` records the current default-branch HEAD of every repository in
 `ml/sources.lock.json`; without it, the commits already in the lock file are
 fetched, so a rebuild sees exactly the same code. Clones go to
-`$AEGIS_DATA_DIR/repos/<owner>__<name>` (default `F:/asus/work/aegis/data`).
+`$AEGIS_DATA_DIR/repos/<owner>__<name>` (default `~/.cache/aegis-ml`).
 """
 
 from __future__ import annotations

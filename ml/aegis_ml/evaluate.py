@@ -441,22 +441,23 @@ def plot_alarm_curve(
     path: str,
 ) -> None:
     """Secrets found against clean files that raise an alarm: the trade-off a user sees."""
-    fig, ax = plt.subplots(figsize=(6.4, 4.8), dpi=150)
-    for name, rows in curves.items():
+    fig, ax = plt.subplots(figsize=(6.4, 5.4), dpi=150)
+    for (name, rows), colour in zip(curves.items(), ("tab:blue", "silver"), strict=False):
         ax.plot(
             [r["files_with_fp_per_1k"] for r in rows],
             [r["secret_recall_end_to_end"] for r in rows],
             marker=".",
+            color=colour,
             label=name,
         )
-    for name, (x, y) in operating.items():
-        ax.scatter([x], [y], zorder=5, marker="D", s=36, label=name)
+    for (name, (x, y)), colour in zip(operating.items(), ("tab:blue", "tab:red"), strict=False):
+        ax.scatter([x], [y], zorder=5, marker="D", s=36, color=colour, label=name)
     ax.scatter([stage1[0]], [stage1[1]], color="black", zorder=5, label="stage-1 alone")
     ax.set_xscale("symlog", linthresh=1)
     ax.set_xlabel("Clean files raising an alarm, per 1,000")
     ax.set_ylabel("Secrets found (rules + model)")
     ax.grid(alpha=0.3)
-    ax.legend(loc="lower right", fontsize=8)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2, fontsize=8, frameon=False)
     ax.set_title("Recall against false alarms, held-out repositories")
     fig.tight_layout()
     fig.savefig(path)
@@ -479,7 +480,7 @@ def plot_reliability(rel: pd.DataFrame, path: str) -> None:
 
 def plot_lofo(lofo: pd.DataFrame, path: str) -> None:
     fams = sorted(lofo["family"].unique())
-    fig, ax = plt.subplots(figsize=(8.5, 4.2), dpi=150)
+    fig, ax = plt.subplots(figsize=(8.5, 4.6), dpi=150)
     width = 0.2
     x = np.arange(len(fams))
     bars = [("agnostic", "recall_id", "ID (agnostic)")] + [(v, "recall_lofo", f"LOFO ({v})") for v in VARIANTS]
@@ -489,7 +490,7 @@ def plot_lofo(lofo: pd.DataFrame, path: str) -> None:
     ax.set_xticks(x, fams, rotation=30, ha="right")
     ax.set_ylabel("Secret recall at τ (model only)")
     ax.set_ylim(0, 1.05)
-    ax.legend(fontsize=7, ncol=2)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=4, fontsize=8, frameon=False)
     ax.grid(axis="y", alpha=0.3)
     ax.set_title("Leave-one-family-out recall (held-out family never seen in training)")
     fig.tight_layout()
@@ -539,6 +540,12 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("--final needs every variant and LOFO")
 
     t0 = time.time()
+    # Asked for first: nothing that can fail may stand between scoring the test data and writing it down.
+    schema_version = json.loads(
+        subprocess.run(
+            ["node", str(REPO_ROOT / "out/ml/featurize.cjs"), "schema"], capture_output=True, text=True, check=True
+        ).stdout
+    )["version"]
     data = load()
     check_no_leakage(data)
     digest = inputs_digest()
@@ -660,11 +667,7 @@ def main(argv: list[str] | None = None) -> int:
     metrics = {
         "git_sha": git_sha(),
         "seed": args.seed,
-        "feature_schema_version": json.loads(
-            subprocess.run(
-                ["node", str(REPO_ROOT / "out/ml/featurize.cjs"), "schema"], capture_output=True, text=True, check=True
-            ).stdout
-        )["version"],
+        "feature_schema_version": schema_version,
         "dataset": {
             "candidates_by_split": {s: int((data.cands["split"] == s).sum()) for s in ("train", "val", "test")},
             "positives_by_split": {

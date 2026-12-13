@@ -12,6 +12,6 @@ RESULTS_DIR = REPO_ROOT / "docs" / "results" / "stage2"
 
 def data_dir() -> Path:
     """Large, regenerable data (clones, datasets). Never inside the repository."""
-    d = Path(os.environ.get("AEGIS_DATA_DIR", "F:/asus/work/aegis/data"))
+    d = Path(os.environ.get("AEGIS_DATA_DIR") or Path.home() / ".cache" / "aegis-ml")
     d.mkdir(parents=True, exist_ok=True)
     return d

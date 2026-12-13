@@ -438,6 +438,13 @@ function lineText(text: string, index: LineIndex, line: number): string {
   return text.slice(start, end)
 }
 
+/**
+ * The precision the training data is stored in. Rounding here, for training and
+ * scanning alike, matters: a tree compares features with exact split points, so
+ * an unrounded value can fall on the other side of a split it was trained on.
+ */
+const sixDecimals = (v: number): number => Math.round(v * 1e6) / 1e6
+
 /** Cap for `token_repeats`. */
 const MAX_TOKEN_REPEATS = 50
 
@@ -527,6 +534,6 @@ export function featurize(text: string, filePath: string, candidates: readonly C
       pf.data,
       GIT_REF.test(before) ? 1 : 0,
     ]
-    return [...tokenFeatures(c.token), ...context]
+    return [...tokenFeatures(c.token), ...context].map(sixDecimals)
   })
 }

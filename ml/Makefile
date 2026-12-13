@@ -1,5 +1,5 @@
 # Stage-2 pipeline. Every target is reproducible from code + seeds (ADR-0012).
-# Data lands in $(AEGIS_DATA_DIR) (default F:/asus/work/aegis/data), never in the repo.
+# Data lands in $(AEGIS_DATA_DIR) (default ~/.cache/aegis-ml), never in the repo.
 
 UV ?= uv
 RUN = $(UV) run --project . python -m

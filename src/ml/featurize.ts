@@ -103,7 +103,7 @@ export function processRecord(rec: FileRecord, opts: ProcessOptions = {}): strin
       rule: ruleAt(c.start, c.end),
       s1: stage1At(c.start, c.end),
       pfx: c.token.slice(0, 4),
-      x: vectors[i].map((v) => Math.round(v * 1e6) / 1e6),
+      x: vectors[i],
     }
     if (opts.tokens) row.tok = c.token
     out.push(JSON.stringify(row))

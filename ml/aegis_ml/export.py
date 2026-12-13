@@ -164,15 +164,15 @@ def main() -> int:
     data = load()
     model_bytes = to_onnx(m, len(sch["names"]))
 
-    te = subset(data, "test")
-    X = design_matrix(te, data.xcols, variant, None)
+    va = subset(data, "val")
+    X = design_matrix(va, data.xcols, variant, None)
     sample = np.random.default_rng(0).choice(len(X), size=min(20000, len(X)), replace=False)
     py = m.raw(X[sample])
     ox = onnx_proba(model_bytes, X[sample])
     diff = np.abs(py - ox)
     flips = int(np.sum((m.cal.predict(py) >= m.tau) != (m.cal.predict(ox) >= m.tau)))
     print(
-        f"[export] ONNX vs Python on {len(sample)} test rows: max |dp| = {diff.max():.2e}, decision flips at tau = {flips}"
+        f"[export] ONNX vs Python on {len(sample)} validation rows: max |dp| = {diff.max():.2e}, decision flips at tau = {flips}"
     )
     if diff.max() > 1e-3 or flips > 0:
         raise SystemExit("ONNX output disagrees with the trained model")
