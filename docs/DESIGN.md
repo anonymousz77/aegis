@@ -267,7 +267,7 @@ masked. ADR-0012.
    BM25 (k1=1.2, b=0.75; identifier-aware tokens: camelCase/snake_case split, lowercased)
    chunk table (path, range, symbol, kind)
    ▼
- query: embed(query) → HNSW top-50 ; BM25 top-50 → RRF (k = 60) → top-20 → webview
+ query: embed(query) → HNSW top-50 (cosine ≥ 0.3) ; BM25 top-50 → weighted RRF (k = 5) → top-20 → webview
 ```
 
 Everything above runs in one search worker per workspace folder (ADR-0013); the extension host only
