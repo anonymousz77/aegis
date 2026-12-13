@@ -123,12 +123,14 @@ async function main(): Promise<void> {
       relevant.push(near[0]?.similarity ?? 0)
       if (a.tune) tune(near, index.search(q.query, vectors[i], DEPTH, 'keyword'), q, tuning)
     })
+    const annRecall = index.vectorRecall(vectors, 10)
     for (const v of await pool.embed(OFF_TOPIC)) unrelated.push(index.search('', v, 1, 'vector')[0]?.similarity ?? 0)
     languages[language] = {
       files: index.fileCount,
       chunks: index.chunkCount,
       questions: questions.length,
       ...Object.fromEntries(MODES.map((m) => [m, shown(rankingScore(own[m]))])),
+      vector_recall_at_10_against_exact: round(annRecall),
       index_seconds: built.updated > 0 ? round(built.durationMs / 1000, 1) : undefined,
       hybrid_search_ms_p95: round(quantile(times, 0.95), 2),
     }

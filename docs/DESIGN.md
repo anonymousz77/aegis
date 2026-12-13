@@ -263,7 +263,7 @@ masked. ADR-0012.
    one model run per chunk, max 128 tokens; vectors L2-normalised Float32[384])
    ▼
  index (in memory + persisted under context.storageUri/search/<folder hash>/)
-   HNSW (pure TS, M=16, efConstruction=200, efSearch=64, cosine) with tombstones + compaction
+   HNSW (pure TS, M=16, efConstruction=120, efSearch=64, cosine) with tombstones + compaction
    BM25 (k1=1.2, b=0.75; identifier-aware tokens: camelCase/snake_case split, lowercased)
    chunk table (path, range, symbol, kind)
    ▼

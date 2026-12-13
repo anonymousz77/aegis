@@ -162,6 +162,16 @@ export class SearchIndex {
     })
   }
 
+  /** Share of the truly nearest chunks that the graph finds, for the evaluation. */
+  vectorRecall(questions: readonly Float32Array[], k: number): number {
+    let found = 0
+    for (const q of questions) {
+      const truth = new Set(this.vectors.exact(q, k).map((r) => r.id))
+      found += this.vectors.search(q, Math.max(CANDIDATES, k)).slice(0, k).filter((r) => truth.has(r.id)).length
+    }
+    return found / (questions.length * k)
+  }
+
   // --------------------------------------------------------------------------- persistence
 
   private static names(generation: number): { vectors: string; keywords: string } {
