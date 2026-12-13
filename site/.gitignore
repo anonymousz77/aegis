@@ -6,3 +6,6 @@ dist/
 public/engine/
 
 src/data/sorted.json
+
+shots/
+test-results/

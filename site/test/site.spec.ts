@@ -1,0 +1,50 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test } from '@playwright/test'
+
+const WIDTHS = [375, 768, 1440]
+
+for (const width of WIDTHS) {
+  test(`start page at ${width} px: no overflow, no accessibility violation`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const errors: string[] = []
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+    await page.goto('/')
+    await page.waitForTimeout(1800) // the cards settle
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+    await page.screenshot({ path: `shots/top-${width}.png` })
+    await page.screenshot({ path: `shots/full-${width}.png`, fullPage: true })
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual([])
+    expect(errors).toEqual([])
+  })
+}
+
+test('the scanner runs in the page and the pasted text goes nowhere', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Sort the strings' }).click()
+  await expect(page.getByRole('status')).toContainText('like a key', { timeout: 45_000 })
+  const requests: string[] = []
+  page.on('request', (r) => requests.push(r.url()))
+  const value = ['gh', 'p_', 'Zk4Rt9', 'XbQ2mN7', 'wYc5Lp8', 'HdV3sJ6', 'fGa1eT0uKi'].join('')
+  await page.getByLabel('Your text').fill(`const token = '${value}'\n<img src=x onerror=alert(1)>\n`)
+  await page.getByRole('button', { name: 'Sort the strings' }).click()
+  await expect(page.locator('#demo .falls')).toHaveCount(1)
+  await expect(page.getByRole('status')).toHaveText('1 string looks like a key. 1 is.')
+  expect(await page.locator('#demo .needle').textContent()).not.toContain(value)
+  await page.screenshot({ path: 'shots/demo.png' })
+  expect(requests).toEqual([])
+})
+
+test('the browser refuses to send to this site and to others', async ({ page }) => {
+  const requests: string[] = []
+  await page.goto('/')
+  page.on('request', (r) => r.method() === 'POST' && requests.push(r.url()))
+  await page.getByRole('button', { name: 'Try to send a message' }).click()
+  await expect(page.locator('#refusals li')).toHaveText([/another site: refused by the browser \(connect-src 'none'\)/, /this site: refused by the browser \(connect-src 'none'\)/])
+})
+
+test('an unknown address gets the 404 page', async ({ page }) => {
+  const response = await page.goto('/nothing-here')
+  expect(response?.status()).toBe(404)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('No card at this address')
+})

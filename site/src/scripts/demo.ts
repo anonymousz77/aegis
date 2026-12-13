@@ -1,0 +1,51 @@
+import type { Card, Sorted } from '../engine/sort'
+import { verdict } from './words'
+
+const form = document.querySelector<HTMLFormElement>('#demo')!
+const text = form.querySelector('textarea')!
+const button = form.querySelector('button')!
+const status = form.querySelector<HTMLElement>('[role=status]')!
+const list = form.querySelector<HTMLUListElement>('.needle')!
+const blank = form.querySelector('template')!
+
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
+
+/** Everything from the visitor's text goes in as text, never as markup. */
+function element(card: Card): Node {
+  const li = blank.content.cloneNode(true) as DocumentFragment
+  const put = (selector: string, value: string): void => void (li.querySelector(selector)!.textContent = value)
+  const { token, title, detail } = verdict(card)
+  put('.where', `line ${card.line}`)
+  put('.token', token)
+  put('.verdict strong', title)
+  put('.verdict span', detail)
+  li.querySelectorAll('.marks i').forEach((mark, i) => mark.classList.toggle('open', card.marks[i]))
+  li.querySelector('li')!.classList.toggle('falls', card.falls)
+  return li
+}
+
+form.addEventListener('submit', async (event) => {
+  event.preventDefault()
+  button.disabled = true
+  status.textContent = 'Loading the scanner…'
+  try {
+    // Built by scripts/build-engine.mjs; a plain script of this site, so the policy allows it.
+    const engine = (await import(/* @vite-ignore */ new URL('/engine/detector.js', location.href).href)) as {
+      sort(text: string, file: string): Promise<Sorted>
+    }
+    const { cards } = await engine.sort(text.value, 'pasted.txt')
+    const real = cards.filter((c) => c.falls).length
+    list.classList.remove('sorting')
+    list.replaceChildren(...cards.slice(0, 200).map(element))
+    void list.offsetWidth // restarts the animation
+    list.classList.add('sorting')
+    status.textContent =
+      cards.length === 0
+        ? 'Nothing in this text looks like a key.'
+        : `${plural(cards.length, 'string looks', 'strings look')} like a key. ${real === 0 ? 'None is.' : `${real} ${real === 1 ? 'is' : 'are'}.`}`
+  } catch {
+    status.textContent = 'The scanner did not load. Check your connection and press the button again.'
+  } finally {
+    button.disabled = false
+  }
+})

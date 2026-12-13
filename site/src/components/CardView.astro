@@ -1,0 +1,17 @@
+---
+import type { Card } from '../engine/sort'
+import { verdict } from '../scripts/words'
+interface Props { card?: Card; n?: number }
+const { card, n = 0 } = Astro.props
+const words = card && verdict(card)
+---
+
+<li class:list={[{ falls: card?.falls }]} data-n={n}>
+  <div class="card">
+    <span class="hang" aria-hidden="true"></span>
+    <span class="marks" aria-hidden="true">{(card?.marks ?? [false, false, false, false, false, false]).map((open) => <i class:list={[{ open }]} />)}</span>
+    <p class="where">{card && `line ${card.line}`}</p>
+    <p class="token">{words?.token}</p>
+    <p class="verdict"><strong>{words?.title}</strong><span>{words?.detail}</span></p>
+  </div>
+</li>
