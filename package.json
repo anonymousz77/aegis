@@ -21,7 +21,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "Scanning and search work as usual: files are only read, and git runs with the repository's own commands switched off. Changing the pre-commit hook needs a trusted folder.",
+      "description": "Secrets are detected as usual. Semantic search, history scans, the pre-commit hook and moving a secret to .env run git, which follows settings stored in the folder, so they wait until you trust it.",
       "restrictedConfigurations": [
         "aegis.offlineOnly"
       ]

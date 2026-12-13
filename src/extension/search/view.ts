@@ -54,6 +54,8 @@ export function toViewHit(h: FolderHit, showFolder: boolean): ViewHit {
 
 export interface ViewActions {
   openFolder: () => unknown
+  /** Shows the editor's page for trusting the folder. */
+  trust: () => unknown
   enable: () => unknown
 }
 
@@ -160,6 +162,8 @@ export class SearchViewProvider implements vscode.WebviewViewProvider {
         return this.controller.cancelBuild()
       case 'openFolder':
         return void (await this.actions.openFolder())
+      case 'trust':
+        return void (await this.actions.trust())
       case 'enable':
         return void (await this.actions.enable())
     }

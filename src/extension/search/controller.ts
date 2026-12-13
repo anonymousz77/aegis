@@ -29,6 +29,8 @@ export interface SearchSettings {
 export interface SearchDeps {
   folders: () => readonly Folder[]
   settings: () => SearchSettings
+  /** Listing files runs git, and git obeys the repository's own settings: only in folders the user trusts. */
+  trusted: () => boolean
   model: {
     id: string
     dim: number
@@ -94,6 +96,7 @@ export class SearchController {
     const folders = this.deps.folders()
     if (!settings.enabled) return this.set({ kind: 'disabled' })
     if (folders.length === 0 || !storageDir) return this.set({ kind: 'noFolder' })
+    if (!this.deps.trusted()) return this.set({ kind: 'untrusted' })
     this.set({ kind: 'starting' })
     const state = await model.check()
     if (this.disposed) return

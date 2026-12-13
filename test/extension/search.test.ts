@@ -57,7 +57,7 @@ interface Setup {
   folders: Folder[]
 }
 
-function setup(over: { folders?: Folder[]; storageDir?: string | null } = {}): Setup {
+function setup(over: { folders?: Folder[]; storageDir?: string | null; trusted?: () => boolean } = {}): Setup {
   const services: FakeService[] = []
   const check = vi.fn<SearchDeps['model']['check']>(async () => 'verified')
   const download = vi.fn<SearchDeps['model']['download']>(async () => true)
@@ -68,6 +68,7 @@ function setup(over: { folders?: Folder[]; storageDir?: string | null } = {}): S
   const controller = new SearchController({
     folders: (): Folder[] => folders,
     settings: (): typeof settings => settings,
+    trusted: over.trusted ?? ((): boolean => true),
     model: {
       id: 'm1',
       dim: 384,
@@ -108,6 +109,19 @@ describe('SearchController', () => {
     expect(a).toMatchObject({ modelId: 'm1', exclude: ['docs'], maxChunks: 5000, wasmDir: 'wasm' })
     expect(services.every((s) => s.build.mock.calls.length === 1)).toBe(true)
     expect(controller.state).toEqual({ kind: 'ready', files: 20, limited: false })
+  })
+
+  it('starts no worker, and so no git, until the folder is trusted', async () => {
+    let trusted = false
+    const s = setup({ trusted: () => trusted })
+    await s.controller.open()
+    await expect(s.controller.search('x')).resolves.toEqual([])
+    await s.controller.rebuild()
+    expect(s.controller.state).toEqual({ kind: 'untrusted' })
+    expect(s.services).toHaveLength(0)
+    trusted = true
+    await s.controller.restart()
+    expect(s.services).toHaveLength(1)
   })
 
   it('explains what is missing: folder, setting or model', async () => {
@@ -211,7 +225,7 @@ describe('SearchViewProvider', () => {
   }
   let provider: SearchViewProvider
   let view: { webview: { html: string; options: unknown } }
-  const actions = { openFolder: vi.fn(), enable: vi.fn() }
+  const actions = { openFolder: vi.fn(), trust: vi.fn(), enable: vi.fn() }
   const log = { error: vi.fn() }
 
   beforeEach(() => {

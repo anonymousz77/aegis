@@ -84,10 +84,15 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
     void vscode.window.showErrorMessage(`Aegis: ${notificationText((err as Error).message)}`)
   }
   const firstFolder = (): string | undefined => vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
-  /** A hook is a program in the repository: only change it where the user trusts the folder. */
+  /**
+   * Git obeys settings stored in the repository (`include.path` can even name a
+   * network share), so nothing that runs git starts before the folder is trusted.
+   */
   const trusted = (): boolean => {
     if (vscode.workspace.isTrusted) return true
-    void vscode.window.showWarningMessage('Aegis: trust this folder first. Changing the pre-commit hook writes a program into the repository.')
+    void vscode.window
+      .showWarningMessage('Aegis: trust this folder first. This command runs git, and git follows settings stored in the folder.', 'Manage Trust')
+      .then((choice) => choice && vscode.commands.executeCommand('workbench.trust.manage'))
     return false
   }
   const history = vscode.window.createOutputChannel('Aegis History')
@@ -100,6 +105,7 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
       providedCodeActionKinds: SecretCodeActionProvider.kinds,
     }),
     vscode.commands.registerCommand(MOVE_TO_ENV, async (uri: vscode.Uri, start: number, end: number) => {
+      if (!trusted()) return
       try {
         const document = await vscode.workspace.openTextDocument(uri)
         const r = await moveToEnv(document, start, end)
@@ -140,6 +146,7 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
     vscode.commands.registerCommand('aegis.scanHistory', async () => {
       const folder = firstFolder()
       if (!folder) return void vscode.window.showWarningMessage('Aegis: open a folder to scan its git history.')
+      if (!trusted()) return
       try {
         const model = await stage2Service.model()
         const r = await vscode.window.withProgress(

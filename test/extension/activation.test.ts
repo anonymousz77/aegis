@@ -63,7 +63,7 @@ describe('activation', () => {
     window.visibleTextEditors.length = 0
   })
 
-  it('writes the pre-commit hook in trusted folders only', async () => {
+  it('runs git, and changes hooks, in trusted folders only', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aegis-trust-'))
     execFileSync('git', ['init', '-q'], { cwd: root })
     const hook = path.join(root, '.git', 'hooks', 'pre-commit')
@@ -73,9 +73,13 @@ describe('activation', () => {
       const command = (id: string): (() => Promise<void>) =>
         commands.registerCommand.mock.calls.filter((c) => c[0] === id).at(-1)?.[1] as unknown as () => Promise<void>
       workspace.isTrusted = false
-      await command('aegis.installHook')()
+      for (const id of ['aegis.installHook', 'aegis.scanHistory', 'aegis.moveToEnv']) {
+        window.showWarningMessage.mockClear()
+        await command(id)()
+        expect(window.showWarningMessage).toHaveBeenCalledWith(expect.stringContaining('trust this folder'), 'Manage Trust')
+      }
+      expect(window.withProgress).not.toHaveBeenCalled()
       expect(fs.existsSync(hook)).toBe(false)
-      expect(window.showWarningMessage).toHaveBeenLastCalledWith(expect.stringContaining('trust this folder'))
       workspace.isTrusted = true
       await command('aegis.installHook')()
       expect(fs.existsSync(hook)).toBe(true)
