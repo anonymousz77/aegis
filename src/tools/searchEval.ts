@@ -19,6 +19,7 @@ import { EMBEDDING_MODEL_ID, embeddingModelPaths } from '../net'
 import { Indexer } from '../search/indexer'
 import { EMBEDDING_DIM } from '../search/model'
 import { CodeParser } from '../search/parser'
+import { silenceOrt } from '../runtime/quietOrt'
 import { EmbedPool } from '../search/pool'
 import { SearchIndex, type SearchHit, type SearchMode } from '../search/searchIndex'
 
@@ -65,6 +66,7 @@ const quantile = (xs: readonly number[], q: number): number => {
 const LONG_FUNCTION = 25
 
 async function main(): Promise<void> {
+  silenceOrt() // the workers refuse the native runtime without it
   const { values: a } = parseArgs({
     options: {
       data: { type: 'string', default: path.join(process.env.AEGIS_DATA_DIR ?? 'data', 'codesearch') },

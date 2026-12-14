@@ -287,9 +287,30 @@ describe('a file that brings the workers down', () => {
     const warnings: string[] = []
     const include = (f: string): boolean => !f.startsWith('.index/')
     const indexer = new Indexer({ root, index, parser: plainParser, embed, include, onWarning: (m) => warnings.push(m) })
-    expect(await indexer.build()).toMatchObject({ files: 2, skipped: 1 })
+    expect(await indexer.build()).toMatchObject({ chunks: 2, updated: 2, skipped: 1 })
+    expect(await indexer.build()).toMatchObject({ chunks: 2, updated: 0, skipped: 0 }) // not tried again
     expect(warnings.filter((w) => w.includes('bad.txt'))).toHaveLength(1)
   })
+})
+
+describe('an index at its limit', () => {
+  it('gives up the oldest files for the one that was just changed', async () => {
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    for (let i = 0; i < 6; i++) {
+      write(`f${i}.txt`, `item ${i} of a list with enough words to be indexed\n`)
+      fs.utimesSync(path.join(root, `f${i}.txt`), 1000 + i, 1000 + i)
+    }
+    const { index } = SearchIndex.open(path.join(root, '.index'), 'm', 2)
+    const embed = async (texts: readonly string[]): Promise<Float32Array[]> => texts.map((): Float32Array => Float32Array.from([1, 0]))
+    const include = (f: string): boolean => !f.startsWith('.index/')
+    const options = { root, index, parser: plainParser, embed, include }
+    await new Indexer(options).build()
+    expect(index.chunkCount).toBe(6)
+    // The limit is lower now, and the oldest file is the one somebody works on.
+    write('f0.txt', 'item zero was edited and still has enough words to be indexed\n')
+    expect(await new Indexer({ ...options, maxChunks: 3 }).update(['f0.txt'])).toMatchObject({ updated: 1, limited: true })
+    expect(index.filePaths().sort()).toEqual(['f0.txt', 'f4.txt', 'f5.txt'])
+  }, 30_000)
 })
 
 describe('embedding and storing side by side', () => {

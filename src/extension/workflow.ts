@@ -165,6 +165,7 @@ export async function scanWorkspace(
     const r = await provider.scanText(uri, text)
     result.findings += r.findings
     coverage.notScored += r.notScored
+    if (r.withoutModel) coverage.withoutModel++
   }
   for (let i = 0; i < uris.length; i += WORKSPACE_BATCH) {
     if (token.isCancellationRequested) break
@@ -243,6 +244,7 @@ export async function scanGitHistory(
     allowlist,
     fingerprintFiles,
     stage2: model,
+    onModelFailure: () => undefined, // counted, and named in the notes
   })
   let last = 0
   try {

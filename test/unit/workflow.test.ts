@@ -173,6 +173,19 @@ describe('scanWorkspace', () => {
     }
   })
 
+  it('says so when the model did not work', async () => {
+    const file = path.join(root, 'plain.ts')
+    fs.writeFileSync(file, 'const x = 1\n')
+    const token = { isCancellationRequested: false, onCancellationRequested: vi.fn() }
+    const broken = { meta: {}, scorer: { scoreRaw: () => Promise.reject(new Error('out of memory')) } } as never
+    fs.writeFileSync(path.join(root, 'scored.ts'), `const password = "${['Maple', '42', 'river'].join('')}"\n`)
+    for (const [decider, name] of [['rules', 'plain.ts'], [broken, 'scored.ts']] as const) {
+      workspace.findFiles.mockResolvedValueOnce([vscode.Uri.file(path.join(root, name))])
+      const provider = new SecretsDiagnosticProvider(new ConfigService(), async () => decider)
+      expect(scanSummary(await scanWorkspace(provider, { report: vi.fn() }, token as never))).toContain('because the model does NOT work')
+    }
+  })
+
   it('stops between batches when cancelled', async () => {
     workspace.findFiles.mockResolvedValueOnce(Array.from({ length: 120 }, (_, i) => vscode.Uri.file(path.join(root, `missing${i}.ts`))))
     const token = { isCancellationRequested: true, onCancellationRequested: vi.fn() }
@@ -211,6 +224,13 @@ describe('git commands', () => {
     expect(r.findings).toBe(1)
     expect(r.lines[0]).toMatch(/cfg\.ts:1:\d+ {2}high/)
     expect(r.lines.join('\n')).not.toContain(FAKE_AWS_KEY)
+
+    // A model that fails in the middle leaves the vendor rules, and a note.
+    const broken = { meta: {}, scorer: { scoreRaw: () => Promise.reject(new Error('out of memory')) } } as never
+    const token = { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: vi.fn() }) } as never
+    const without = await scanGitHistory(root, broken, { report }, token)
+    expect(without.findings).toBe(1)
+    expect(without.notes.join()).toContain('because the model does NOT work')
 
     expect(await installPreCommitHook(root)).toMatch(/Pre-commit hook created/)
     expect(fs.readFileSync(path.join(root, '.git', 'hooks', 'pre-commit'), 'utf8')).toContain('aegis')

@@ -87,6 +87,7 @@ export async function scanHistory(engine: Engine, root: string, opts: HistorySca
     if (rulesOnly) coverage.rulesOnly++
     const r = await engine.scanText(text, f.file, { commit: f.commit, rulesOnly })
     coverage.notScored += r.notScored
+    if (r.withoutModel) coverage.withoutModel++
     keep(r, (n) => lines[n - 1] ?? n)
     // A rotated key changes only the body of a PEM block; the BEGIN line is not
     // part of the diff. Scan the whole version of the file for such blocks.

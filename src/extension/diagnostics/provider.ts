@@ -51,13 +51,14 @@ export class SecretsDiagnosticProvider implements vscode.Disposable {
   /**
    * Scans `text` for `uri` (an open document, or a file read from disk by the
    * workspace scan) and publishes its diagnostics. Returns how many were shown,
-   * and how many values were over the limit per file and not scored.
+   * how many values were over the limit per file and not scored, and whether the
+   * model was needed but could not be used.
    */
   async scanText(
     uri: vscode.Uri,
     text: string,
     positionAt?: (offset: number) => vscode.Position
-  ): Promise<{ findings: number; notScored: number }> {
+  ): Promise<{ findings: number; notScored: number; withoutModel: boolean }> {
     const key = uri.toString()
     if (!positionAt) this.fromWorkspaceScan.add(key)
     // Every scan takes a number from one counter, so an in-flight result is dropped
@@ -66,22 +67,26 @@ export class SecretsDiagnosticProvider implements vscode.Disposable {
     this.generation.set(key, gen)
 
     let notScored = 0
+    let withoutModel = false
     if (text.length > MAX_SCAN_BYTES) {
       this.collection.set(uri, undefined)
       this.findingsByUri.delete(key)
-      return { findings: 0, notScored }
+      return { findings: 0, notScored, withoutModel }
     }
 
     let findings: Finding[]
     try {
-      const decider = text.length > FULL_SCAN_BYTES ? 'rules' : await this.stage2()
+      const large = text.length > FULL_SCAN_BYTES
+      const decider = large ? 'rules' : await this.stage2()
+      withoutModel = !large && decider === 'rules'
       findings = await scanWithStage2(text, { filePath: uri.fsPath }, decider, (n) => (notScored = n))
     } catch (err) {
       // A failing scorer must never hide rule hits.
       this.onError(err)
+      withoutModel = true
       findings = scanRulesOnly(text, { filePath: uri.fsPath })
     }
-    if (this.generation.get(key) !== gen) return { findings: 0, notScored } // a newer scan of this document is in flight
+    if (this.generation.get(key) !== gen) return { findings: 0, notScored, withoutModel } // a newer scan of this document is in flight
 
     const index = new LineIndex(text)
     const at =
@@ -110,7 +115,7 @@ export class SecretsDiagnosticProvider implements vscode.Disposable {
 
     this.collection.set(uri, diagnostics)
     this.findingsByUri.set(key, surfaced)
-    return { findings: surfaced.length, notScored }
+    return { findings: surfaced.length, notScored, withoutModel }
   }
 
   /**

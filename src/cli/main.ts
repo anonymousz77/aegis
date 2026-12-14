@@ -322,6 +322,7 @@ async function scanInto(
   const r = await engine.scanText(text, file, { ...opts, rulesOnly })
   if (r.notScored > 0) verbose(`${file}: ${r.notScored} values over the limit per file not scored`)
   coverage.notScored += r.notScored
+  if (r.withoutModel) coverage.withoutModel++
   totals.findings.push(...r.findings)
   addSuppressed(totals.suppressed, r.suppressed)
 }

@@ -19,9 +19,11 @@ export interface Coverage {
   rulesOnly: number
   /** Values beyond the limit per file that the model did not score. */
   notScored: number
+  /** Files the model should have looked at, but could not. */
+  withoutModel: number
 }
 
-export const fullCoverage = (): Coverage => ({ binary: 0, tooLarge: 0, unreadable: 0, rulesOnly: 0, notScored: 0 })
+export const fullCoverage = (): Coverage => ({ binary: 0, tooLarge: 0, unreadable: 0, rulesOnly: 0, notScored: 0, withoutModel: 0 })
 
 export function formatBytes(n: number): string {
   for (const [unit, size] of [['MB', 1024 * 1024], ['KB', 1024]] as const) if (n >= size && n % size === 0) return `${n / size} ${unit}`
@@ -38,5 +40,6 @@ export function describeCoverage(c: Coverage, limits: { full: number; max: numbe
   if (c.unreadable > 0) out.push(`${files(c.unreadable)} could NOT be read`)
   if (c.rulesOnly > 0) out.push(`${files(c.rulesOnly)} over ${formatBytes(limits.full)} checked with the vendor rules only`)
   if (c.notScored > 0) out.push(`${c.notScored} ${c.notScored === 1 ? 'value' : 'values'} over the limit per file not scored`)
+  if (c.withoutModel > 0) out.push(`${files(c.withoutModel)} checked with the vendor rules only, because the model does NOT work`)
   return out
 }
