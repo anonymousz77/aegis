@@ -189,9 +189,17 @@ describe('aegis scan', () => {
     expect((await run('baseline', 'update', 'build/a/b/c.js')).code).toBe(0)
     expect((await run('baseline', 'update')).code).toBe(0)
     expect((await run('scan', 'build/a/b/c.js')).code).toBe(0)
-    fs.rmSync(path.join(repo, 'build'), { recursive: true })
-    await run('baseline', 'update')
+    // Scanned again and clean: no longer accepted, although its folder is left out.
+    write('build/a/b/c.js', 'x\n')
+    expect((await run('baseline', 'update', '.', 'build/a/b/c.js')).code).toBe(0)
     expect(fs.readFileSync(path.join(repo, '.aegis-baseline.json'), 'utf8')).not.toContain('build/a/b/c.js')
+  })
+
+  it('counts a folder in which git ignores every file once', async () => {
+    write('.gitignore', '*.log\n')
+    write('only/a.log', 'x\n')
+    write('only/b.log', 'x\n')
+    expect((await run('scan')).out).toContain('1 ignored or linked path left out')
   })
 
   it('scans a directory that is not a git repository', async () => {

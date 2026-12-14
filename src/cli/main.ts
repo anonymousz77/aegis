@@ -231,6 +231,8 @@ interface ScanTotals {
   commits?: number
   /** What `coverage.leftOut` counts; a folder may end with `/`. */
   leftOut?: string[]
+  /** The files of a working tree scan that were read. */
+  scanned?: Set<string>
 }
 
 async function openContext(io: CliIo, positionals: readonly string[]): Promise<ScanContext> {
@@ -376,6 +378,7 @@ async function scanFiles(ctx: ScanContext, engine: Engine, maxFileSize: number, 
       verbose(`NOT scanned ${file}: ${st.size} bytes`)
       continue
     }
+    ;(totals.scanned ??= new Set()).add(file)
     await scanInto(totals, engine, fs.readFileSync(full), file, maxFileSize, verbose, { collect })
   }
   return totals
@@ -427,7 +430,7 @@ async function baselineCommand(args: readonly string[], io: CliIo): Promise<numb
   const collected: BaselineInput[] = []
   const totals = await scanFiles(ctx, engine, maxFileSize, () => undefined, collected)
   // Findings of paths that were not scanned stay accepted, also those of an ignored file that was named once.
-  const leftOut = (f: string): boolean => (totals.leftOut ?? []).some((p) => f === p || f.startsWith(p.endsWith('/') ? p : `${p}/`)) && fs.existsSync(path.join(ctx.root, f))
+  const leftOut = (f: string): boolean => !totals.scanned?.has(f) && (totals.leftOut ?? []).some((p) => f === p || f.startsWith(p.endsWith('/') ? p : `${p}/`)) && fs.existsSync(path.join(ctx.root, f))
   const baseline = withFindings(buildBaseline(collected, { salt }), (existing?.findings ?? []).filter((f) => !inScope(ctx, f.file) || leftOut(f.file)))
   writeFileAtomic(file, serializeBaseline(baseline), 0o644, [ctx.root])
   io.stdout(`${action === 'create' ? 'Created' : 'Updated'} ${safe(path.relative(io.cwd, file))}: ${baseline.findings.length} findings from ${[`${totals.files} files`, ...describeCoverage(totals.coverage, { full: maxFileSize, max: readLimit(maxFileSize) })].join(', ')}\n`)

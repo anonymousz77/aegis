@@ -183,7 +183,14 @@ export async function repoRoot(cwd: string): Promise<string | null> {
  * Always for the whole repository: git (2.55) dies on a path deep inside an ignored folder.
  */
 export async function ignoredPaths(root: string): Promise<string[]> {
-  return nulList(await text(root, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory']))
+  const entries = nulList(await text(root, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory']))
+  // Where a pattern ignores every file of a folder, git prints the folder and the files.
+  const folders = new Set(entries.filter((e) => e.endsWith('/')))
+  const inside = (e: string): boolean => {
+    for (let i = e.indexOf('/'); i >= 0 && i < e.length - 1; i = e.indexOf('/', i + 1)) if (folders.has(e.slice(0, i + 1))) return true
+    return false
+  }
+  return entries.filter((e) => !inside(e))
 }
 
 /** Tracked and untracked, non-ignored files under `pathspecs` (repo-relative, forward slashes). */
