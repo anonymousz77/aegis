@@ -1,0 +1,19 @@
+---
+import CardView from './CardView.astro'
+import sorted from '../data/sorted.json'
+const sample = sorted.samples.service
+---
+
+<form class="demo" id="demo">
+  <label for="text">Your text</label>
+  <textarea id="text" spellcheck="false" autocomplete="off" autocapitalize="off">{sample.text}</textarea>
+  <div class="actions">
+    <button class="button" type="submit">Sort the strings</button>
+    <p class="status" role="status"></p>
+  </div>
+  <ul class="needle" aria-label="Strings that look like a key"></ul>
+  <template><CardView /></template>
+</form>
+<script>
+  import '../scripts/demo'
+</script>

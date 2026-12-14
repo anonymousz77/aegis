@@ -1,12 +1,12 @@
 # Comparison with other scanners
 
 Run of 2026-12-14 on GitHub (workflow *Scanner comparison*, seed 4242). gitleaks 8.30.1, TruffleHog 3.100.1
-and detect-secrets 1.5.0 with their default rules, and Aegis with the fifth model, read the same folder: 1,450 generated
+and detect-secrets 1.5.0 with their default rules, and Aegis 1.0.0, read the same folder: 1,450 generated
 credentials placed into files, and 2,044 real files from the 27 test repositories the model never saw.
 
 | | Credentials found | Found, invented vendors | Clean files with a false alarm, per 1,000 | Precision | F1 |
 |---|---:|---:|---:|---:|---:|
-| **Aegis** | **99.4%** | **100%** | 4.9 (10 files) | 95.0% | **97.2%** |
+| **Aegis** | **99.4%** | **100%** | 5.4 (11 files) | 94.9% | **97.1%** |
 | Aegis, high severity only | 77.4% | 88% | **1.5** (3 files) | **98.5%** | 86.7% |
 | Aegis without the model | 79.4% | 82% | 380.6 (778 files) | 5.7% | 10.6% |
 | gitleaks | 61.9% | 44% | 3.4 (7 files) | 95.7% | 75.2% |
@@ -14,7 +14,8 @@ credentials placed into files, and 2,044 real files from the 27 test repositorie
 | detect-secrets | 61.7% | 42% | 24.0 (49 files) | 29.0% | 39.4% |
 
 With every finding counted, Aegis finds the most, and gitleaks and TruffleHog alarm slightly fewer clean
-files. 10 files against 7 is within chance. With high severity only, Aegis has the fewest false alarms and
+files. 11 files against 7 is within chance. One of the 11 is an example URL with a password in a
+manual, reported at low severity; until version 1.0.0 such URLs were left out. With high severity only, Aegis has the fewest false alarms and
 still finds more than the others.
 
 ## Why this comparison favours Aegis

@@ -1,0 +1,191 @@
+---
+import { getImage } from 'astro:assets'
+import CardView from '../components/CardView.astro'
+import Demo from '../components/Demo.astro'
+import Punch from '../components/Punch.astro'
+import Thousand from '../components/Thousand.astro'
+import { corpus, inFirstTen, properties, questions, scanners } from '../data/results'
+import sorted from '../data/sorted.json'
+import Base from '../layouts/Base.astro'
+import searchPicture from '../../../docs/media/search.png'
+import searchView from '../../../docs/media/search-view.png'
+import type { Card } from '../engine/sort'
+
+const cards = sorted.samples.service.cards as Card[]
+const real = cards.filter((c) => c.falls)
+const repo = 'https://github.com/anonymousz77/aegis'
+// The two cards explained below: a commit hash, and a key of a vendor no rule knows.
+const kept = cards.find((c) => c.marks[3]) ?? cards[0]
+const fell = real.find((c) => c.source !== 'rule' && c.marks[1]) ?? real[0]
+// The same picture twice: the whole editor, and the search view alone for narrow screens.
+const wide = await getImage({ src: searchPicture, format: 'webp', widths: [1280, 1920, 2560], quality: 82 })
+const narrow = await getImage({ src: searchView, format: 'webp', quality: 82 })
+const explained = [
+  { card: kept, title: 'A commit hash', real: false },
+  { card: fell, title: 'A key from a vendor no rule knows', real: true },
+]
+---
+
+<Base
+  title="Aegis: finds leaked keys in your code, on your own machine"
+  description="Aegis catches leaked credentials in VS Code, the terminal and CI, and lets go of the hashes and IDs that only look like them. Nothing is uploaded."
+>
+  <header class="sheet hero">
+    <nav class="top start" aria-label="Main">
+      <a href="#try">Try it</a>
+      <a href="#how">How it decides</a>
+      <a href="#results">Results</a>
+      <a href="#search">Search</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#install">Install</a>
+    </nav>
+    <h1>
+      <span>{cards.length} strings look like a key.</span>
+      <span>{real.length} {real.length === 1 ? 'is' : 'are'}.</span>
+    </h1>
+    <div class="offer">
+      <p class="lead">
+        Aegis catches the credentials in your code and lets go of the hashes, IDs and examples that only look like them. It runs on your own machine, in VS Code, the
+        terminal and CI.
+      </p>
+      <p class="actions"><a class="button" href="#install">Install Aegis</a> <a href="#try">Sort your own text</a> <a href={repo}>Read the source</a></p>
+    </div>
+    <ul class="needle sorting" aria-label="The strings of an example file, sorted">
+      {cards.map((card) => <CardView card={card} />)}
+    </ul>
+    <p class="note">A made-up file, sorted by the scanner when this page was built. Its text is in the box below.</p>
+  </header>
+
+  <main id="main">
+    <section class="sheet" data-stock="ink" id="try" aria-labelledby="try-title">
+      <Punch behind="green" open={0} />
+      <h2 id="try-title">Put your own file on the needle</h2>
+      <p class="lead">
+        This is the scanner from the extension, running in this page. The first press loads it, about 5 MB. After that it works with the network unplugged.
+      </p>
+      <Demo />
+    </section>
+
+    <section class="sheet" data-stock="canary" id="how" aria-labelledby="how-title">
+      <Punch behind="ink" open={1} />
+      <h2 id="how-title">Why one falls and the other stays</h2>
+      <p class="lead">
+        Known key formats are always reported. For everything else, a small model weighs {properties} properties of the string and the code around it. Six of them are punched here:
+        an open notch is a yes, a closed hole is a no.
+      </p>
+      <div class="coding">
+        {
+          explained.map(({ card, title, real }) => (
+            <figure class:list={[{ real }]}>
+              <b aria-hidden="true" />
+              <figcaption>
+                <h3>{title}</h3>
+                <span class="type">{card.preview}</span>
+              </figcaption>
+              <ul>
+                {sorted.positions.map((p, i) => (
+                  <li class:list={[{ open: card.marks[i] }]}>
+                    <span class="sr">{card.marks[i] ? 'Yes: ' : 'No: '}</span>
+                    {p.label}
+                  </li>
+                ))}
+              </ul>
+              <p class="result">{real ? 'Credential: it falls.' : 'Harmless: it stays.'}</p>
+            </figure>
+          ))
+        }
+      </div>
+    </section>
+
+    <section class="sheet" data-stock="blue" id="results" aria-labelledby="results-title">
+      <Punch behind="canary" open={2} />
+      <h2 id="results-title">Finds more, and cries wolf about as rarely</h2>
+      <p class="lead">
+        Each hole is a file without a credential, from open-source projects the model never saw. A filled hole is a false alarm. Every scanner read the same files and the
+        same {corpus.secrets.toLocaleString('en')} planted credentials, with its default rules.
+      </p>
+      <div class="thousands">
+        {scanners.map((s) => <Thousand name={s.name} version={s.version} alarms={s.alarms} found={s.found} ours={s.id === 'aegis'} />)}
+      </div>
+      <p class="note">
+        The credentials are made up, and come from the same generator as the model's training data. That favours Aegis: expect it to find fewer in real leaks. The clean
+        files are real. gitleaks and TruffleHog alarm slightly fewer of them, a difference within chance. Aegis is wrong at times too: a commit hash in a variable called
+        only <code>release</code> can pass for a key.{' '}
+        <a href={`${repo}/tree/main/docs/results`}>All results, with the weak spots</a>
+      </p>
+    </section>
+
+    <section class="sheet" data-stock="pale" id="search" aria-labelledby="search-title">
+      <Punch behind="blue" open={3} />
+      <h2 id="search-title">Ask for code in plain words</h2>
+      <p class="lead">
+        Say what the code does. Aegis finds the function, even when it is named differently. The model that understands the question runs on your machine, and so does the
+        index.
+      </p>
+      <figure class="editor">
+        <picture>
+          <source media="(min-width: 48rem)" srcset={wide.srcSet.attribute} sizes="(min-width: 90rem) 80rem, 92vw" width={wide.attributes.width} height={wide.attributes.height} />
+          <img src={narrow.src} width={narrow.attributes.width} height={narrow.attributes.height} loading="lazy" decoding="async" alt="VS Code with the Aegis search view. The question is “refuse network requests to unknown hosts”. The results are functions, and the chosen one, isRedirectHostAllowed, is open in the editor." />
+        </picture>
+        <figcaption>
+          In {questions.toLocaleString('en')} test questions over six languages, the right function was among the first ten results {inFirstTen.both}% of the time. Keyword
+          search alone managed {inFirstTen.keyword}%.
+        </figcaption>
+      </figure>
+    </section>
+
+    <section class="sheet" data-stock="salmon" id="privacy" aria-labelledby="privacy-title">
+      <Punch behind="pale" open={4} />
+      <h2 id="privacy-title">This page may not send anything</h2>
+      <div class="pair">
+        <div>
+          <h3>Here, your browser refuses</h3>
+          <p>
+            The site is served with a rule that forbids every connection, also back to us. Before the scanner reads your text, the page forbids itself to load anything
+            more, down to the last picture. Press the button: it tries to send a test message twice.
+          </p>
+          <button class="button" id="send" type="button">Try to send a message</button>
+          <ol class="refusals" id="refusals" aria-live="polite"></ol>
+        </div>
+        <div>
+          <h3>In your editor, a guard refuses</h3>
+          <p>
+            Finding credentials needs no network at all. Search by meaning needs one 23 MB model, downloaded after you agree, from a fixed address, and checked against a
+            fingerprint. Every other request is blocked and counted.
+          </p>
+          <p>Run <strong>Aegis: Verify Offline Mode</strong> in VS Code to see the count.</p>
+        </div>
+      </div>
+      <script>
+        import '../scripts/refuse'
+      </script>
+    </section>
+
+    <section class="sheet" id="install" aria-labelledby="install-title">
+      <Punch behind="salmon" open={5} />
+      <h2 id="install-title">Install it where you work</h2>
+      <ul class="install">
+        <li>
+          <h3>VS Code</h3>
+          <div>
+            <p>Download the package for your system from the <a href={`${repo}/releases/latest`}>latest release</a>, then:</p>
+            <pre tabindex="0"><code>code --install-extension aegis-linux-x64-1.0.0.vsix</code></pre>
+          </div>
+        </li>
+        <li>
+          <h3>Terminal</h3>
+          <pre tabindex="0"><code>npm install -g {repo}/releases/latest/download/aegis-secretscan.tgz{'\n'}aegis scan .</code></pre>
+        </li>
+        <li>
+          <h3>Before every commit</h3>
+          <pre tabindex="0"><code>aegis hook install</code></pre>
+        </li>
+        <li>
+          <h3>GitHub Actions</h3>
+          <pre tabindex="0"><code>- uses: anonymousz77/aegis@v1.0.0</code></pre>
+        </li>
+      </ul>
+      <p class="note"><a href="/docs/install">Read the documentation</a> for settings, known findings and reports for code scanning.</p>
+    </section>
+  </main>
+</Base>

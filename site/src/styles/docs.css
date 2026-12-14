@@ -1,0 +1,23 @@
+/* Reading pages: the same stock and ink, one column of text, the contents punched at the left edge. */
+.docs h1 { font-size: clamp(2.75rem, 6vw, 4.75rem); }
+.docs .columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem clamp(2rem, 6vw, 6rem); }
+.docs .contents { margin-left: calc(-1 * var(--gutter)); }
+.docs .contents a { position: relative; display: block; padding: 0.5rem 0 0.5rem 3.5rem; text-decoration: none; }
+.docs .contents a::before { content: ''; position: absolute; left: 1.1rem; top: 0.8rem; width: 0.95rem; height: 0.95rem; border-radius: 50%; background: var(--green); }
+.docs .contents a:hover { text-decoration: underline; }
+.docs .contents a[aria-current] { font-weight: 600; }
+.docs .contents a[aria-current]::before { left: 0; width: 2.05rem; border-radius: 0 0.5rem 0.5rem 0; background: var(--ink); }
+.docs main > * + * { margin-top: 1.1rem; }
+.docs main h2 { font-size: clamp(1.875rem, 3.2vw, 2.5rem); margin-top: 2.75rem; }
+.docs main ul, .docs main ol { max-width: 66ch; padding-left: 1.35rem; list-style: disc; }
+.docs main ol { list-style: decimal; }
+.docs main li + li { margin-top: 0.4rem; }
+.docs main pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 48rem; padding: 1rem 1.15rem; background: var(--ink); color: var(--green-pale); line-height: 1.5; }
+.docs main table { width: 100%; max-width: 52rem; border-collapse: collapse; overflow-wrap: anywhere; }
+.docs main th, .docs main td { padding: 0.6rem 1.5rem 0.6rem 0; border-bottom: 2px solid var(--green); text-align: left; vertical-align: top; }
+.docs main kbd { padding: 0.05rem 0.4rem; border: 1.5px solid currentColor; font: 0.9em var(--type); }
+.docs .next { margin-top: 3.5rem; }
+@media (min-width: 60rem) {
+  .docs .columns { grid-template-columns: 17rem minmax(0, 1fr); }
+  .docs .contents { position: sticky; top: 1.5rem; align-self: start; }
+}

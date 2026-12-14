@@ -197,12 +197,12 @@
 {
 "file": "pos/anthropic_api_key-14/apps/examples/nextjs-pages/README.md",
 "line": 24,
-"rule": "curl-auth-header"
+"rule": "anthropic-api-key"
 },
 {
 "file": "pos/anthropic_api_key-14/apps/examples/nextjs-pages/README.md",
 "line": 24,
-"rule": "anthropic-api-key"
+"rule": "curl-auth-header"
 },
 {
 "file": "pos/anthropic_api_key-15/e2e/native-esm/dynamicImport.js",
@@ -937,12 +937,12 @@
 {
 "file": "pos/digitalocean_pat-14/docs/types/type-aliases/CryptoKey.md",
 "line": 11,
-"rule": "digitalocean-pat"
+"rule": "curl-auth-header"
 },
 {
 "file": "pos/digitalocean_pat-14/docs/types/type-aliases/CryptoKey.md",
 "line": 11,
-"rule": "curl-auth-header"
+"rule": "digitalocean-pat"
 },
 {
 "file": "pos/digitalocean_pat-15/docs/axes/cartesian/index.md",
@@ -1372,12 +1372,12 @@
 {
 "file": "pos/github_oauth-4/docs/d3-scale-chromatic.md",
 "line": 2,
-"rule": "curl-auth-header"
+"rule": "github-oauth"
 },
 {
 "file": "pos/github_oauth-4/docs/d3-scale-chromatic.md",
 "line": 2,
-"rule": "github-oauth"
+"rule": "curl-auth-header"
 },
 {
 "file": "pos/github_oauth-5/src/main/resources/application.properties",
@@ -1427,12 +1427,12 @@
 {
 "file": "pos/github_pat-12/docs/getting-started/env-object.md",
 "line": 81,
-"rule": "curl-auth-header"
+"rule": "github-pat"
 },
 {
 "file": "pos/github_pat-12/docs/getting-started/env-object.md",
 "line": 81,
-"rule": "github-pat"
+"rule": "curl-auth-header"
 },
 {
 "file": "pos/github_pat-13/backend/azureblob/arrow.go",
@@ -2027,12 +2027,12 @@
 {
 "file": "pos/google_api_key-15/docs/pages/getting-started/providers/frontegg.mdx",
 "line": 64,
-"rule": "curl-auth-header"
+"rule": "gcp-api-key"
 },
 {
 "file": "pos/google_api_key-15/docs/pages/getting-started/providers/frontegg.mdx",
 "line": 64,
-"rule": "gcp-api-key"
+"rule": "curl-auth-header"
 },
 {
 "file": "pos/google_api_key-16/lib/liquid/tags/table_row.rb",
@@ -2642,12 +2642,12 @@
 {
 "file": "pos/jwt_token-16/docs/jwe/compact/encrypt/README.md",
 "line": 4,
-"rule": "curl-auth-header"
+"rule": "jwt"
 },
 {
 "file": "pos/jwt_token-16/docs/jwe/compact/encrypt/README.md",
 "line": 4,
-"rule": "jwt"
+"rule": "curl-auth-header"
 },
 {
 "file": "pos/jwt_token-17/e2e/mock-names/with-mock-name-call-times-pass/index.js",
@@ -2737,12 +2737,12 @@
 {
 "file": "pos/linear_api_key-15/docs/d3-transition/modifying.md",
 "line": 30,
-"rule": "linear-api-key"
+"rule": "curl-auth-header"
 },
 {
 "file": "pos/linear_api_key-15/docs/d3-transition/modifying.md",
 "line": 30,
-"rule": "curl-auth-header"
+"rule": "linear-api-key"
 },
 {
 "file": "pos/linear_api_key-16/crates/uv-settings/README.md",
@@ -2792,12 +2792,12 @@
 {
 "file": "pos/linear_api_key-7/docs/d3-interpolate.md",
 "line": 41,
-"rule": "linear-api-key"
+"rule": "curl-auth-header"
 },
 {
 "file": "pos/linear_api_key-7/docs/d3-interpolate.md",
 "line": 41,
-"rule": "curl-auth-header"
+"rule": "linear-api-key"
 },
 {
 "file": "pos/linear_api_key-8/backend/iclouddrive/api/drive_test.go",
@@ -3982,12 +3982,12 @@
 {
 "file": "pos/slack_app_token-7/ECOSYSTEM.md",
 "line": 22,
-"rule": "slack-app-token"
+"rule": "curl-auth-header"
 },
 {
 "file": "pos/slack_app_token-7/ECOSYSTEM.md",
 "line": 22,
-"rule": "curl-auth-header"
+"rule": "slack-app-token"
 },
 {
 "file": "pos/slack_app_token-8/src/main/resources/application.properties",
@@ -4607,12 +4607,12 @@
 {
 "file": "pos/terraform_cloud_token-1/docs/pages/getting-started/adapters/neon.mdx",
 "line": 148,
-"rule": "hashicorp-tf-api-token"
+"rule": "curl-auth-header"
 },
 {
 "file": "pos/terraform_cloud_token-1/docs/pages/getting-started/adapters/neon.mdx",
 "line": 148,
-"rule": "curl-auth-header"
+"rule": "hashicorp-tf-api-token"
 },
 {
 "file": "pos/terraform_cloud_token-10/src/main/resources/application.properties",
@@ -4702,12 +4702,12 @@
 {
 "file": "pos/terraform_cloud_token-9/src/Moq.CompiledProxy.UnitTests/Scenarios/Readme.txt",
 "line": 7,
-"rule": "curl-auth-header"
+"rule": "hashicorp-tf-api-token"
 },
 {
 "file": "pos/terraform_cloud_token-9/src/Moq.CompiledProxy.UnitTests/Scenarios/Readme.txt",
 "line": 7,
-"rule": "hashicorp-tf-api-token"
+"rule": "curl-auth-header"
 },
 {
 "file": "pos/twilio_api_key-0/src/main/resources/application.properties",

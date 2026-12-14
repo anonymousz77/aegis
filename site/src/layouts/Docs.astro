@@ -1,0 +1,35 @@
+---
+import { getCollection } from 'astro:content'
+import '../styles/docs.css'
+import Base from './Base.astro'
+interface Props { title: string; description: string; id: string }
+const { title, description, id } = Astro.props
+const pages = (await getCollection('docs')).sort((a, b) => a.data.order - b.data.order)
+const at = pages.findIndex((p) => p.id === id)
+const next = pages[at + 1]
+---
+
+<Base title={`${title} · Aegis`} description={description}>
+  <div class="docs sheet" data-stock="pale">
+    <nav class="top" aria-label="Main">
+      <a href="/#try">Try it</a>
+      <a href="/#how">How it decides</a>
+      <a href="/docs/install" aria-current="page">Docs</a>
+      <a href="/#install">Install</a>
+      <a href="https://github.com/anonymousz77/aegis">GitHub</a>
+    </nav>
+    <div class="columns">
+      <nav class="contents" aria-label="Documentation">
+        <ul>
+          {pages.map((p) => <li><a href={`/docs/${p.id}`} aria-current={p.id === id ? 'page' : undefined}>{p.data.title}</a></li>)}
+        </ul>
+      </nav>
+      <main id="main">
+        <h1>{title}</h1>
+        <p class="lead">{description}</p>
+        <slot />
+        {next && <p class="next"><a class="button" href={`/docs/${next.id}`}>Next: {next.data.title}</a></p>}
+      </main>
+    </div>
+  </div>
+</Base>

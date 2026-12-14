@@ -2,8 +2,11 @@ import * as crypto from 'node:crypto'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { FEATURE_COUNT } from '../core/secrets/features'
-import { parseStage2Meta, type Stage2Meta, type Stage2Model, type Stage2Scorer } from '../core/secrets/stage2'
+import { parseStage2Meta, type Stage2Meta, type Stage2Model } from '../core/secrets/stage2'
 import { assertOrtSilenced } from './quietOrt'
+import { scorerFromSession, Stage2LoadError, type OrtModule, type OrtSession } from './stage2Scorer'
+
+export { scorerFromSession, Stage2LoadError, type OrtModule, type OrtSession }
 
 /**
  * Loads the stage-2 ONNX model shipped with the extension / CLI and wraps it
@@ -17,32 +20,6 @@ import { assertOrtSilenced } from './quietOrt'
  */
 
 export type OrtBackend = 'native' | 'wasm'
-
-/** The subset of the onnxruntime-node / onnxruntime-web API that stage-2 uses. */
-export interface OrtModule {
-  InferenceSession: {
-    create(model: Uint8Array, options?: Record<string, unknown>): Promise<OrtSession>
-  }
-  Tensor: new (type: 'float32', data: Float32Array, dims: readonly number[]) => unknown
-  env?: { wasm?: { numThreads?: number; proxy?: boolean } }
-}
-
-export interface OrtSession {
-  readonly inputNames: readonly string[]
-  readonly outputNames: readonly string[]
-  run(feeds: Record<string, unknown>): Promise<Record<string, { data: unknown; dims: readonly number[] }>>
-  release?(): Promise<void>
-}
-
-export class Stage2LoadError extends Error {
-  constructor(
-    message: string,
-    readonly causes: readonly string[] = []
-  ) {
-    super(causes.length ? `${message}: ${causes.join('; ')}` : message)
-    this.name = 'Stage2LoadError'
-  }
-}
 
 export interface LoadedStage2 extends Stage2Model {
   backend: OrtBackend
@@ -79,33 +56,6 @@ export function defaultLoadModule(backend: OrtBackend): OrtModule {
 
 export function sha256(bytes: Uint8Array): string {
   return crypto.createHash('sha256').update(bytes).digest('hex')
-}
-
-/** Wraps an ORT session as a stage-2 scorer returning raw class-1 probabilities. */
-export function scorerFromSession(ort: OrtModule, session: OrtSession, meta: Pick<Stage2Meta, 'input' | 'output'>): Stage2Scorer {
-  if (!session.inputNames.includes(meta.input)) {
-    throw new Stage2LoadError(`model has no input named "${meta.input}" (has ${session.inputNames.join(', ')})`)
-  }
-  if (!session.outputNames.includes(meta.output)) {
-    throw new Stage2LoadError(`model has no output named "${meta.output}" (has ${session.outputNames.join(', ')})`)
-  }
-  return {
-    async scoreRaw(features: Float32Array, rows: number): Promise<Float32Array> {
-      if (features.length !== rows * FEATURE_COUNT) {
-        throw new Error(`expected ${rows * FEATURE_COUNT} feature values, got ${features.length}`)
-      }
-      if (rows === 0) return new Float32Array(0)
-      const out = await session.run({ [meta.input]: new ort.Tensor('float32', features, [rows, FEATURE_COUNT]) })
-      const probs = out[meta.output]
-      const data = probs.data as Float32Array
-      if (probs.dims.length !== 2 || probs.dims[0] !== rows || probs.dims[1] !== 2) {
-        throw new Error(`unexpected output shape [${probs.dims.join(', ')}]`)
-      }
-      const p1 = new Float32Array(rows)
-      for (let r = 0; r < rows; r++) p1[r] = data[r * 2 + 1]
-      return p1
-    },
-  }
 }
 
 export function readVerifiedModel(modelDir: string, expectedSha256: string | null): { bytes: Uint8Array; meta: Stage2Meta } {
