@@ -212,7 +212,7 @@ describe('aegis hook / version / usage', () => {
   it('installs and removes the pre-commit hook', async () => {
     expect((await run('hook', 'install')).code).toBe(0)
     const hook = path.join(repo, '.git', 'hooks', 'pre-commit')
-    expect(fs.readFileSync(hook, 'utf8')).toContain('scan --staged --fail-on high')
+    expect(fs.readFileSync(hook, 'utf8')).toContain('scan --staged --fail-on medium')
     expect((await run('hook', 'uninstall')).code).toBe(0)
     expect(fs.existsSync(hook)).toBe(false)
   })

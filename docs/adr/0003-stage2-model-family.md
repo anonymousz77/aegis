@@ -37,20 +37,34 @@ Features are dense, heterogeneous floats (79 in schema v8: counts, ratios, boole
 *   The scorer API is model-agnostic (`score(features[][]) → p[]`), so a transformer could replace the
     GBM without touching callers.
 
-## Outcome (2026-12-13)
+## Outcome (2026-12-14)
 
-*   LightGBM ships, with 408 trees. The libraries tie: on validation all six candidates find 99.3% to
-    99.5% of the credentials at the same false-alarm budget.
-*   Selection by PR-AUC was dropped: all six candidates score 0.999 or more, so it says nothing about
+*   The histogram-based trees of scikit-learn ship (558 trees). They and LightGBM tie: on validation they were
+    one credential of 8,393 ahead, which decides under the rule fixed beforehand. LightGBM trains four times faster
+    and gave more of its findings high severity (82% against 75%), which the rule does not count.
+*   Selection by PR-AUC was dropped: every candidate scores above 0.99, so it says nothing about
     the number of false alarms a user sees. The thresholds come from a budget of clean files that
     may raise an alarm (5 per 1,000 for a warning, 1 per 1,000 for high severity).
 *   A budget met exactly on validation was exceeded on the test repositories of the second model (6.8
-    and 2.0 per 1,000). The thresholds now have to hold in 90% of 4,000 random sets of 15
-    validation repositories. The third model stays within both limits on new test repositories (4.6 and
-    0.6). See [the results](../results/stage2/README.md).
+    and 2.0 per 1,000). Since then the thresholds have to hold in 90% of 4,000 random sets of 15
+    validation repositories. That is no guarantee either: the fourth model exceeded the budget again, because
+    single repositories repeat one look-alike in dozens of files. The fifth, with 52 validation repositories instead
+    of 27, kept to both budgets (3.95 and 0.92 per 1,000). See [the results](../results/stage2/README.md).
+*   Five settings of the trees were compared with LightGBM on the 52 validation repositories of the fifth model. "Bare
+    hashes" are benign strings that look like a key and have no name; a lower weight makes the model less
+    sure that such a string is harmless.
+
+    | Trees | Weight of bare hashes | Found | Clean files alarmed, per 1,000 | Found in a family never trained on, mean |
+    |---|---:|---:|---:|---:|
+    | 47 leaves, 30 examples each | 1 | 99.0% | 2.76 | 88.0% |
+    | 47 leaves, 30 examples each | 0.25 | 98.9% | 3.30 | 88.3% |
+    | 95 leaves, 60 examples each | 1 | 99.1% | 3.13 | 88.0% |
+    | 95 leaves, 60 examples each | 0.25 | 99.0% | 3.22 | 88.2% |
+    | **23 leaves, 100 examples each** | **0.25** | 98.9% | 3.22 | **89.2%** |
+
+    The first two figures are equal within the noise, so the last column decided.
 *   Features are rounded to six decimals inside the shared feature code. Training data was stored that
     way while the extension used full precision, which moved one parity-test score by 0.034.
-*   The character-level transformer lost. On validation, at the same budget, it finds 87.4% from the
-    characters alone and 99.2% with the 71 features added, against 99.5% for the trees, with more false
-    alarms. Its p95 for 64 candidates is 10 ms, ten times the budget
-    ([figures](../results/stage2/transformer.json)).
+*   The character-level transformer lost. On the validation data of the fifth model, at the same budget, it found
+    78.5% from the characters alone and 96.1% with the 79 features added, against 99.0% for the trees. Its p95 for
+    64 candidates was 23 ms, against a budget of 1 ms ([figures](../results/stage2/transformer.json)).

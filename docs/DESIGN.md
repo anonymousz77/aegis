@@ -55,8 +55,8 @@ missed says so.
 
 | # | Goal | Pass mark | Result |
 |---|------|-----------|--------|
-| G1 | Warnings worth reading | On open-source repositories the model has never seen, the model raises an alarm in at most 5 of 1,000 clean files (files without a credential), a high-severity alarm in at most 1 of 1,000, and at least 95% of the generated credentials found that were put into other files | [stage 2](./results/stage2/README.md) |
-| G2 | Credentials of unknown providers | Each family of providers, such as payment or cloud services, is left out of training in turn and then searched for. At least 90% are found on average, and the result of every family is published | [stage 2](./results/stage2/README.md) |
+| G1 | Warnings worth reading | On open-source repositories the model has never seen, the model raises an alarm in at most 5 of 1,000 clean files (files without a credential), a high-severity alarm in at most 1 of 1,000, and at least 95% of the generated credentials found that were put into other files | **Met**: 3.95 and 0.92 files, 99.1% found ([stage 2](./results/stage2/README.md)) |
+| G2 | Credentials of unknown providers | Each family of providers, such as payment or cloud services, is left out of training in turn and then searched for. At least 90% are found on average, and the result of every family is published | **Missed**: 86% on average, 33% for passwords and other generic ones ([stage 2](./results/stage2/README.md)) |
 | G3 | Comparison with other scanners | Aegis, gitleaks, TruffleHog and detect-secrets on the same files, with every finding committed as file, line and rule. No pass mark: a measurement | [benchmark](./results/benchmark/README.md) |
 | G4 | Useful semantic search | Both searches together beat each one alone, in every language of CodeSearchNet (MRR@10) | **Met**: [search](./results/search/README.md) |
 | G5 | Fast and small | Every [performance budget](#performance-budgets) | **One missed**, the first index |
@@ -391,8 +391,9 @@ ADR-0008.
     channel *Aegis History*.
 *   **Pre-commit hook**: *Aegis: Install Pre-commit Hook* / `aegis hook install` writes
     `.git/hooks/pre-commit` (or chains into an existing hook / husky / `core.hooksPath`) running
-    `aegis scan --staged --fail-on high`. A `.pre-commit-hooks.yaml` is provided for the pre-commit
-    framework.
+    `aegis scan --staged --fail-on medium`. A `.pre-commit-hooks.yaml` is provided for the pre-commit
+    framework. The hook, the CLI and the action all stop at medium severity: at high severity the model
+    reports only 78% of the test credentials, at medium 99%.
 *   **CLI** (`aegis-secretscan` on npm, binary `aegis`): scans paths, staged changes or the history,
     and manages the baseline and the hook. [`cli/README.md`](../cli/README.md) lists the options.
     SARIF 2.1.0 with `partialFingerprints`, and one rule per severity, because GitHub reads an alert's
@@ -429,17 +430,20 @@ Results are committed under `docs/results/perf/` with the description of the mac
 the stage-1 perf test run on every pull request; the benchmarks run in their own workflows, on a pull
 request that changes what they measure and on demand.
 
-| Budget | Target | Measured by |
-|---|---|---|
-| Extension activation | < 200 ms (activate() wall time) | the installed package in a real VS Code, `test/e2e/suite.cjs` |
-| Scan on save (300 to 500 lines, stage-1 + stage-2) | p95 < 50 ms | `src/tools/scanBench.ts` on microsoft/vscode |
-| Stage-1 only, 300 to 500 lines | p95 < 25 ms | `src/tools/scanBench.ts` |
-| Stage-2 inference | p95 < 1 ms per batch of 64 candidates (native) | `src/tools/scanBench.ts` |
-| Indexing throughput | ≤ 5 min per 10k files on a machine with 4 threads (three embedding workers and the index). **Missed: 8 to 12 min**, depending on the processor (see below) | `src/tools/searchBench.ts repo` on a pinned OSS repo |
-| Query latency (warm, 100k chunks) | p95 < 150 ms | `src/tools/searchBench.ts scale` |
-| Memory of the index | ≤ 500 MB at 100k chunks, about 7,000 files | `src/tools/searchBench.ts scale` (`process.memoryUsage`) |
-| Workspace scan | ≥ 1,000 files/s with stage 1. With stage 2 there is no target, the speed is recorded | `src/tools/scanBench.ts` |
-| VSIX size | ≤ 60 MB per platform | `scripts/package-vsix.mjs` stops the build |
+| Budget | Target | Result | Measured by |
+|---|---|---|---|
+| Extension activation | < 200 ms (activate() wall time) | 2 to 13 ms | the installed package in a real VS Code, `test/e2e/suite.cjs` |
+| Scan on save (300 to 500 lines, stage-1 + stage-2) | p95 < 50 ms | 3.9 ms | `src/tools/scanBench.ts` on microsoft/vscode |
+| Stage-1 only, 300 to 500 lines | p95 < 25 ms | 0.6 ms | `src/tools/scanBench.ts` |
+| Stage-2 inference | p95 < 1 ms per batch of 64 candidates (native) | 0.5 ms | `src/tools/scanBench.ts` |
+| Indexing throughput | ≤ 5 min per 10k files on a machine with 4 threads (three embedding workers and the index) | **Missed: 8 to 12 min**, depending on the processor (see below) | `src/tools/searchBench.ts repo` on a pinned OSS repo |
+| Query latency (warm, 100k chunks) | p95 < 150 ms | 129 ms | `src/tools/searchBench.ts scale` |
+| Memory of the index | ≤ 500 MB at 100k chunks, about 7,000 files | 417 MB | `src/tools/searchBench.ts scale` (`process.memoryUsage`) |
+| Workspace scan | ≥ 1,000 files/s with stage 1. With stage 2 there is no target | 4,966 files/s, with stage 2 569 | `src/tools/scanBench.ts`, one thread |
+| VSIX size | ≤ 60 MB per platform | 6 to 25 MB | `scripts/package-vsix.mjs` stops the build |
+
+The scan figures are in [`scan.json`](./results/perf/scan.json), measured on a GitHub runner with four threads. The
+test on every pull request allows ten times the stage-1 budget, because shared runners are noisy.
 
 **The indexing budget is missed.** A pinned repository of 7,330 files gives 105,036 chunks, 14 per file,
 and 200 to 290 chunks per second are embedded on the four threads of a GitHub runner. That is 8 to 12

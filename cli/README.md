@@ -55,7 +55,7 @@ The hook runs the `aegis` binary from your PATH, so install the CLI first.
 ```yaml
 - uses: anonymousz77/aegis@v0.0.1
   with:
-    fail-on: high
+    fail-on: medium # or high: fewer false alarms, but about one credential in five passes
 ```
 
 The action writes SARIF and uploads it to code scanning. See [`action.yml`](../action.yml) for every input.
