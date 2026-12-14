@@ -10,6 +10,14 @@ updates:
     schedule: { interval: monthly }
     groups:
       development: { dependency-type: development }
+    ignore:
+      # These follow the oldest VS Code and Node.js that Aegis supports, not the newest there are.
+      - dependency-name: '@types/vscode'
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # typescript-eslint has to support a new major version first.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
   - package-ecosystem: uv
     directory: /ml
     schedule: { interval: monthly }

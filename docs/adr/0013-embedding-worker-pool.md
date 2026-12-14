@@ -33,3 +33,6 @@ make the editor stutter.
 ## Consequences
 
 *   Index throughput scales with cores up to the pool size; the benchmark records 1, 2 and 4 workers.
+*   A worker that only waits for a WebAssembly compilation has an empty event loop, and older Node.js
+    versions then block its thread for good (nodejs/node#47452). In VS Code 1.85 on a cold computer 5 of
+    53 starts hung. `src/runtime/keepAlive.ts` holds a timer while the worker runs: 0 of 100 hung.

@@ -241,7 +241,7 @@ def per_group_recall(res: dict[str, Any], by: str) -> pd.DataFrame:
     pos = te["label"].to_numpy() == 1
     pos_df = pd.read_parquet(
         data_dir() / "datasets" / "positives.parquet",
-        columns=["id", "kind", "split", "set", "family", "format", "rule", "s1"],
+        columns=["id", "kind", "split", "set", by, "rule", "s1"],
     )
     pos_df = pos_df[(pos_df["split"] == res["_split"]) & (pos_df["set"] == "provider")]
     for g, sub in pos_df.groupby(by, observed=True):
@@ -650,6 +650,7 @@ def main(argv: list[str] | None = None) -> int:
     plot_lofo(lofo[lofo["split"] == "test"], str(RESULTS_DIR / "lofo.png"))
     per_group_recall(shipped, "family").to_csv(RESULTS_DIR / "per_family_recall.csv", index=False)
     per_group_recall(shipped, "format").to_csv(RESULTS_DIR / "per_format_recall.csv", index=False)
+    per_group_recall(shipped, "ident_kind").to_csv(RESULTS_DIR / "per_name_recall.csv", index=False)
     negative_type_rates(shipped).to_csv(RESULTS_DIR / "negatives_by_type.csv", index=False)
     rel = reliability(shipped["_y"], shipped["_p"])
     rel.to_csv(RESULTS_DIR / "reliability.csv", index=False)
