@@ -162,7 +162,7 @@ async function scanCommand(args: readonly string[], io: CliIo): Promise<number> 
         'aegis: warning: this is a shallow clone; commits before the clone depth are not scanned (fetch the full history, e.g. fetch-depth: 0)\n'
       )
     }
-    result = await scanHistory(engine, ctx.root, { since: values.since, paths: ctx.pathspecs, maxFileSize })
+    result = await scanHistory(engine, ctx.root, { since: values.since, paths: [...new Set([...ctx.pathspecs, ...ctx.typed])], maxFileSize })
     if (result.commits === 0) requireExisting(ctx)
     verbose(`history: ${result.commits} commits, ${result.files} files with additions`)
     if (result.commits === 0) io.stderr('aegis: warning: no commits matched; nothing was scanned\n')
@@ -209,6 +209,8 @@ interface ScanContext {
   isRepo: boolean
   /** Root-relative paths requested on the command line (empty = everything). */
   pathspecs: string[]
+  /** The same paths in the letter case that was typed: old commits may have had that one. */
+  typed: string[]
   /** The active baseline and allowlist (root-relative), whose own fingerprints are not findings. */
   fingerprintFiles: Set<string>
 }
@@ -279,13 +281,14 @@ async function openContext(io: CliIo, positionals: readonly string[]): Promise<S
     throw err
   })
   const root = gitRoot ? path.resolve(gitRoot) : path.resolve(io.cwd)
-  const given = positionals.map((p) => {
+  const typed = positionals.map((p) => {
     const full = path.resolve(io.cwd, p)
     if (!within(full, root)) throw new UsageError(`${p} is outside ${root}`)
-    return onDiskCase(root, toPosix(path.relative(root, full)))
+    return toPosix(path.relative(root, full))
   })
+  const given = typed.map((p) => onDiskCase(root, p))
   const pathspecs = gitRoot ? await withIndexSpellings(root, given) : given
-  return { cwd: io.cwd, root, isRepo: gitRoot !== null, pathspecs, fingerprintFiles: new Set() }
+  return { cwd: io.cwd, root, isRepo: gitRoot !== null, pathspecs, typed, fingerprintFiles: new Set() }
 }
 
 /** Values given by the user are relative to the working directory, defaults to the repository root. */
