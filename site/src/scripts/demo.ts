@@ -25,16 +25,20 @@ function element(card: Card): Node {
   return li
 }
 
+interface Engine {
+  prepare(): Promise<unknown>
+  sort(text: string, file: string): Promise<Sorted>
+}
+/** Loaded once: after `seal` the page may not even import this again. */
+let engine: Engine | null = null
+
 form.addEventListener('submit', async (event) => {
   event.preventDefault()
   button.disabled = true
   status.textContent = 'Loading the scanner…'
   try {
     // Built by scripts/build-engine.mjs; a plain script of this site, so the policy allows it.
-    const engine = (await import(/* @vite-ignore */ new URL('/engine/detector.js', location.href).href)) as {
-      prepare(): Promise<unknown>
-      sort(text: string, file: string): Promise<Sorted>
-    }
+    engine ??= (await import(/* @vite-ignore */ new URL('/engine/detector.js', location.href).href)) as Engine
     await engine.prepare()
     await seal() // the text is not read before the page is closed
     const { cards } = await engine.sort(text.value, 'pasted.txt')

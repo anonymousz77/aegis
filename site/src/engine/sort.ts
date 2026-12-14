@@ -28,7 +28,7 @@ export interface Card {
   preview: string
   /** One entry per POSITIONS: true is an open notch, false a closed hole. */
   marks: boolean[]
-  /** A credential: nothing holds the card on the needle. */
+  /** Worth a warning: nothing holds the card on the needle. What the editor hides by default (low severity) stays. */
   falls: boolean
   source: Finding['source'] | null
   kind: string | null
@@ -86,7 +86,7 @@ export async function sortText(text: string, filePath: string, model: Stage2Mode
         line: text.slice(0, start).split('\n').length,
         preview: maskPreview(token),
         marks: POSITIONS.map((p) => flag[p.key]),
-        falls: finding !== null,
+        falls: finding !== null && finding.severity !== 'low',
         source: finding?.source ?? null,
         kind: finding?.source === 'rule' ? finding.vendor : null,
         severity: finding?.severity ?? null,

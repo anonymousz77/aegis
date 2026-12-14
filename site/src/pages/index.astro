@@ -99,7 +99,7 @@ const explained = [
 
     <section class="sheet" data-stock="blue" id="results" aria-labelledby="results-title">
       <Punch behind="canary" open={2} />
-      <h2 id="results-title">A thousand clean files, and who cried wolf</h2>
+      <h2 id="results-title">Finds more, and cries wolf about as rarely</h2>
       <p class="lead">
         Each hole is a file without a credential, from open-source projects the model never saw. A filled hole is a false alarm. Every scanner read the same files and the
         same {corpus.secrets.toLocaleString('en')} planted credentials, with its default rules.
@@ -109,7 +109,8 @@ const explained = [
       </div>
       <p class="note">
         The credentials are made up, and come from the same generator as the model's training data. That favours Aegis: expect it to find fewer in real leaks. The clean
-        files are real.
+        files are real. gitleaks and TruffleHog alarm slightly fewer of them, a difference within chance. Aegis is wrong at times too: a commit hash in a variable called
+        only <code>release</code> can pass for a key.{' '}
         <a href={`${repo}/tree/main/docs/results`}>All results, with the weak spots</a>
       </p>
     </section>

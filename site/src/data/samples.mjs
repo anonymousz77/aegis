@@ -12,7 +12,7 @@ const password = join('vK8', '#tq2', 'Lw!9', 'zRm')
 const service = `import { createClient } from './lumen'
 
 // Deployed from 9c1e4f0b7a2d83c65e10fb947d2a8c3361f5be0d
-export const release = '9c1e4f0b7a2d83c65e10fb947d2a8c3361f5be0d'
+export const releaseCommit = '9c1e4f0b7a2d83c65e10fb947d2a8c3361f5be0d'
 export const tenantId = '3f2b8a64-91d7-4c0e-a5b8-6d1f0e7c2a93'
 export const stylesheet = 'app.4d8f1c9e7b23a650.css'
 export const integrity = 'sha384-Qm5vTz8RkX2hWc7LpN4dYb9JsG1fUe6AoV3iKt0ZqPxMr5nBhCwDyEjSlTgFu8Ha'
