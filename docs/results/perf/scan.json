@@ -1,0 +1,55 @@
+{
+  "machine": {
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "threads": 4,
+    "node": "v22.16.0",
+    "os": "linux"
+  },
+  "corpus": {
+    "files": 7483,
+    "lines": 2163237,
+    "megabytes": 82.7
+  },
+  "features": 79,
+  "stage2_inference": {
+    "native_batch_of_64_ms": {
+      "p50": 0.39,
+      "p95": 0.47,
+      "p99": 0.74,
+      "max": 1.6
+    },
+    "wasm_batch_of_64_ms": {
+      "p50": 0.39,
+      "p95": 0.46,
+      "p99": 0.51,
+      "max": 0.78
+    }
+  },
+  "scan_on_save": {
+    "files": 730,
+    "lines_per_file": "300 to 500",
+    "stage1_ms": {
+      "p50": 0.21,
+      "p95": 0.6,
+      "p99": 1.05,
+      "max": 2.09
+    },
+    "both_stages_native_ms": {
+      "p50": 1.98,
+      "p95": 3.91,
+      "p99": 5.64,
+      "max": 28.98
+    },
+    "both_stages_wasm_ms": {
+      "p50": 1.93,
+      "p95": 3.99,
+      "p99": 5.55,
+      "max": 28.74
+    }
+  },
+  "workspace_scan_one_thread": {
+    "stage1_files_per_s": 4966,
+    "both_stages_native_files_per_s": 569,
+    "both_stages_wasm_files_per_s": 618
+  }
+}

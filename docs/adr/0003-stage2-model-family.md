@@ -65,7 +65,6 @@ Features are dense, heterogeneous floats (79 in schema v8: counts, ratios, boole
     The first two figures are equal within the noise, so the last column decided.
 *   Features are rounded to six decimals inside the shared feature code. Training data was stored that
     way while the extension used full precision, which moved one parity-test score by 0.034.
-*   The character-level transformer lost. On the validation data of the third model, at the same budget, it found
-    87.4% from the characters alone and 99.2% with that model's 71 features added, against 99.5% for the trees,
-    with more false alarms. Its p95 for 64 candidates was 10 ms, ten times the budget
-    ([figures](../results/stage2/transformer.json)).
+*   The character-level transformer lost. On the validation data of the fifth model, at the same budget, it found
+    78.5% from the characters alone and 96.1% with the 79 features added, against 99.0% for the trees. Its p95 for
+    64 candidates was 23 ms, against a budget of 1 ms ([figures](../results/stage2/transformer.json)).

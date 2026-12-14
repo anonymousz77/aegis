@@ -1,24 +1,24 @@
 {
   "characters": {
     "parameters": 83521,
-    "training_minutes": 26.659022463116667,
-    "val_pr_auc": 0.9924407876894841,
-    "val_secrets_found_model": 0.8704873108542833,
-    "val_secrets_found": 0.8740617180984154,
-    "val_clean_files_with_alarm_per_1k": 3.134418324291742,
-    "batch_of_64_ms_p50": 9.347076000040033,
-    "batch_of_64_ms_p95": 9.580949399992278,
+    "training_minutes": 44.260499090066666,
+    "val_pr_auc": 0.9459647182285378,
+    "val_secrets_found_model": 0.7787441915882283,
+    "val_secrets_found": 0.7852972715358036,
+    "val_clean_files_with_alarm_per_1k": 3.3813038637581956,
+    "batch_of_64_ms_p50": 22.5322439998763,
+    "batch_of_64_ms_p95": 22.909403700259645,
     "int8_model_kb": 187.0771484375
   },
   "characters_features": {
-    "parameters": 88207,
-    "training_minutes": 32.54174894531666,
-    "val_pr_auc": 0.9995789449057991,
-    "val_secrets_found_model": 0.9910639818896699,
-    "val_secrets_found": 0.9917788633384964,
-    "val_clean_files_with_alarm_per_1k": 3.7371910789632308,
-    "batch_of_64_ms_p50": 9.907711000096242,
-    "batch_of_64_ms_p95": 10.319393099689478,
-    "int8_model_kb": 193.1708984375
+    "parameters": 88735,
+    "training_minutes": 47.91645381095,
+    "val_pr_auc": 0.9880205386573345,
+    "val_secrets_found_model": 0.9590134636006196,
+    "val_secrets_found": 0.9606815203145478,
+    "val_clean_files_with_alarm_per_1k": 3.175126798894891,
+    "batch_of_64_ms_p50": 23.431811000136804,
+    "batch_of_64_ms_p95": 24.119467399759742,
+    "int8_model_kb": 193.796875
   }
 }

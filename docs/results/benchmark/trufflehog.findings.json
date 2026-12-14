@@ -1,0 +1,4232 @@
+[
+{
+"file": "neg/astral-sh__uv/crates/uv-auth/src/middleware.rs",
+"line": 2793,
+"rule": "URI"
+},
+{
+"file": "neg/astral-sh__uv/crates/uv-auth/src/middleware.rs",
+"line": 2929,
+"rule": "URI"
+},
+{
+"file": "neg/astral-sh__uv/crates/uv-pypi-types/src/direct_url.rs",
+"line": 364,
+"rule": "URI"
+},
+{
+"file": "neg/astral-sh__uv/docs/concepts/authentication/git.md",
+"line": 23,
+"rule": "URI"
+},
+{
+"file": "neg/jackc__pgx/pgconn/errors.go",
+"line": 359,
+"rule": "Postgres"
+},
+{
+"file": "neg/jackc__pgx/pgconn/parse_url_test.go",
+"line": 34,
+"rule": "Postgres"
+},
+{
+"file": "neg/jackc__pgx/pgconn/parse_url_test.go",
+"line": 525,
+"rule": "Postgres"
+},
+{
+"file": "neg/jackc__pgx/pgconn/parse_url_test.go",
+"line": 576,
+"rule": "Postgres"
+},
+{
+"file": "neg/lostisland__faraday/spec/faraday/options/request_options_spec.rb",
+"line": 37,
+"rule": "URI"
+},
+{
+"file": "neg/lostisland__faraday/typecheck/user_check/valid/options.rb",
+"line": 23,
+"rule": "URI"
+},
+{
+"file": "neg/rclone__rclone/go.sum",
+"line": 616,
+"rule": "UnifyID"
+},
+{
+"file": "pos/anthropic_api_key-0/src/lib/asn1.ts",
+"line": 56,
+"rule": "Anthropic"
+},
+{
+"file": "pos/anthropic_api_key-1/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/anthropic_api_key-1/src/main/resources/application.properties",
+"line": 4,
+"rule": "Anthropic"
+},
+{
+"file": "pos/anthropic_api_key-10/pkg/strvals/parser.go",
+"line": 374,
+"rule": "Anthropic"
+},
+{
+"file": "pos/anthropic_api_key-11/config.toml",
+"line": 6,
+"rule": "Anthropic"
+},
+{
+"file": "pos/anthropic_api_key-12/config.toml",
+"line": 6,
+"rule": "Anthropic"
+},
+{
+"file": "pos/anthropic_api_key-13/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/anthropic_api_key-13/src/main/resources/application.properties",
+"line": 4,
+"rule": "Anthropic"
+},
+{
+"file": "pos/anthropic_api_key-14/apps/examples/nextjs-pages/README.md",
+"line": 24,
+"rule": "Anthropic"
+},
+{
+"file": "pos/anthropic_api_key-15/e2e/native-esm/dynamicImport.js",
+"line": 1,
+"rule": "Anthropic"
+},
+{
+"file": "pos/anthropic_api_key-16/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/anthropic_api_key-16/src/main/resources/application.properties",
+"line": 4,
+"rule": "Anthropic"
+},
+{
+"file": "pos/anthropic_api_key-17/config.toml",
+"line": 6,
+"rule": "Anthropic"
+},
+{
+"file": "pos/anthropic_api_key-18/vendor/google.golang.org/protobuf/internal/impl/legacy_enum.go",
+"line": 126,
+"rule": "Anthropic"
+},
+{
+"file": "pos/anthropic_api_key-19/backend/local/tests_test.go",
+"line": 21,
+"rule": "Anthropic"
+},
+{
+"file": "pos/anthropic_api_key-2/components/card/demo/inner.tsx",
+"line": 2,
+"rule": "Anthropic"
+},
+{
+"file": "pos/anthropic_api_key-3/.changes/1.26.154.json",
+"line": 22,
+"rule": "Anthropic"
+},
+{
+"file": "pos/anthropic_api_key-4/docs/getting-started/rest-client-migration.md",
+"line": 215,
+"rule": "Anthropic"
+},
+{
+"file": "pos/anthropic_api_key-5/docs/api/structures/protocol-source.md",
+"line": 1,
+"rule": "Anthropic"
+},
+{
+"file": "pos/anthropic_api_key-6/config.toml",
+"line": 6,
+"rule": "Anthropic"
+},
+{
+"file": "pos/anthropic_api_key-7/crates/uv-requirements/src/script.rs",
+"line": 223,
+"rule": "Anthropic"
+},
+{
+"file": "pos/anthropic_api_key-8/.changes/1.26.154.json",
+"line": 15,
+"rule": "Anthropic"
+},
+{
+"file": "pos/anthropic_api_key-9/.changes/1.43.70.json",
+"line": 37,
+"rule": "Anthropic"
+},
+{
+"file": "pos/aws_access_key_id-13/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/aws_access_key_id-15/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/aws_access_key_id-17/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/aws_mws_auth_token-0/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/aws_mws_auth_token-11/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/aws_mws_auth_token-3/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/aws_secret_access_key-11/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/aws_secret_access_key-14/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/aws_session_token-0/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/aws_session_token-6/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/aws_session_token-9/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/base64_secret-11/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/base64_secret-6/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/base64_secret-7/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/base64_secret-8/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/basic_auth_header-11/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/basic_auth_header-3/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/basic_auth_header-7/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/bitbucket_app_password-1/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/bitbucket_app_password-13/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/bitbucket_app_password-2/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/bitbucket_app_password-4/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/bitbucket_app_password-9/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/braintree_access_token-0/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/braintree_access_token-13/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/braintree_access_token-2/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/braintree_access_token-6/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/brevo_api_key-1/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/brevo_api_key-17/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/brevo_api_key-18/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/brevo_api_key-6/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/cloudflare_api_token-0/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/cloudflare_api_token-8/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/cohere_api_key-0/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/cohere_api_key-10/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/database_url_password-1/script/lib/utils.js",
+"line": 184,
+"rule": "FTP"
+},
+{
+"file": "pos/database_url_password-13/config.toml",
+"line": 6,
+"rule": "Redis"
+},
+{
+"file": "pos/database_url_password-15/docs/pages/getting-started/integrations.mdx",
+"line": 8,
+"rule": "MongoDB"
+},
+{
+"file": "pos/database_url_password-16/backend/azureblob/arrow.go",
+"line": 35,
+"rule": "FTP"
+},
+{
+"file": "pos/database_url_password-17/test/fixtures/controller.bubble/clip.js",
+"line": 18,
+"rule": "URI"
+},
+{
+"file": "pos/database_url_password-19/lib/faraday.rb",
+"line": 177,
+"rule": "MongoDB"
+},
+{
+"file": "pos/database_url_password-2/docs/samples/scriptable/line.md",
+"line": 1,
+"rule": "FTP"
+},
+{
+"file": "pos/database_url_password-3/docs/api/structures/size.md",
+"line": 3,
+"rule": "RabbitMQ"
+},
+{
+"file": "pos/database_url_password-4/vendor/github.com/containernetworking/cni/pkg/types/args.go",
+"line": 22,
+"rule": "Redis"
+},
+{
+"file": "pos/database_url_password-7/.changes/1.7.46.json",
+"line": 1,
+"rule": "Postgres"
+},
+{
+"file": "pos/database_url_password-8/config.toml",
+"line": 6,
+"rule": "RabbitMQ"
+},
+{
+"file": "pos/database_url_password-9/pkg/cmd/plugin_verify_test.go",
+"line": 1,
+"rule": "URI"
+},
+{
+"file": "pos/datadog_api_key-0/.github/workflows/release-drafter.yml",
+"line": 66,
+"rule": "DatadogApikey"
+},
+{
+"file": "pos/datadog_api_key-14/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/datadog_api_key-17/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/datadog_api_key-19/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/datadog_api_key-5/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/datadog_api_key-9/docs/concepts/authentication/cli.md",
+"line": 16,
+"rule": "DatadogApikey"
+},
+{
+"file": "pos/datadog_app_key-13/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/datadog_app_key-15/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/digitalocean_pat-0/config.toml",
+"line": 6,
+"rule": "DigitalOceanV2"
+},
+{
+"file": "pos/digitalocean_pat-1/vendor/github.com/tetratelabs/wazero/internal/engine/wazevo/wazevoapi/ptr.go",
+"line": 6,
+"rule": "DigitalOceanV2"
+},
+{
+"file": "pos/digitalocean_pat-10/typedoc.json",
+"line": 36,
+"rule": "DigitalOceanV2"
+},
+{
+"file": "pos/digitalocean_pat-11/pgconn/defaults.go",
+"line": 72,
+"rule": "DigitalOceanV2"
+},
+{
+"file": "pos/digitalocean_pat-12/src/Whoops/Util/SystemFacade.php",
+"line": 89,
+"rule": "DigitalOceanV2"
+},
+{
+"file": "pos/digitalocean_pat-13/.changes/1.7.9.json",
+"line": 1,
+"rule": "DigitalOceanV2"
+},
+{
+"file": "pos/digitalocean_pat-14/docs/types/type-aliases/CryptoKey.md",
+"line": 11,
+"rule": "DigitalOceanV2"
+},
+{
+"file": "pos/digitalocean_pat-15/docs/axes/cartesian/index.md",
+"line": 176,
+"rule": "DigitalOceanV2"
+},
+{
+"file": "pos/digitalocean_pat-16/exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/Function.kt",
+"line": 212,
+"rule": "DigitalOceanV2"
+},
+{
+"file": "pos/digitalocean_pat-17/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/digitalocean_pat-17/src/main/resources/application.properties",
+"line": 4,
+"rule": "DigitalOceanV2"
+},
+{
+"file": "pos/digitalocean_pat-18/.changes/1.26.55.json",
+"line": 3,
+"rule": "DigitalOceanV2"
+},
+{
+"file": "pos/digitalocean_pat-19/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/digitalocean_pat-19/src/main/resources/application.properties",
+"line": 4,
+"rule": "DigitalOceanV2"
+},
+{
+"file": "pos/digitalocean_pat-2/crates/uv-project-commands/src/error.rs",
+"line": 91,
+"rule": "DigitalOceanV2"
+},
+{
+"file": "pos/digitalocean_pat-3/pgtype/int.go.erb",
+"line": 528,
+"rule": "DigitalOceanV2"
+},
+{
+"file": "pos/digitalocean_pat-4/.github/ISSUE_TEMPLATE/bug.yml",
+"line": 29,
+"rule": "DigitalOceanV2"
+},
+{
+"file": "pos/digitalocean_pat-5/vendor/github.com/tetratelabs/wazero/internal/filecache/file_cache.go",
+"line": 71,
+"rule": "DigitalOceanV2"
+},
+{
+"file": "pos/digitalocean_pat-6/config.toml",
+"line": 6,
+"rule": "DigitalOceanV2"
+},
+{
+"file": "pos/digitalocean_pat-7/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/digitalocean_pat-7/src/main/resources/application.properties",
+"line": 4,
+"rule": "DigitalOceanV2"
+},
+{
+"file": "pos/digitalocean_pat-8/docs/pages/404.mdx",
+"line": 18,
+"rule": "DigitalOceanV2"
+},
+{
+"file": "pos/digitalocean_pat-9/config.toml",
+"line": 6,
+"rule": "DigitalOceanV2"
+},
+{
+"file": "pos/discord_bot_token-1/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/discord_bot_token-14/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/discord_bot_token-17/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/discord_bot_token-4/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/discord_webhook_url-12/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/discord_webhook_url-9/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/django_secret_key-11/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/django_secret_key-5/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/django_secret_key-9/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/dockerhub_pat-0/components/transfer/demo/table-transfer.md",
+"line": 1,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-1/src/plugins/plugin.title.js",
+"line": 131,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-1/src/plugins/plugin.title.js",
+"line": 131,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-10/openspec/changes/archive/2026-11-27-add-node-unit-tests/tasks.md",
+"line": 9,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-10/openspec/changes/archive/2026-11-27-add-node-unit-tests/tasks.md",
+"line": 9,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-11/.changes/1.34.131.json",
+"line": 42,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-12/pgproto3/sync.go",
+"line": 24,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-12/pgproto3/sync.go",
+"line": 24,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-13/internal/chart/v3/util/testdata/subpop/charts/subchart1/templates/service.yaml",
+"line": 10,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-14/.changes/1.20.20.json",
+"line": 5,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-15/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-version/patch.html",
+"line": 61,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-15/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-version/patch.html",
+"line": 61,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-15/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-version/patch.html",
+"line": 61,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-15/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-version/patch.html",
+"line": 61,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-15/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-version/patch.html",
+"line": 61,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-15/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-version/patch.html",
+"line": 61,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-15/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-version/patch.html",
+"line": 61,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-15/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-version/patch.html",
+"line": 61,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-15/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-version/patch.html",
+"line": 61,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-16/shell/browser/ui/autofill_popup.h",
+"line": 51,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-16/shell/browser/ui/autofill_popup.h",
+"line": 51,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-16/shell/browser/ui/autofill_popup.h",
+"line": 51,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-16/shell/browser/ui/autofill_popup.h",
+"line": 51,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-16/shell/browser/ui/autofill_popup.h",
+"line": 51,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-16/shell/browser/ui/autofill_popup.h",
+"line": 51,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-17/lib/PhpParser/Node/StaticVar.php",
+"line": 9,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-18/components/float-button/style/index.ts",
+"line": 60,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-19/fs/rc/cache_test.go",
+"line": 136,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-2/lib/liquid/tablerowloop_drop.rb",
+"line": 121,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-3/website/docs/curried-produce.mdx",
+"line": 38,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-3/website/docs/curried-produce.mdx",
+"line": 38,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-3/website/docs/curried-produce.mdx",
+"line": 38,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-3/website/docs/curried-produce.mdx",
+"line": 38,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-3/website/docs/curried-produce.mdx",
+"line": 38,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-3/website/docs/curried-produce.mdx",
+"line": 38,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-4/internal/stmtcache/lru_cache.go",
+"line": 111,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-4/internal/stmtcache/lru_cache.go",
+"line": 111,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-4/internal/stmtcache/lru_cache.go",
+"line": 111,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-4/internal/stmtcache/lru_cache.go",
+"line": 111,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-4/internal/stmtcache/lru_cache.go",
+"line": 111,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-4/internal/stmtcache/lru_cache.go",
+"line": 111,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-4/internal/stmtcache/lru_cache.go",
+"line": 111,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-4/internal/stmtcache/lru_cache.go",
+"line": 111,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-4/internal/stmtcache/lru_cache.go",
+"line": 111,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-4/internal/stmtcache/lru_cache.go",
+"line": 111,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-4/internal/stmtcache/lru_cache.go",
+"line": 111,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-4/internal/stmtcache/lru_cache.go",
+"line": 111,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-5/docs/API Documentation.md",
+"line": 104,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-6/kustomize/base/emailservice.yaml",
+"line": 24,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-7/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/dockerhub_pat-7/src/main/resources/application.properties",
+"line": 4,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-8/config.toml",
+"line": 6,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-9/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-foreign-key-constraint/target-table-name.html",
+"line": 67,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-9/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-foreign-key-constraint/target-table-name.html",
+"line": 67,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-9/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-foreign-key-constraint/target-table-name.html",
+"line": 67,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-9/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-foreign-key-constraint/target-table-name.html",
+"line": 67,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-9/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-foreign-key-constraint/target-table-name.html",
+"line": 67,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-9/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-foreign-key-constraint/target-table-name.html",
+"line": 67,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-9/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-foreign-key-constraint/target-table-name.html",
+"line": 67,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/dockerhub_pat-9/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-foreign-key-constraint/target-table-name.html",
+"line": 67,
+"rule": "Dockerhub"
+},
+{
+"file": "pos/doppler_service_token-0/lib/diskusage/diskusage_openbsd.go",
+"line": 10,
+"rule": "Doppler"
+},
+{
+"file": "pos/doppler_service_token-1/vendor/golang.org/x/sys/unix/syscall_linux_ppc64x.go",
+"line": 1,
+"rule": "Doppler"
+},
+{
+"file": "pos/doppler_service_token-10/.changes/1.43.52.json",
+"line": 33,
+"rule": "Doppler"
+},
+{
+"file": "pos/doppler_service_token-11/packages/adapter-d1/src/index.ts",
+"line": 94,
+"rule": "Doppler"
+},
+{
+"file": "pos/doppler_service_token-12/config.toml",
+"line": 6,
+"rule": "Doppler"
+},
+{
+"file": "pos/doppler_service_token-13/config.toml",
+"line": 6,
+"rule": "Doppler"
+},
+{
+"file": "pos/doppler_service_token-14/docs/api/structures/protocol-source.md",
+"line": 2,
+"rule": "Doppler"
+},
+{
+"file": "pos/doppler_service_token-15/lib/PhpParser/Node/Scalar/Int_.php",
+"line": 17,
+"rule": "Doppler"
+},
+{
+"file": "pos/doppler_service_token-16/.github/workflows/issue-triage.md",
+"line": 73,
+"rule": "Doppler"
+},
+{
+"file": "pos/doppler_service_token-17/docs/api/exposed-core/org.jetbrains.exposed.v1.core.vendors/-primary-key-metadata/column-names.html",
+"line": 23,
+"rule": "Doppler"
+},
+{
+"file": "pos/doppler_service_token-18/apps/examples/nextjs-pages/components/client-example.tsx",
+"line": 71,
+"rule": "Doppler"
+},
+{
+"file": "pos/doppler_service_token-19/config.toml",
+"line": 6,
+"rule": "Doppler"
+},
+{
+"file": "pos/doppler_service_token-2/lib/schema/compiler.js",
+"line": 151,
+"rule": "Doppler"
+},
+{
+"file": "pos/doppler_service_token-3/config.toml",
+"line": 6,
+"rule": "Doppler"
+},
+{
+"file": "pos/doppler_service_token-4/.github/ISSUE_TEMPLATE.md",
+"line": 43,
+"rule": "Doppler"
+},
+{
+"file": "pos/doppler_service_token-5/config.toml",
+"line": 6,
+"rule": "Doppler"
+},
+{
+"file": "pos/doppler_service_token-6/pgproto3/doc.go",
+"line": 12,
+"rule": "Doppler"
+},
+{
+"file": "pos/doppler_service_token-7/.github/workflows/release.yml",
+"line": 31,
+"rule": "Doppler"
+},
+{
+"file": "pos/doppler_service_token-8/codec-dns/src/main/java/io/netty/handler/codec/dns/DefaultDnsRawRecord.java",
+"line": 135,
+"rule": "Doppler"
+},
+{
+"file": "pos/doppler_service_token-9/vendor/github.com/cespare/xxhash/v2/xxhash.go",
+"line": 88,
+"rule": "Doppler"
+},
+{
+"file": "pos/firebase_cloud_messaging_key-1/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/firebase_cloud_messaging_key-18/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/firebase_cloud_messaging_key-7/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/github_fine_grained_pat-0/config.toml",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_fine_grained_pat-1/components/tag/hooks/useColor.ts",
+"line": 31,
+"rule": "Github"
+},
+{
+"file": "pos/github_fine_grained_pat-10/docs/api/exposed-core/org.jetbrains.exposed.v1.core.functions.math/index.html",
+"line": 135,
+"rule": "Github"
+},
+{
+"file": "pos/github_fine_grained_pat-11/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/github_fine_grained_pat-11/src/main/resources/application.properties",
+"line": 4,
+"rule": "Github"
+},
+{
+"file": "pos/github_fine_grained_pat-12/config.toml",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_fine_grained_pat-13/config.toml",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_fine_grained_pat-14/transport-native-unix-common/src/main/java/io/netty/channel/unix/DomainSocketReadMode.java",
+"line": 33,
+"rule": "Github"
+},
+{
+"file": "pos/github_fine_grained_pat-15/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/github_fine_grained_pat-15/src/main/resources/application.properties",
+"line": 4,
+"rule": "Github"
+},
+{
+"file": "pos/github_fine_grained_pat-16/crates/uv-python-types/src/python_version.rs",
+"line": 237,
+"rule": "Github"
+},
+{
+"file": "pos/github_fine_grained_pat-17/spec/fixtures/module/inspector-binding.js",
+"line": 59,
+"rule": "Github"
+},
+{
+"file": "pos/github_fine_grained_pat-18/src/checkoutservice/README.md",
+"line": 4,
+"rule": "Github"
+},
+{
+"file": "pos/github_fine_grained_pat-19/examples/example-ajax-only.php",
+"line": 37,
+"rule": "Github"
+},
+{
+"file": "pos/github_fine_grained_pat-2/.changes/1.13.24.json",
+"line": 42,
+"rule": "Github"
+},
+{
+"file": "pos/github_fine_grained_pat-3/src/Moq/GlobalSuppressions.cs",
+"line": 9,
+"rule": "Github"
+},
+{
+"file": "pos/github_fine_grained_pat-4/src/Moq/Syntax.cs",
+"line": 57,
+"rule": "Github"
+},
+{
+"file": "pos/github_fine_grained_pat-5/test/jake-util/knexfile-custom-migration-source/knexfile.js",
+"line": 10,
+"rule": "Github"
+},
+{
+"file": "pos/github_fine_grained_pat-6/tap/noop.ts",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_fine_grained_pat-7/config.toml",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_fine_grained_pat-8/config.toml",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_fine_grained_pat-9/docs/d3-shape/area.md",
+"line": 127,
+"rule": "Github"
+},
+{
+"file": "pos/github_oauth-0/readme.md",
+"line": 106,
+"rule": "Github"
+},
+{
+"file": "pos/github_oauth-1/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/github_oauth-1/src/main/resources/application.properties",
+"line": 4,
+"rule": "Github"
+},
+{
+"file": "pos/github_oauth-10/packages/jest-runtime/src/internals/cjsRequire.ts",
+"line": 207,
+"rule": "Github"
+},
+{
+"file": "pos/github_oauth-11/test/integration2/schema/primary-keys.spec.js",
+"line": 213,
+"rule": "Github"
+},
+{
+"file": "pos/github_oauth-12/config.toml",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_oauth-13/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/github_oauth-13/src/main/resources/application.properties",
+"line": 4,
+"rule": "Github"
+},
+{
+"file": "pos/github_oauth-14/internal/chart/v3/util/chartfile.go",
+"line": 55,
+"rule": "Github"
+},
+{
+"file": "pos/github_oauth-15/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/github_oauth-15/src/main/resources/application.properties",
+"line": 4,
+"rule": "Github"
+},
+{
+"file": "pos/github_oauth-16/backend/huaweidrive/README.md",
+"line": 26,
+"rule": "Github"
+},
+{
+"file": "pos/github_oauth-17/docs/d3-force.md",
+"line": 3,
+"rule": "Github"
+},
+{
+"file": "pos/github_oauth-18/docs/jws/compact/sign/classes/CompactSign.md",
+"line": 55,
+"rule": "Github"
+},
+{
+"file": "pos/github_oauth-19/package.json",
+"line": 198,
+"rule": "Github"
+},
+{
+"file": "pos/github_oauth-2/codec-http2/src/main/resources/META-INF/native-image/io.netty/netty-codec-http2/native-image.properties",
+"line": 11,
+"rule": "Github"
+},
+{
+"file": "pos/github_oauth-3/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/github_oauth-3/src/main/resources/application.properties",
+"line": 4,
+"rule": "Github"
+},
+{
+"file": "pos/github_oauth-4/docs/d3-scale-chromatic.md",
+"line": 2,
+"rule": "Github"
+},
+{
+"file": "pos/github_oauth-5/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/github_oauth-5/src/main/resources/application.properties",
+"line": 4,
+"rule": "Github"
+},
+{
+"file": "pos/github_oauth-6/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/github_oauth-6/src/main/resources/application.properties",
+"line": 4,
+"rule": "Github"
+},
+{
+"file": "pos/github_oauth-7/plugins/transfer/plugin_defaults_windows.go",
+"line": 11,
+"rule": "Github"
+},
+{
+"file": "pos/github_oauth-8/lib/encoder/internal/gen/main.go",
+"line": 114,
+"rule": "Github"
+},
+{
+"file": "pos/github_oauth-9/tools/prebump.cjs",
+"line": 12,
+"rule": "Github"
+},
+{
+"file": "pos/github_pat-0/docs/api/exposed-jdbc/org.jetbrains.exposed.v1.jdbc.vendors/-h2-dialect-metadata/-h2-dialect-metadata.html",
+"line": 16,
+"rule": "Github"
+},
+{
+"file": "pos/github_pat-1/lib/PhpParser/PrettyPrinter/Standard.php",
+"line": 421,
+"rule": "Github"
+},
+{
+"file": "pos/github_pat-10/components/divider/demo/vertical.tsx",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_pat-11/e2e/coverage-transform-instrumented/covered.js",
+"line": 8,
+"rule": "Github"
+},
+{
+"file": "pos/github_pat-12/docs/getting-started/env-object.md",
+"line": 81,
+"rule": "Github"
+},
+{
+"file": "pos/github_pat-13/backend/azureblob/arrow.go",
+"line": 155,
+"rule": "Github"
+},
+{
+"file": "pos/github_pat-14/config.toml",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_pat-15/vendor/github.com/prometheus/client_golang/prometheus/process_collector_procfsenabled.go",
+"line": 37,
+"rule": "Github"
+},
+{
+"file": "pos/github_pat-16/docs/development/reclient.md",
+"line": 45,
+"rule": "Github"
+},
+{
+"file": "pos/github_pat-17/vendor/golang.org/x/sys/cpu/endian_little.go",
+"line": 7,
+"rule": "Github"
+},
+{
+"file": "pos/github_pat-18/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/github_pat-18/src/main/resources/application.properties",
+"line": 4,
+"rule": "Github"
+},
+{
+"file": "pos/github_pat-19/config.toml",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_pat-2/docs/pages/getting-started/adapters/neo4j.mdx",
+"line": 76,
+"rule": "Github"
+},
+{
+"file": "pos/github_pat-3/codec-http/src/main/java/io/netty/handler/codec/http/cookie/ServerCookieEncoder.java",
+"line": 209,
+"rule": "Github"
+},
+{
+"file": "pos/github_pat-4/packages/core/src/providers/mastodon.ts",
+"line": 110,
+"rule": "Github"
+},
+{
+"file": "pos/github_pat-5/shell/browser/api/views/electron_api_image_view.cc",
+"line": 75,
+"rule": "Github"
+},
+{
+"file": "pos/github_pat-6/config.toml",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_pat-7/docs/.vitepress/slugify.ts",
+"line": 12,
+"rule": "Github"
+},
+{
+"file": "pos/github_pat-8/.changes/1.9.180.json",
+"line": 7,
+"rule": "Github"
+},
+{
+"file": "pos/github_pat-9/packages/frameworks-sveltekit/scripts/postbuild.js",
+"line": 5,
+"rule": "Github"
+},
+{
+"file": "pos/github_refresh-0/apps/examples/nextjs/app/[...proxy]/route.tsx",
+"line": 29,
+"rule": "Github"
+},
+{
+"file": "pos/github_refresh-1/lib/PhpParser/Builder/Declaration.php",
+"line": 29,
+"rule": "Github"
+},
+{
+"file": "pos/github_refresh-10/handler/src/main/java/io/netty/handler/ssl/OpenSslKeyMaterialManager.java",
+"line": 62,
+"rule": "Github"
+},
+{
+"file": "pos/github_refresh-11/exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/statements/MultiRowValuesInsertStatement.kt",
+"line": 42,
+"rule": "Github"
+},
+{
+"file": "pos/github_refresh-12/crates/uv-resolver/src/python_requirement.rs",
+"line": 24,
+"rule": "Github"
+},
+{
+"file": "pos/github_refresh-13/scripts/clean.js",
+"line": 27,
+"rule": "Github"
+},
+{
+"file": "pos/github_refresh-14/docs/api/exposed-money/org.jetbrains.exposed.v1.money/-currency-column-type/-companion/index.html",
+"line": 65,
+"rule": "Github"
+},
+{
+"file": "pos/github_refresh-15/src/scales/scale.linear.js",
+"line": 12,
+"rule": "Github"
+},
+{
+"file": "pos/github_refresh-16/.changes/1.36.22.json",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_refresh-17/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/github_refresh-17/src/main/resources/application.properties",
+"line": 4,
+"rule": "Github"
+},
+{
+"file": "pos/github_refresh-18/src/Moq.Sdk/StateBag.cs",
+"line": 94,
+"rule": "Github"
+},
+{
+"file": "pos/github_refresh-19/.changes/1.16.41.json",
+"line": 57,
+"rule": "Github"
+},
+{
+"file": "pos/github_refresh-2/shell/common/gin_converters/media_converter.cc",
+"line": 26,
+"rule": "Github"
+},
+{
+"file": "pos/github_refresh-3/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/github_refresh-3/src/main/resources/application.properties",
+"line": 4,
+"rule": "Github"
+},
+{
+"file": "pos/github_refresh-4/codec-http2/src/test/java/io/netty/handler/codec/http2/HpackDecoderTest.java",
+"line": 942,
+"rule": "Github"
+},
+{
+"file": "pos/github_refresh-5/config.toml",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_refresh-6/vendor/github.com/Microsoft/hcsshim/internal/jobobject/jobobject.go",
+"line": 487,
+"rule": "Github"
+},
+{
+"file": "pos/github_refresh-7/config.toml",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_refresh-8/eslint.config.js",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_refresh-9/.dumi/theme/builtins/Previewer/DemoFallback.tsx",
+"line": 22,
+"rule": "Github"
+},
+{
+"file": "pos/github_server_to_server-0/config.toml",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_server_to_server-1/src/attr/_config.py",
+"line": 27,
+"rule": "Github"
+},
+{
+"file": "pos/github_server_to_server-10/docs/api/exposed-kotlin-datetime/org.jetbrains.exposed.v1.datetime/-custom-time-stamp-function.html",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_server_to_server-11/pkg/chart/v2/lint/rules/chartfile.go",
+"line": 182,
+"rule": "Github"
+},
+{
+"file": "pos/github_server_to_server-12/UPGRADE-3.0.md",
+"line": 94,
+"rule": "Github"
+},
+{
+"file": "pos/github_server_to_server-13/docs/src/blog/posts/2026-03-23-welcome/index.md",
+"line": 12,
+"rule": "Github"
+},
+{
+"file": "pos/github_server_to_server-14/backend/local/lchmod.go",
+"line": 3,
+"rule": "Github"
+},
+{
+"file": "pos/github_server_to_server-15/.github/workflows/release.yml",
+"line": 43,
+"rule": "Github"
+},
+{
+"file": "pos/github_server_to_server-16/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/github_server_to_server-16/src/main/resources/application.properties",
+"line": 4,
+"rule": "Github"
+},
+{
+"file": "pos/github_server_to_server-17/crates/uv-python-commands/src/list.rs",
+"line": 300,
+"rule": "Github"
+},
+{
+"file": "pos/github_server_to_server-18/config.toml",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_server_to_server-19/docs/components/LogoDiagram.vue",
+"line": 41,
+"rule": "Github"
+},
+{
+"file": "pos/github_server_to_server-2/components/splitter/demo/lazy.tsx",
+"line": 3,
+"rule": "Github"
+},
+{
+"file": "pos/github_server_to_server-3/test_old/run.php",
+"line": 171,
+"rule": "Github"
+},
+{
+"file": "pos/github_server_to_server-4/lib/migrations/migrate/table-creator.js",
+"line": 32,
+"rule": "Github"
+},
+{
+"file": "pos/github_server_to_server-5/config.toml",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_server_to_server-6/components/upload/demo/picture-style.md",
+"line": 5,
+"rule": "Github"
+},
+{
+"file": "pos/github_server_to_server-7/backend/iclouddrive/api/srp.go",
+"line": 28,
+"rule": "Github"
+},
+{
+"file": "pos/github_server_to_server-8/src/Moq/RecursiveMockBehavior.cs",
+"line": 61,
+"rule": "Github"
+},
+{
+"file": "pos/github_server_to_server-9/backend/sftp/ssh.go",
+"line": 18,
+"rule": "Github"
+},
+{
+"file": "pos/github_user_to_server-0/pkg/chart/v2/lint/rules/values.go",
+"line": 77,
+"rule": "Github"
+},
+{
+"file": "pos/github_user_to_server-1/codec-base/src/main/java/io/netty/handler/codec/MessageToMessageDecoder.java",
+"line": 131,
+"rule": "Github"
+},
+{
+"file": "pos/github_user_to_server-10/website/docs/pitfalls.md",
+"line": 100,
+"rule": "Github"
+},
+{
+"file": "pos/github_user_to_server-11/lib/PhpParser/Node/Expr/ArrayDimFetch.php",
+"line": 26,
+"rule": "Github"
+},
+{
+"file": "pos/github_user_to_server-12/config.toml",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_user_to_server-13/docs/api/exposed-r2dbc/org.jetbrains.exposed.v1.r2dbc/-r2dbc-database/supports-alter-table-with-add-column.html",
+"line": 41,
+"rule": "Github"
+},
+{
+"file": "pos/github_user_to_server-14/config.toml",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_user_to_server-15/backend/union/policy/rand.go",
+"line": 80,
+"rule": "Github"
+},
+{
+"file": "pos/github_user_to_server-16/packages/adapter-typeorm/test/postgresql/index.custom.test.ts",
+"line": 12,
+"rule": "Github"
+},
+{
+"file": "pos/github_user_to_server-17/config.toml",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_user_to_server-18/fs/fspath/path.go",
+"line": 97,
+"rule": "Github"
+},
+{
+"file": "pos/github_user_to_server-19/fs/cutoffmode.go",
+"line": 20,
+"rule": "Github"
+},
+{
+"file": "pos/github_user_to_server-2/lib/liquid/block.rb",
+"line": 84,
+"rule": "Github"
+},
+{
+"file": "pos/github_user_to_server-3/docs/src/guide/index.md",
+"line": 72,
+"rule": "Github"
+},
+{
+"file": "pos/github_user_to_server-4/config.toml",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_user_to_server-5/crates/uv-distribution-types/src/any.rs",
+"line": 55,
+"rule": "Github"
+},
+{
+"file": "pos/github_user_to_server-6/crates/uv-platform-tags/src/lib.rs",
+"line": 10,
+"rule": "Github"
+},
+{
+"file": "pos/github_user_to_server-7/config.toml",
+"line": 6,
+"rule": "Github"
+},
+{
+"file": "pos/github_user_to_server-8/__tests__/patch-symbol-paths.js",
+"line": 10,
+"rule": "Github"
+},
+{
+"file": "pos/github_user_to_server-9/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/github_user_to_server-9/src/main/resources/application.properties",
+"line": 4,
+"rule": "Github"
+},
+{
+"file": "pos/gitlab_pat-1/e2e/filter/package.json",
+"line": 1,
+"rule": "Gitlab"
+},
+{
+"file": "pos/gitlab_pat-10/test/fixtures/controller.bubble/padding-update.js",
+"line": 20,
+"rule": "Gitlab"
+},
+{
+"file": "pos/gitlab_pat-11/config.toml",
+"line": 6,
+"rule": "Gitlab"
+},
+{
+"file": "pos/gitlab_pat-12/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/gitlab_pat-12/src/main/resources/application.properties",
+"line": 4,
+"rule": "Gitlab"
+},
+{
+"file": "pos/gitlab_pat-13/typecheck/user_check/valid/middleware.rb",
+"line": 62,
+"rule": "Gitlab"
+},
+{
+"file": "pos/gitlab_pat-14/crates/uv/pyproject.toml",
+"line": 2,
+"rule": "Gitlab"
+},
+{
+"file": "pos/gitlab_pat-15/pgtype/hstore.go",
+"line": 54,
+"rule": "Gitlab"
+},
+{
+"file": "pos/gitlab_pat-16/components/steps/PanelArrow.tsx",
+"line": 22,
+"rule": "Gitlab"
+},
+{
+"file": "pos/gitlab_pat-17/config.toml",
+"line": 6,
+"rule": "Gitlab"
+},
+{
+"file": "pos/gitlab_pat-18/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/gitlab_pat-18/src/main/resources/application.properties",
+"line": 4,
+"rule": "Gitlab"
+},
+{
+"file": "pos/gitlab_pat-19/config.toml",
+"line": 6,
+"rule": "Gitlab"
+},
+{
+"file": "pos/gitlab_pat-2/vendor/github.com/erofs/go-erofs/mkfs.go",
+"line": 800,
+"rule": "Gitlab"
+},
+{
+"file": "pos/gitlab_pat-3/openspec/changes/archive/2026-11-27-add-node-unit-tests/tasks.md",
+"line": 11,
+"rule": "Gitlab"
+},
+{
+"file": "pos/gitlab_pat-4/components/upload/demo/upload-manually.tsx",
+"line": 16,
+"rule": "Gitlab"
+},
+{
+"file": "pos/gitlab_pat-5/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/gitlab_pat-5/src/main/resources/application.properties",
+"line": 4,
+"rule": "Gitlab"
+},
+{
+"file": "pos/gitlab_pat-6/test/workspaces/albatross-root-workspace/packages/seeds/pyproject.toml",
+"line": 4,
+"rule": "Gitlab"
+},
+{
+"file": "pos/gitlab_pat-7/config.toml",
+"line": 6,
+"rule": "Gitlab"
+},
+{
+"file": "pos/gitlab_pat-8/vendor/github.com/tetratelabs/wazero/internal/engine/wazevo/wazevoapi/debug_options.go",
+"line": 188,
+"rule": "Gitlab"
+},
+{
+"file": "pos/gitlab_pat-9/.changes/1.43.58.json",
+"line": 1,
+"rule": "Gitlab"
+},
+{
+"file": "pos/gitlab_runner_token-11/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/gitlab_runner_token-13/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/gitlab_runner_token-15/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/gitlab_runner_token-17/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/gitlab_runner_token-17/src/main/resources/application.properties",
+"line": 4,
+"rule": "Gitlab"
+},
+{
+"file": "pos/gitlab_runner_token-18/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/gitlab_runner_token-4/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/gitlab_runner_token-8/src/Acceptance/Compiled.Stunts/Tests.cs",
+"line": 6,
+"rule": "Gitlab"
+},
+{
+"file": "pos/google_api_key-7/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/google_api_key-9/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/google_oauth_access_token-0/components/list/demo/drag-sorting.md",
+"line": 4,
+"rule": "GoogleOauth2"
+},
+{
+"file": "pos/google_oauth_access_token-1/shell/browser/ui/file_dialog_linux.cc",
+"line": 29,
+"rule": "GoogleOauth2"
+},
+{
+"file": "pos/google_oauth_access_token-10/docs/api.rst",
+"line": 16,
+"rule": "GoogleOauth2"
+},
+{
+"file": "pos/google_oauth_access_token-11/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-table/-toast-tuple-target-parameter/to-s-q-l.html",
+"line": 74,
+"rule": "GoogleOauth2"
+},
+{
+"file": "pos/google_oauth_access_token-12/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/google_oauth_access_token-12/src/main/resources/application.properties",
+"line": 4,
+"rule": "GoogleOauth2"
+},
+{
+"file": "pos/google_oauth_access_token-13/config.toml",
+"line": 6,
+"rule": "GoogleOauth2"
+},
+{
+"file": "pos/google_oauth_access_token-14/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/google_oauth_access_token-14/src/main/resources/application.properties",
+"line": 4,
+"rule": "GoogleOauth2"
+},
+{
+"file": "pos/google_oauth_access_token-15/website/docs/pitfalls.md",
+"line": 58,
+"rule": "GoogleOauth2"
+},
+{
+"file": "pos/google_oauth_access_token-16/docs/pages/getting-started/providers/apple.mdx",
+"line": 88,
+"rule": "GoogleOauth2"
+},
+{
+"file": "pos/google_oauth_access_token-17/lib/PhpParser/Node/Stmt/Else_.php",
+"line": 21,
+"rule": "GoogleOauth2"
+},
+{
+"file": "pos/google_oauth_access_token-18/e2e/test-failing/__tests__/worksWithOnlyMode.test.js",
+"line": 49,
+"rule": "GoogleOauth2"
+},
+{
+"file": "pos/google_oauth_access_token-19/config.toml",
+"line": 6,
+"rule": "GoogleOauth2"
+},
+{
+"file": "pos/google_oauth_access_token-2/docs/.vitepress/theme/sidebarDialectErrors.js",
+"line": 24,
+"rule": "GoogleOauth2"
+},
+{
+"file": "pos/google_oauth_access_token-3/test/fixtures/plugin.filler/line/points-outside-canvas-update.js",
+"line": 17,
+"rule": "GoogleOauth2"
+},
+{
+"file": "pos/google_oauth_access_token-5/apps/examples/nextjs/next.config.js",
+"line": 3,
+"rule": "GoogleOauth2"
+},
+{
+"file": "pos/google_oauth_access_token-6/src/checkoutservice/money/money.go",
+"line": 78,
+"rule": "GoogleOauth2"
+},
+{
+"file": "pos/google_oauth_access_token-7/transport/src/main/java/io/netty/channel/socket/oio/OioSocketChannel.java",
+"line": 45,
+"rule": "GoogleOauth2"
+},
+{
+"file": "pos/google_oauth_access_token-8/package.json",
+"line": 16,
+"rule": "GoogleOauth2"
+},
+{
+"file": "pos/google_oauth_access_token-9/config.toml",
+"line": 6,
+"rule": "GoogleOauth2"
+},
+{
+"file": "pos/google_oauth_client_secret-11/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/google_oauth_client_secret-16/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/google_oauth_client_secret-2/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/google_oauth_client_secret-3/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/grafana_service_account_token-12/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/grafana_service_account_token-13/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/grafana_service_account_token-17/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/grafana_service_account_token-18/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/grafana_service_account_token-3/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/grafana_service_account_token-7/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/grafana_service_account_token-9/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/groq_api_key-0/codec-http/src/main/java/io/netty/handler/codec/http/websocketx/extensions/compression/PerFrameDeflateEncoder.java",
+"line": 19,
+"rule": "Groq"
+},
+{
+"file": "pos/groq_api_key-1/docs/content/commands/rclone_test_makefile.md",
+"line": 2,
+"rule": "Groq"
+},
+{
+"file": "pos/groq_api_key-10/buffer/src/main/java/io/netty/buffer/search/SearchProcessor.java",
+"line": 4,
+"rule": "Groq"
+},
+{
+"file": "pos/groq_api_key-11/config.toml",
+"line": 6,
+"rule": "Groq"
+},
+{
+"file": "pos/groq_api_key-12/handler-ssl-ocsp/src/main/java/io/netty/handler/ssl/ocsp/NoOcspResponderException.java",
+"line": 25,
+"rule": "Groq"
+},
+{
+"file": "pos/groq_api_key-13/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/groq_api_key-13/src/main/resources/application.properties",
+"line": 4,
+"rule": "Groq"
+},
+{
+"file": "pos/groq_api_key-14/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/groq_api_key-14/src/main/resources/application.properties",
+"line": 4,
+"rule": "Groq"
+},
+{
+"file": "pos/groq_api_key-15/transport-sctp/src/main/resources/META-INF/native-image/io.netty/netty-transport-sctp/generated/handlers/reflect-config.json",
+"line": 27,
+"rule": "Groq"
+},
+{
+"file": "pos/groq_api_key-16/vendor/github.com/cloudflare/circl/dh/x25519/key.go",
+"line": 21,
+"rule": "Groq"
+},
+{
+"file": "pos/groq_api_key-17/test/integration/tags/continue_tag_test.rb",
+"line": 16,
+"rule": "Groq"
+},
+{
+"file": "pos/groq_api_key-18/docs/scripts/utils.js",
+"line": 12,
+"rule": "Groq"
+},
+{
+"file": "pos/groq_api_key-19/changelog.d/1564.change.md",
+"line": 1,
+"rule": "Groq"
+},
+{
+"file": "pos/groq_api_key-2/src/Moq/MockInitializer.cs",
+"line": 5,
+"rule": "Groq"
+},
+{
+"file": "pos/groq_api_key-3/backend/swift/auth.go",
+"line": 50,
+"rule": "Groq"
+},
+{
+"file": "pos/groq_api_key-4/packages/babel-jest/README.md",
+"line": 38,
+"rule": "Groq"
+},
+{
+"file": "pos/groq_api_key-5/codec-http3/src/main/java/io/netty/handler/codec/http3/DefaultHttp3DataFrame.java",
+"line": 77,
+"rule": "Groq"
+},
+{
+"file": "pos/groq_api_key-6/docs/middleware/included/url-encoding.md",
+"line": 22,
+"rule": "Groq"
+},
+{
+"file": "pos/groq_api_key-7/.changes/1.1.1.json",
+"line": 3,
+"rule": "Groq"
+},
+{
+"file": "pos/groq_api_key-8/docs/api/exposed-r2dbc/org.jetbrains.exposed.v1.r2dbc.statements/-upsert-suspend-executable/prepared.html",
+"line": 115,
+"rule": "Groq"
+},
+{
+"file": "pos/groq_api_key-9/components/checkbox/Group.tsx",
+"line": 9,
+"rule": "Groq"
+},
+{
+"file": "pos/hashicorp_vault_token-0/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/hashicorp_vault_token-12/pgxpool/pool.go",
+"line": 375,
+"rule": "Postgres"
+},
+{
+"file": "pos/hashicorp_vault_token-14/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/hashicorp_vault_token-19/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/hashicorp_vault_token-7/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/hashicorp_vault_token-8/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/heroku_api_key-19/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/heroku_api_key-5/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/hex_secret-1/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/hex_secret-10/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/hex_secret-12/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/huggingface_token-0/.changes/1.33.9.json",
+"line": 17,
+"rule": "HuggingFace"
+},
+{
+"file": "pos/huggingface_token-1/codec-memcache/src/main/java/io/netty/handler/codec/memcache/binary/BinaryMemcacheObjectAggregator.java",
+"line": 26,
+"rule": "HuggingFace"
+},
+{
+"file": "pos/huggingface_token-10/config.toml",
+"line": 6,
+"rule": "HuggingFace"
+},
+{
+"file": "pos/huggingface_token-11/common/src/main/java/io/netty/util/concurrent/AbstractEventExecutorGroup.java",
+"line": 115,
+"rule": "HuggingFace"
+},
+{
+"file": "pos/huggingface_token-12/Examples/SpeechRecognition/SpeechRecognition/Assets.xcassets/AppIcon.appiconset/Contents.json",
+"line": 56,
+"rule": "HuggingFace"
+},
+{
+"file": "pos/huggingface_token-13/docs/pages/getting-started/providers/sailpoint.mdx",
+"line": 187,
+"rule": "HuggingFace"
+},
+{
+"file": "pos/huggingface_token-14/packages/jest-worker/package.json",
+"line": 24,
+"rule": "HuggingFace"
+},
+{
+"file": "pos/huggingface_token-15/.changes/1.17.64.json",
+"line": 5,
+"rule": "HuggingFace"
+},
+{
+"file": "pos/huggingface_token-16/docs/api/exposed-core/org.jetbrains.exposed.v1.exceptions/-duplicate-column-exception/-duplicate-column-exception.html",
+"line": 79,
+"rule": "HuggingFace"
+},
+{
+"file": "pos/huggingface_token-17/internal/plugin/metadata_legacy.go",
+"line": 105,
+"rule": "HuggingFace"
+},
+{
+"file": "pos/huggingface_token-18/spec/fixtures/crash-cases/browser-window-set-background-after-webcontents-destroyed/index.js",
+"line": 2,
+"rule": "HuggingFace"
+},
+{
+"file": "pos/huggingface_token-19/components/input/style/search.ts",
+"line": 51,
+"rule": "HuggingFace"
+},
+{
+"file": "pos/huggingface_token-2/crates/uv-configuration/src/normalized_requirements/coverage.rs",
+"line": 150,
+"rule": "HuggingFace"
+},
+{
+"file": "pos/huggingface_token-3/docs/tutorial/crash-reporting.md",
+"line": 323,
+"rule": "HuggingFace"
+},
+{
+"file": "pos/huggingface_token-4/testsuite/src/main/java/io/netty/testsuite/transport/socket/CompositeBufferGatheringWriteTest.java",
+"line": 40,
+"rule": "HuggingFace"
+},
+{
+"file": "pos/huggingface_token-5/.github/ISSUE_TEMPLATE/feature.yml",
+"line": 4,
+"rule": "HuggingFace"
+},
+{
+"file": "pos/huggingface_token-6/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/huggingface_token-6/src/main/resources/application.properties",
+"line": 4,
+"rule": "HuggingFace"
+},
+{
+"file": "pos/huggingface_token-7/scripts/release.sh",
+"line": 15,
+"rule": "HuggingFace"
+},
+{
+"file": "pos/huggingface_token-8/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/huggingface_token-8/src/main/resources/application.properties",
+"line": 4,
+"rule": "HuggingFace"
+},
+{
+"file": "pos/huggingface_token-9/config.toml",
+"line": 6,
+"rule": "HuggingFace"
+},
+{
+"file": "pos/jwt_token-0/lib/PhpParser/Node/Expr/BinaryOp/Concat.php",
+"line": 2,
+"rule": "JWT"
+},
+{
+"file": "pos/jwt_token-10/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/jwt_token-10/src/main/resources/application.properties",
+"line": 4,
+"rule": "JWT"
+},
+{
+"file": "pos/jwt_token-14/packages/jest-runtime/src/__tests__/test_root/mapped_dir/moduleInMapped.js",
+"line": 4,
+"rule": "JWT"
+},
+{
+"file": "pos/jwt_token-17/e2e/mock-names/with-mock-name-call-times-pass/index.js",
+"line": 1,
+"rule": "JWT"
+},
+{
+"file": "pos/jwt_token-19/lib/dialects/oracledb/schema/oracledb-columncompiler.js",
+"line": 46,
+"rule": "JWT"
+},
+{
+"file": "pos/jwt_token-7/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/jwt_token-8/docs/api/exposed-r2dbc/org.jetbrains.exposed.v1.r2dbc/-sized-collection/count.html",
+"line": 47,
+"rule": "JWT"
+},
+{
+"file": "pos/jwt_token-9/docs/api/exposed-core/org.jetbrains.exposed.v1.core.vendors/-data-type-provider/index.html",
+"line": 672,
+"rule": "JWT"
+},
+{
+"file": "pos/linear_api_key-0/codec-http/src/main/java/io/netty/handler/codec/http/cookie/CookieDecoder.java",
+"line": 8,
+"rule": "LinearAPI"
+},
+{
+"file": "pos/linear_api_key-1/packages/adapter-neon/src/index.ts",
+"line": 20,
+"rule": "LinearAPI"
+},
+{
+"file": "pos/linear_api_key-10/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/linear_api_key-10/src/main/resources/application.properties",
+"line": 4,
+"rule": "LinearAPI"
+},
+{
+"file": "pos/linear_api_key-11/packages/core/src/lib/utils/web.ts",
+"line": 122,
+"rule": "LinearAPI"
+},
+{
+"file": "pos/linear_api_key-12/config.toml",
+"line": 6,
+"rule": "LinearAPI"
+},
+{
+"file": "pos/linear_api_key-13/config.toml",
+"line": 6,
+"rule": "LinearAPI"
+},
+{
+"file": "pos/linear_api_key-14/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/linear_api_key-14/src/main/resources/application.properties",
+"line": 4,
+"rule": "LinearAPI"
+},
+{
+"file": "pos/linear_api_key-15/docs/d3-transition/modifying.md",
+"line": 30,
+"rule": "LinearAPI"
+},
+{
+"file": "pos/linear_api_key-16/crates/uv-settings/README.md",
+"line": 1,
+"rule": "LinearAPI"
+},
+{
+"file": "pos/linear_api_key-17/__performance_tests__/measure.mjs",
+"line": 17,
+"rule": "LinearAPI"
+},
+{
+"file": "pos/linear_api_key-18/.github/release-cluster/managed-cert.yaml",
+"line": 20,
+"rule": "LinearAPI"
+},
+{
+"file": "pos/linear_api_key-19/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/linear_api_key-19/src/main/resources/application.properties",
+"line": 4,
+"rule": "LinearAPI"
+},
+{
+"file": "pos/linear_api_key-2/docs/api/exposed-gradle-plugin/org.jetbrains.exposed.v1.gradle.plugin/-exposed-extension/index.html",
+"line": 64,
+"rule": "LinearAPI"
+},
+{
+"file": "pos/linear_api_key-3/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/linear_api_key-3/src/main/resources/application.properties",
+"line": 4,
+"rule": "LinearAPI"
+},
+{
+"file": "pos/linear_api_key-4/config.toml",
+"line": 6,
+"rule": "LinearAPI"
+},
+{
+"file": "pos/linear_api_key-5/config.toml",
+"line": 6,
+"rule": "LinearAPI"
+},
+{
+"file": "pos/linear_api_key-6/kubernetes-manifests/frontend.yaml",
+"line": 2,
+"rule": "LinearAPI"
+},
+{
+"file": "pos/linear_api_key-7/docs/d3-interpolate.md",
+"line": 41,
+"rule": "LinearAPI"
+},
+{
+"file": "pos/linear_api_key-8/backend/iclouddrive/api/drive_test.go",
+"line": 34,
+"rule": "LinearAPI"
+},
+{
+"file": "pos/linear_api_key-9/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/linear_api_key-9/src/main/resources/application.properties",
+"line": 4,
+"rule": "LinearAPI"
+},
+{
+"file": "pos/mailchimp_api_key-0/examples/chat/main.go",
+"line": 61,
+"rule": "Mailchimp"
+},
+{
+"file": "pos/mailchimp_api_key-1/test/fixtures/controller.line/borderDashOffset/scriptable.js",
+"line": 4,
+"rule": "Mailchimp"
+},
+{
+"file": "pos/mailchimp_api_key-10/components/checkbox/index.en-US.md",
+"line": 2,
+"rule": "Mailchimp"
+},
+{
+"file": "pos/mailchimp_api_key-11/vendor/github.com/mdlayher/socket/LICENSE.md",
+"line": 1,
+"rule": "Mailchimp"
+},
+{
+"file": "pos/mailchimp_api_key-12/e2e/require-main-isolate-modules/child.js",
+"line": 1,
+"rule": "Mailchimp"
+},
+{
+"file": "pos/mailchimp_api_key-13/e2e/fake-timers-legacy/use-legacy-fake-timers/package.json",
+"line": 1,
+"rule": "Mailchimp"
+},
+{
+"file": "pos/mailchimp_api_key-14/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-table/decimal.html",
+"line": 39,
+"rule": "Mailchimp"
+},
+{
+"file": "pos/mailchimp_api_key-15/microbench/src/main/java/io/netty/microbench/buffer/ByteBufBenchmark.java",
+"line": 86,
+"rule": "Mailchimp"
+},
+{
+"file": "pos/mailchimp_api_key-16/src/core/core.animator.js",
+"line": 26,
+"rule": "Mailchimp"
+},
+{
+"file": "pos/mailchimp_api_key-17/tap/electron/package.json",
+"line": 6,
+"rule": "Mailchimp"
+},
+{
+"file": "pos/mailchimp_api_key-18/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-sql-logger/index.html",
+"line": 104,
+"rule": "Mailchimp"
+},
+{
+"file": "pos/mailchimp_api_key-19/docs/index.md",
+"line": 114,
+"rule": "Mailchimp"
+},
+{
+"file": "pos/mailchimp_api_key-2/pkg/cmd/search_hub.go",
+"line": 89,
+"rule": "Mailchimp"
+},
+{
+"file": "pos/mailchimp_api_key-3/pgconn/errors_test.go",
+"line": 18,
+"rule": "Postgres"
+},
+{
+"file": "pos/mailchimp_api_key-3/pgconn/errors_test.go",
+"line": 19,
+"rule": "Postgres"
+},
+{
+"file": "pos/mailchimp_api_key-3/pgconn/errors_test.go",
+"line": 33,
+"rule": "Postgres"
+},
+{
+"file": "pos/mailchimp_api_key-3/pgconn/errors_test.go",
+"line": 34,
+"rule": "Postgres"
+},
+{
+"file": "pos/mailchimp_api_key-3/pgconn/errors_test.go",
+"line": 39,
+"rule": "Postgres"
+},
+{
+"file": "pos/mailchimp_api_key-3/pgconn/errors_test.go",
+"line": 49,
+"rule": "Postgres"
+},
+{
+"file": "pos/mailchimp_api_key-3/pgconn/errors_test.go",
+"line": 53,
+"rule": "Postgres"
+},
+{
+"file": "pos/mailchimp_api_key-3/pgconn/errors_test.go",
+"line": 54,
+"rule": "Postgres"
+},
+{
+"file": "pos/mailchimp_api_key-3/pgconn/errors_test.go",
+"line": 60,
+"rule": "Mailchimp"
+},
+{
+"file": "pos/mailchimp_api_key-3/pgconn/errors_test.go",
+"line": 64,
+"rule": "Postgres"
+},
+{
+"file": "pos/mailchimp_api_key-3/pgconn/errors_test.go",
+"line": 65,
+"rule": "Postgres"
+},
+{
+"file": "pos/mailchimp_api_key-4/batch.go",
+"line": 636,
+"rule": "Mailchimp"
+},
+{
+"file": "pos/mailchimp_api_key-5/docs/samples/scales/time-line.md",
+"line": 85,
+"rule": "Mailchimp"
+},
+{
+"file": "pos/mailchimp_api_key-6/vendor/github.com/containerd/continuity/fs/diff_windows.go",
+"line": 6,
+"rule": "Mailchimp"
+},
+{
+"file": "pos/mailchimp_api_key-7/e2e/resolve-conditions/__tests__/browser.test.mjs",
+"line": 13,
+"rule": "Mailchimp"
+},
+{
+"file": "pos/mailchimp_api_key-8/.github/ISSUE_TEMPLATE/bug.yml",
+"line": 79,
+"rule": "Mailchimp"
+},
+{
+"file": "pos/mailchimp_api_key-9/docs/samples/scriptable/radar.md",
+"line": 4,
+"rule": "Mailchimp"
+},
+{
+"file": "pos/mailgun_api_key-0/config.toml",
+"line": 6,
+"rule": "Mailgun"
+},
+{
+"file": "pos/mailgun_api_key-1/packages/adapter-mikro-orm/package.json",
+"line": 11,
+"rule": "Mailgun"
+},
+{
+"file": "pos/mailgun_api_key-10/src/Moq.Sdk/DefaultMockRuntime.cs",
+"line": 20,
+"rule": "Mailgun"
+},
+{
+"file": "pos/mailgun_api_key-11/spec/api-ipc-main.spec.ts",
+"line": 63,
+"rule": "Mailgun"
+},
+{
+"file": "pos/mailgun_api_key-12/crates/uv-python-interpreter/Cargo.toml",
+"line": 6,
+"rule": "Mailgun"
+},
+{
+"file": "pos/mailgun_api_key-13/config.toml",
+"line": 6,
+"rule": "Mailgun"
+},
+{
+"file": "pos/mailgun_api_key-14/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-auto-inc-column-type/delegate.html",
+"line": 87,
+"rule": "Mailgun"
+},
+{
+"file": "pos/mailgun_api_key-14/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-auto-inc-column-type/delegate.html",
+"line": 87,
+"rule": "Box"
+},
+{
+"file": "pos/mailgun_api_key-15/config.toml",
+"line": 6,
+"rule": "Mailgun"
+},
+{
+"file": "pos/mailgun_api_key-18/shell/browser/ui/tray_icon_win.cc",
+"line": 1,
+"rule": "Mailgun"
+},
+{
+"file": "pos/mailgun_api_key-2/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/mailgun_api_key-2/src/main/resources/application.properties",
+"line": 4,
+"rule": "Mailgun"
+},
+{
+"file": "pos/mailgun_api_key-3/components/calendar/locale/ta_IN.ts",
+"line": 3,
+"rule": "Mailgun"
+},
+{
+"file": "pos/mailgun_api_key-4/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/mailgun_api_key-4/src/main/resources/application.properties",
+"line": 4,
+"rule": "Mailgun"
+},
+{
+"file": "pos/mailgun_api_key-5/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/mailgun_api_key-5/src/main/resources/application.properties",
+"line": 4,
+"rule": "Mailgun"
+},
+{
+"file": "pos/mailgun_api_key-7/spec/fixtures/test.asar/repack.js",
+"line": 20,
+"rule": "Mailgun"
+},
+{
+"file": "pos/mailgun_api_key-9/vendor/github.com/containerd/containerd/api/runtime/bootstrap/v1/bootstrap.pb.go",
+"line": 91,
+"rule": "Mailgun"
+},
+{
+"file": "pos/mistral_api_key-11/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/mistral_api_key-17/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/mistral_api_key-18/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/mistral_api_key-4/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/mistral_api_key-5/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/new_relic_user_key-0/backend/storj/storj_unsupported.go",
+"line": 4,
+"rule": "NewRelicUserKey"
+},
+{
+"file": "pos/new_relic_user_key-1/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/new_relic_user_key-1/src/main/resources/application.properties",
+"line": 4,
+"rule": "NewRelicUserKey"
+},
+{
+"file": "pos/new_relic_user_key-10/vendor/github.com/opencontainers/image-spec/specs-go/v1/layout.go",
+"line": 13,
+"rule": "NewRelicUserKey"
+},
+{
+"file": "pos/new_relic_user_key-11/docs/comparison.md",
+"line": 18,
+"rule": "NewRelicUserKey"
+},
+{
+"file": "pos/new_relic_user_key-12/cmd/tree/tree.go",
+"line": 25,
+"rule": "NewRelicUserKey"
+},
+{
+"file": "pos/new_relic_user_key-13/spec/fixtures/pages/send-after-node.html",
+"line": 11,
+"rule": "NewRelicUserKey"
+},
+{
+"file": "pos/new_relic_user_key-14/config.toml",
+"line": 6,
+"rule": "NewRelicUserKey"
+},
+{
+"file": "pos/new_relic_user_key-15/docs/samples/area/line-stacked.md",
+"line": 65,
+"rule": "NewRelicUserKey"
+},
+{
+"file": "pos/new_relic_user_key-16/config.toml",
+"line": 6,
+"rule": "NewRelicUserKey"
+},
+{
+"file": "pos/new_relic_user_key-17/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/new_relic_user_key-17/src/main/resources/application.properties",
+"line": 4,
+"rule": "NewRelicUserKey"
+},
+{
+"file": "pos/new_relic_user_key-18/config.toml",
+"line": 6,
+"rule": "NewRelicUserKey"
+},
+{
+"file": "pos/new_relic_user_key-19/.github/workflows/main.yml",
+"line": 110,
+"rule": "NewRelicUserKey"
+},
+{
+"file": "pos/new_relic_user_key-2/apps/dev/express/api/index.js",
+"line": 1,
+"rule": "NewRelicUserKey"
+},
+{
+"file": "pos/new_relic_user_key-3/.changes/1.29.2.json",
+"line": 100,
+"rule": "NewRelicUserKey"
+},
+{
+"file": "pos/new_relic_user_key-4/config.toml",
+"line": 6,
+"rule": "NewRelicUserKey"
+},
+{
+"file": "pos/new_relic_user_key-5/test/unit/buffer_utils.test.ts",
+"line": 23,
+"rule": "NewRelicUserKey"
+},
+{
+"file": "pos/new_relic_user_key-6/e2e/run-programmatically/package.json",
+"line": 3,
+"rule": "NewRelicUserKey"
+},
+{
+"file": "pos/new_relic_user_key-7/test/fixtures/plugin.legend/legend-doughnut-top-end-mulitiline.json",
+"line": 6,
+"rule": "NewRelicUserKey"
+},
+{
+"file": "pos/new_relic_user_key-8/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/new_relic_user_key-8/src/main/resources/application.properties",
+"line": 4,
+"rule": "NewRelicUserKey"
+},
+{
+"file": "pos/new_relic_user_key-9/lib/PhpParser/Node/Stmt/TraitUseAdaptation.php",
+"line": 1,
+"rule": "NewRelicUserKey"
+},
+{
+"file": "pos/novel-29/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/novel-40/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/npm_access_token-0/e2e/config-utils/jest.callback.config.ts",
+"line": 22,
+"rule": "NpmToken"
+},
+{
+"file": "pos/npm_access_token-1/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/npm_access_token-1/src/main/resources/application.properties",
+"line": 4,
+"rule": "NpmToken"
+},
+{
+"file": "pos/npm_access_token-10/lib/faraday/app.rb",
+"line": 7,
+"rule": "NpmToken"
+},
+{
+"file": "pos/npm_access_token-11/config.toml",
+"line": 6,
+"rule": "NpmToken"
+},
+{
+"file": "pos/npm_access_token-12/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-table/-raw-table-option/index.html",
+"line": 6,
+"rule": "NpmToken"
+},
+{
+"file": "pos/npm_access_token-13/lib/PhpParser/Node/IntersectionType.php",
+"line": 19,
+"rule": "NpmToken"
+},
+{
+"file": "pos/npm_access_token-14/spec/ambient.d.ts",
+"line": 5,
+"rule": "NpmToken"
+},
+{
+"file": "pos/npm_access_token-15/lib/PhpParser/Lexer/TokenEmulator/KeywordEmulator.php",
+"line": 63,
+"rule": "NpmToken"
+},
+{
+"file": "pos/npm_access_token-16/docs/samples/tooltip/interactions.md",
+"line": 86,
+"rule": "NpmToken"
+},
+{
+"file": "pos/npm_access_token-17/config.toml",
+"line": 6,
+"rule": "NpmToken"
+},
+{
+"file": "pos/npm_access_token-18/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/npm_access_token-18/src/main/resources/application.properties",
+"line": 4,
+"rule": "NpmToken"
+},
+{
+"file": "pos/npm_access_token-19/docs/d3-contour.md",
+"line": 20,
+"rule": "NpmToken"
+},
+{
+"file": "pos/npm_access_token-2/docs/api/exposed-core/org.jetbrains.exposed.v1.core.statements/-statement-builder/delete-all.html",
+"line": 82,
+"rule": "NpmToken"
+},
+{
+"file": "pos/npm_access_token-3/vendor/github.com/containers/ocicrypt/gpgvault.go",
+"line": 24,
+"rule": "NpmToken"
+},
+{
+"file": "pos/npm_access_token-4/packages/next-auth/README.md",
+"line": 15,
+"rule": "NpmToken"
+},
+{
+"file": "pos/npm_access_token-5/config.toml",
+"line": 6,
+"rule": "NpmToken"
+},
+{
+"file": "pos/npm_access_token-6/codec-http3/src/main/java/io/netty/handler/codec/http3/Http3FrameValidationUtils.java",
+"line": 42,
+"rule": "NpmToken"
+},
+{
+"file": "pos/npm_access_token-7/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/npm_access_token-7/src/main/resources/application.properties",
+"line": 4,
+"rule": "NpmToken"
+},
+{
+"file": "pos/npm_access_token-8/packages/jest-each/package.json",
+"line": 35,
+"rule": "NpmToken"
+},
+{
+"file": "pos/npm_access_token-9/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/npm_access_token-9/src/main/resources/application.properties",
+"line": 4,
+"rule": "NpmToken"
+},
+{
+"file": "pos/openai_api_key-0/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/openai_api_key-0/src/main/resources/application.properties",
+"line": 4,
+"rule": "OpenAI"
+},
+{
+"file": "pos/openai_api_key-1/docs/layouts/404.html",
+"line": 2,
+"rule": "OpenAI"
+},
+{
+"file": "pos/openai_api_key-10/lib/liquid/document.rb",
+"line": 58,
+"rule": "OpenAI"
+},
+{
+"file": "pos/openai_api_key-11/src/frontend/templates/home.html",
+"line": 48,
+"rule": "OpenAI"
+},
+{
+"file": "pos/openai_api_key-12/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-table/binary.html",
+"line": 110,
+"rule": "OpenAI"
+},
+{
+"file": "pos/openai_api_key-13/config.toml",
+"line": 6,
+"rule": "OpenAI"
+},
+{
+"file": "pos/openai_api_key-14/transport-udt/src/main/java/io/netty/channel/udt/UdtChannelOption.java",
+"line": 38,
+"rule": "OpenAI"
+},
+{
+"file": "pos/openai_api_key-15/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/openai_api_key-15/src/main/resources/application.properties",
+"line": 4,
+"rule": "OpenAI"
+},
+{
+"file": "pos/openai_api_key-16/e2e/resolve-conditions/package.json",
+"line": 9,
+"rule": "OpenAI"
+},
+{
+"file": "pos/openai_api_key-17/api/runtime/sandbox/v1/sandbox_ttrpc.pb.go",
+"line": 151,
+"rule": "OpenAI"
+},
+{
+"file": "pos/openai_api_key-18/license/LICENSE.caliper.txt",
+"line": 54,
+"rule": "OpenAI"
+},
+{
+"file": "pos/openai_api_key-19/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/openai_api_key-19/src/main/resources/application.properties",
+"line": 4,
+"rule": "OpenAI"
+},
+{
+"file": "pos/openai_api_key-2/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/openai_api_key-2/src/main/resources/application.properties",
+"line": 4,
+"rule": "OpenAI"
+},
+{
+"file": "pos/openai_api_key-3/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/openai_api_key-3/src/main/resources/application.properties",
+"line": 4,
+"rule": "OpenAI"
+},
+{
+"file": "pos/openai_api_key-4/test/fixtures/plugin.legend/padding/2cols-with-padding.js",
+"line": 21,
+"rule": "OpenAI"
+},
+{
+"file": "pos/openai_api_key-5/config.toml",
+"line": 6,
+"rule": "OpenAI"
+},
+{
+"file": "pos/openai_api_key-6/crates/uv-fs/Cargo.toml",
+"line": 33,
+"rule": "OpenAI"
+},
+{
+"file": "pos/openai_api_key-7/config.toml",
+"line": 6,
+"rule": "OpenAI"
+},
+{
+"file": "pos/openai_api_key-8/config.toml",
+"line": 6,
+"rule": "OpenAI"
+},
+{
+"file": "pos/openai_api_key-9/kustomize/components/spanner/kustomization.yaml",
+"line": 28,
+"rule": "OpenAI"
+},
+{
+"file": "pos/passphrase-0/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/passphrase-12/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/passphrase-14/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/passphrase-17/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/passphrase-7/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/password_human-0/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/password_human-1/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/password_human-12/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/password_human-14/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/password_human-9/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/password_strong-2/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/password_strong-3/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/postmark_server_token-18/shell/browser/api/electron_api_in_app_purchase.h",
+"line": 29,
+"rule": "Postmark"
+},
+{
+"file": "pos/postmark_server_token-3/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/postmark_server_token-3/src/main/resources/application.properties",
+"line": 4,
+"rule": "Postmark"
+},
+{
+"file": "pos/pypi_upload_token-10/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/pypi_upload_token-13/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/pypi_upload_token-3/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/pypi_upload_token-8/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/razorpay_key_secret-4/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/razorpay_key_secret-5/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/replicate_api_token-0/crates/uv-distribution-types/src/any.rs",
+"line": 74,
+"rule": "Replicate"
+},
+{
+"file": "pos/replicate_api_token-1/kustomize/components/network-policies/network-policy-adservice.yaml",
+"line": 8,
+"rule": "Replicate"
+},
+{
+"file": "pos/replicate_api_token-10/config.toml",
+"line": 6,
+"rule": "Replicate"
+},
+{
+"file": "pos/replicate_api_token-11/components/color-picker/demo/base.md",
+"line": 8,
+"rule": "Replicate"
+},
+{
+"file": "pos/replicate_api_token-12/components/space/demo/component-token.tsx",
+"line": 1,
+"rule": "Replicate"
+},
+{
+"file": "pos/replicate_api_token-13/codec-classes-quic/src/main/java/io/netty/handler/codec/quic/BoringSSLHandshakeCompleteCallback.java",
+"line": 12,
+"rule": "Replicate"
+},
+{
+"file": "pos/replicate_api_token-14/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/replicate_api_token-14/src/main/resources/application.properties",
+"line": 4,
+"rule": "Replicate"
+},
+{
+"file": "pos/replicate_api_token-15/config.toml",
+"line": 6,
+"rule": "Replicate"
+},
+{
+"file": "pos/replicate_api_token-16/packages/core/src/lib/actions/callback/oauth/callback.ts",
+"line": 133,
+"rule": "Replicate"
+},
+{
+"file": "pos/replicate_api_token-17/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/replicate_api_token-17/src/main/resources/application.properties",
+"line": 4,
+"rule": "Replicate"
+},
+{
+"file": "pos/replicate_api_token-18/handler/src/main/java/io/netty/handler/ssl/SslContextOption.java",
+"line": 69,
+"rule": "Replicate"
+},
+{
+"file": "pos/replicate_api_token-19/docs/charts/bar.md",
+"line": 309,
+"rule": "Replicate"
+},
+{
+"file": "pos/replicate_api_token-2/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/replicate_api_token-2/src/main/resources/application.properties",
+"line": 4,
+"rule": "Replicate"
+},
+{
+"file": "pos/replicate_api_token-3/docs/migrating.md",
+"line": 3,
+"rule": "Replicate"
+},
+{
+"file": "pos/replicate_api_token-4/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/replicate_api_token-4/src/main/resources/application.properties",
+"line": 4,
+"rule": "Replicate"
+},
+{
+"file": "pos/replicate_api_token-5/lib/formatter/rawFormatter.js",
+"line": 7,
+"rule": "Replicate"
+},
+{
+"file": "pos/replicate_api_token-6/docs/d3-array/add.md",
+"line": 31,
+"rule": "Replicate"
+},
+{
+"file": "pos/replicate_api_token-7/e2e/__tests__/json.test.ts",
+"line": 16,
+"rule": "Replicate"
+},
+{
+"file": "pos/replicate_api_token-8/pkg/cmd/testdata/output/get-all-no-args.txt",
+"line": 3,
+"rule": "Replicate"
+},
+{
+"file": "pos/replicate_api_token-9/test/unit/query/formatter.js",
+"line": 45,
+"rule": "Replicate"
+},
+{
+"file": "pos/sendgrid_api_key-0/.changes/1.24.5.json",
+"line": 4,
+"rule": "SendGrid"
+},
+{
+"file": "pos/sendgrid_api_key-1/.dumi/hooks/useDark.ts",
+"line": 4,
+"rule": "SendGrid"
+},
+{
+"file": "pos/sendgrid_api_key-10/Examples/SyncUps/SyncUps/Assets.xcassets/Themes/yellow.colorset/Contents.json",
+"line": 38,
+"rule": "SendGrid"
+},
+{
+"file": "pos/sendgrid_api_key-11/example/src/main/java/io/netty/example/dns/tcp/TcpDnsClient.java",
+"line": 64,
+"rule": "SendGrid"
+},
+{
+"file": "pos/sendgrid_api_key-12/src/Moq.Package/Mock.Overloads.cs",
+"line": 20,
+"rule": "SendGrid"
+},
+{
+"file": "pos/sendgrid_api_key-13/config.toml",
+"line": 6,
+"rule": "SendGrid"
+},
+{
+"file": "pos/sendgrid_api_key-14/docs/api/structures/shared-texture-sync-token.md",
+"line": 4,
+"rule": "SendGrid"
+},
+{
+"file": "pos/sendgrid_api_key-15/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-column-with-transform/-column-with-transform.html",
+"line": 85,
+"rule": "SendGrid"
+},
+{
+"file": "pos/sendgrid_api_key-16/components/radio/demo/disabled.tsx",
+"line": 9,
+"rule": "SendGrid"
+},
+{
+"file": "pos/sendgrid_api_key-17/src/elements/element.arc.ts",
+"line": 160,
+"rule": "SendGrid"
+},
+{
+"file": "pos/sendgrid_api_key-18/src/types/basic.ts",
+"line": 5,
+"rule": "SendGrid"
+},
+{
+"file": "pos/sendgrid_api_key-19/docs/.vitepress/theme/gallery.data.js",
+"line": 14,
+"rule": "SendGrid"
+},
+{
+"file": "pos/sendgrid_api_key-2/config.toml",
+"line": 6,
+"rule": "SendGrid"
+},
+{
+"file": "pos/sendgrid_api_key-3/docs/api/exposed-r2dbc/org.jetbrains.exposed.v1.r2dbc/-lazy-sized-collection/limit.html",
+"line": 34,
+"rule": "SendGrid"
+},
+{
+"file": "pos/sendgrid_api_key-4/docs/adapters/net-http.md",
+"line": 24,
+"rule": "SendGrid"
+},
+{
+"file": "pos/sendgrid_api_key-5/config.toml",
+"line": 6,
+"rule": "SendGrid"
+},
+{
+"file": "pos/sendgrid_api_key-6/.changes/1.34.153.json",
+"line": 16,
+"rule": "SendGrid"
+},
+{
+"file": "pos/sendgrid_api_key-7/docs/content/commands/rclone_mkdir.md",
+"line": 20,
+"rule": "SendGrid"
+},
+{
+"file": "pos/sendgrid_api_key-8/shell/browser/api/electron_api_printing.cc",
+"line": 65,
+"rule": "SendGrid"
+},
+{
+"file": "pos/sendgrid_api_key-9/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/sendgrid_api_key-9/src/main/resources/application.properties",
+"line": 4,
+"rule": "SendGrid"
+},
+{
+"file": "pos/sentry_user_token-0/script/run-clang-format.py",
+"line": 198,
+"rule": "SentryToken"
+},
+{
+"file": "pos/sentry_user_token-1/codec-http/src/main/java/io/netty/handler/codec/http/websocketx/WebSocketServerHandshakeException.java",
+"line": 24,
+"rule": "SentryToken"
+},
+{
+"file": "pos/sentry_user_token-10/config.toml",
+"line": 6,
+"rule": "SentryToken"
+},
+{
+"file": "pos/sentry_user_token-11/config.toml",
+"line": 6,
+"rule": "SentryToken"
+},
+{
+"file": "pos/sentry_user_token-12/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/sentry_user_token-12/src/main/resources/application.properties",
+"line": 4,
+"rule": "SentryToken"
+},
+{
+"file": "pos/sentry_user_token-13/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/sentry_user_token-13/src/main/resources/application.properties",
+"line": 4,
+"rule": "SentryToken"
+},
+{
+"file": "pos/sentry_user_token-14/config.toml",
+"line": 6,
+"rule": "SentryToken"
+},
+{
+"file": "pos/sentry_user_token-15/packages/jest-resolve/src/ModuleNotFoundError.ts",
+"line": 32,
+"rule": "SentryToken"
+},
+{
+"file": "pos/sentry_user_token-16/docs/pages/getting-started/adapters/prisma.mdx",
+"line": 397,
+"rule": "SentryToken"
+},
+{
+"file": "pos/sentry_user_token-17/docs/api/exposed-jdbc/org.jetbrains.exposed.v1.jdbc.vendors/-postgre-s-q-l-dialect-metadata/index.html",
+"line": 130,
+"rule": "SentryToken"
+},
+{
+"file": "pos/sentry_user_token-18/src/index.ts",
+"line": 3,
+"rule": "SentryToken"
+},
+{
+"file": "pos/sentry_user_token-19/config.toml",
+"line": 6,
+"rule": "SentryToken"
+},
+{
+"file": "pos/sentry_user_token-2/Examples/TicTacToe/README.md",
+"line": 23,
+"rule": "SentryToken"
+},
+{
+"file": "pos/sentry_user_token-3/.changes/1.28.42.json",
+"line": 17,
+"rule": "SentryToken"
+},
+{
+"file": "pos/sentry_user_token-4/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/sentry_user_token-4/src/main/resources/application.properties",
+"line": 4,
+"rule": "SentryToken"
+},
+{
+"file": "pos/sentry_user_token-5/apps/dev/nextjs/app/auth/[...nextauth]/route.ts",
+"line": 6,
+"rule": "SentryToken"
+},
+{
+"file": "pos/sentry_user_token-6/docs/api/exposed-money/org.jetbrains.exposed.v1.money/-composite-money-column.html",
+"line": 63,
+"rule": "SentryToken"
+},
+{
+"file": "pos/sentry_user_token-7/.github/terraform/versions.tf",
+"line": 15,
+"rule": "SentryToken"
+},
+{
+"file": "pos/sentry_user_token-8/shell/browser/preload_script.cc",
+"line": 76,
+"rule": "SentryToken"
+},
+{
+"file": "pos/sentry_user_token-9/internal/plugin/installer/plugin_structure.go",
+"line": 4,
+"rule": "SentryToken"
+},
+{
+"file": "pos/shopify_access_token-12/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/slack_app_token-11/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/slack_app_token-16/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/slack_app_token-5/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/slack_app_token-8/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/slack_bot_token-0/Sources/ComposableArchitecture/Documentation.docc/Extensions/State.md",
+"line": 4,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_bot_token-1/components/calendar/locale/mn_MN.ts",
+"line": 2,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_bot_token-10/docs/jwk/embedded/README.md",
+"line": 5,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_bot_token-11/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/slack_bot_token-11/src/main/resources/application.properties",
+"line": 4,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_bot_token-12/codec-protobuf/src/main/java/io/netty/handler/codec/protobuf/ProtobufVarint32FrameDecoder.java",
+"line": 173,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_bot_token-13/common/src/main/java/io/netty/util/internal/shaded/org/jctools/counters/DoNotRemove.java",
+"line": 20,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_bot_token-14/config.toml",
+"line": 6,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_bot_token-15/src/Whoops/Resources/views/frames_description.html.php",
+"line": 2,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_bot_token-16/src/checkoutservice/genproto/demo_grpc.pb.go",
+"line": 122,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_bot_token-17/lib/PhpParser/ErrorHandler/Throwing.php",
+"line": 9,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_bot_token-18/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/slack_bot_token-18/src/main/resources/application.properties",
+"line": 4,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_bot_token-19/pgtype/interval_test.go",
+"line": 85,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_bot_token-2/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/slack_bot_token-2/src/main/resources/application.properties",
+"line": 4,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_bot_token-3/crates/uv-configuration/src/dependency_groups.rs",
+"line": 189,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_bot_token-4/config.toml",
+"line": 6,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_bot_token-5/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/slack_bot_token-5/src/main/resources/application.properties",
+"line": 4,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_bot_token-6/.vscode/settings.json",
+"line": 8,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_bot_token-7/.changes/1.12.38.json",
+"line": 9,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_bot_token-8/config.toml",
+"line": 6,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_bot_token-8/config.toml",
+"line": 7,
+"rule": "NpmToken"
+},
+{
+"file": "pos/slack_bot_token-9/docs/api/exposed-core/org.jetbrains.exposed.v1.core/-value-case-when/expressions.html",
+"line": 34,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_user_token-0/apps/examples/solid-start/src/components/NavBar/index.ts",
+"line": 2,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_user_token-1/docs/jws/general/sign/README.md",
+"line": 15,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_user_token-10/docs/api/exposed-core/org.jetbrains.exposed.v1.core/greater-sub-query.html",
+"line": 21,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_user_token-11/lib/http/templates/index.json",
+"line": 7,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_user_token-12/.changes/1.16.3.json",
+"line": 14,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_user_token-13/e2e/module-name-mapper-correct-mock-absolute-path/index.js",
+"line": 8,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_user_token-14/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/slack_user_token-14/src/main/resources/application.properties",
+"line": 4,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_user_token-15/shell/browser/file_select_helper.cc",
+"line": 207,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_user_token-16/codec-smtp/src/main/java/io/netty/handler/codec/smtp/package-info.java",
+"line": 1,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_user_token-17/.github/ISSUE_TEMPLATE/config.yml",
+"line": 9,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_user_token-18/internal/chart/v3/util/testdata/three-level-dependent-chart/umbrella/charts/app4/Chart.yaml",
+"line": 3,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_user_token-19/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/slack_user_token-19/src/main/resources/application.properties",
+"line": 4,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_user_token-2/transport/src/main/java/io/netty/channel/SimpleChannelInboundHandler.java",
+"line": 106,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_user_token-3/e2e/test-retries/__tests__/entireDescribeFailureBoundaries.test.js",
+"line": 54,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_user_token-4/src/jwk/embedded.ts",
+"line": 86,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_user_token-5/scripts/stress-test/docker-compose.yml",
+"line": 15,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_user_token-6/docs/layouts/404.html",
+"line": 2,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_user_token-7/src/Moq.Tests/DelegateMocksTests.cs",
+"line": 115,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_user_token-8/docs/api/exposed-core/org.jetbrains.exposed.v1.core/minus.html",
+"line": 108,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_user_token-9/backend/compress/compress.go",
+"line": 1501,
+"rule": "Slack"
+},
+{
+"file": "pos/slack_webhook_url-0/codec-http/src/main/java/io/netty/handler/codec/http/HttpMethod.java",
+"line": 88,
+"rule": "SlackWebhook"
+},
+{
+"file": "pos/slack_webhook_url-1/vendor/github.com/docker/go-units/size.go",
+"line": 43,
+"rule": "SlackWebhook"
+},
+{
+"file": "pos/slack_webhook_url-10/.changes/1.39.5.json",
+"line": 36,
+"rule": "SlackWebhook"
+},
+{
+"file": "pos/slack_webhook_url-11/.changes/1.34.137.json",
+"line": 22,
+"rule": "SlackWebhook"
+},
+{
+"file": "pos/slack_webhook_url-12/pgtype/lseg.go",
+"line": 144,
+"rule": "SlackWebhook"
+},
+{
+"file": "pos/slack_webhook_url-13/performance/shopify/paginate.rb",
+"line": 70,
+"rule": "SlackWebhook"
+},
+{
+"file": "pos/slack_webhook_url-14/cmd/bisync/testdata/test_equal_skipped/modfiles/file7.txt",
+"line": 1,
+"rule": "SlackWebhook"
+},
+{
+"file": "pos/slack_webhook_url-15/vfs/vfscache/cache.go",
+"line": 657,
+"rule": "SlackWebhook"
+},
+{
+"file": "pos/slack_webhook_url-16/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/slack_webhook_url-16/src/main/resources/application.properties",
+"line": 4,
+"rule": "SlackWebhook"
+},
+{
+"file": "pos/slack_webhook_url-17/crates/uv-cache-info/src/lib.rs",
+"line": 3,
+"rule": "SlackWebhook"
+},
+{
+"file": "pos/slack_webhook_url-18/spec/faraday/error_spec.rb",
+"line": 115,
+"rule": "SlackWebhook"
+},
+{
+"file": "pos/slack_webhook_url-19/docs/api/exposed-r2dbc/org.jetbrains.exposed.v1.r2dbc/insert-returning.html",
+"line": 21,
+"rule": "SlackWebhook"
+},
+{
+"file": "pos/slack_webhook_url-2/kustomize/base/checkoutservice.yaml",
+"line": 73,
+"rule": "SlackWebhook"
+},
+{
+"file": "pos/slack_webhook_url-3/docs/api/exposed-kotlin-datetime/org.jetbrains.exposed.v1.datetime/month.html",
+"line": 35,
+"rule": "SlackWebhook"
+},
+{
+"file": "pos/slack_webhook_url-4/components/radio/demo/wireframe.md",
+"line": 5,
+"rule": "SlackWebhook"
+},
+{
+"file": "pos/slack_webhook_url-5/config.toml",
+"line": 6,
+"rule": "SlackWebhook"
+},
+{
+"file": "pos/slack_webhook_url-6/config.toml",
+"line": 6,
+"rule": "SlackWebhook"
+},
+{
+"file": "pos/slack_webhook_url-7/.changes/1.20.51.json",
+"line": 14,
+"rule": "SlackWebhook"
+},
+{
+"file": "pos/slack_webhook_url-8/components/_util/index.zh-CN.md",
+"line": 38,
+"rule": "SlackWebhook"
+},
+{
+"file": "pos/slack_webhook_url-9/internal/sqlscanner/sqlscanner.go",
+"line": 4,
+"rule": "SlackWebhook"
+},
+{
+"file": "pos/square_access_token-13/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/square_access_token-16/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/square_access_token-8/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/square_oauth_secret-11/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/square_oauth_secret-13/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/square_oauth_secret-15/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/square_oauth_secret-7/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/stripe_secret_key-0/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/stripe_secret_key-1/packages/core/src/providers/webauthn.ts",
+"line": 20,
+"rule": "Stripe"
+},
+{
+"file": "pos/stripe_secret_key-12/typecheck/user_check/valid/errors.rb",
+"line": 2,
+"rule": "Stripe"
+},
+{
+"file": "pos/stripe_secret_key-13/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/stripe_secret_key-13/src/main/resources/application.properties",
+"line": 4,
+"rule": "Stripe"
+},
+{
+"file": "pos/stripe_secret_key-15/components/cascader/demo/render-panel.tsx",
+"line": 10,
+"rule": "Stripe"
+},
+{
+"file": "pos/stripe_secret_key-16/Examples/SyncUps/README.md",
+"line": 60,
+"rule": "Stripe"
+},
+{
+"file": "pos/stripe_secret_key-17/kustomize/components/shopping-assistant/scripts/1_deploy_alloydb_infra.sh",
+"line": 15,
+"rule": "Stripe"
+},
+{
+"file": "pos/stripe_secret_key-2/docs/MoqSdk.md",
+"line": 66,
+"rule": "Stripe"
+},
+{
+"file": "pos/stripe_secret_key-3/.github/workflows/changelog.yml",
+"line": 15,
+"rule": "Stripe"
+},
+{
+"file": "pos/stripe_secret_key-6/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/stripe_secret_key-6/src/main/resources/application.properties",
+"line": 4,
+"rule": "Stripe"
+},
+{
+"file": "pos/stripe_secret_key-7/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/stripe_secret_key-7/src/main/resources/application.properties",
+"line": 4,
+"rule": "Stripe"
+},
+{
+"file": "pos/stripe_secret_key-8/jfr-stub/src/main/java/jdk/jfr/Label.java",
+"line": 5,
+"rule": "Stripe"
+},
+{
+"file": "pos/stripe_secret_key-9/docs/components/ColorSwatches.vue",
+"line": 25,
+"rule": "Stripe"
+},
+{
+"file": "pos/stripe_webhook_secret-18/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/stripe_webhook_secret-19/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/stripe_webhook_secret-6/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/stripe_webhook_secret-7/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/stripe_webhook_secret-9/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/telegram_bot_token-1/.changes/1.28.62.json",
+"line": 26,
+"rule": "TelegramBotToken"
+},
+{
+"file": "pos/telegram_bot_token-10/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/telegram_bot_token-11/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/telegram_bot_token-16/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/telegram_bot_token-18/lib/bucket/bucket.go",
+"line": 141,
+"rule": "TelegramBotToken"
+},
+{
+"file": "pos/telegram_bot_token-2/tap/pem.ts",
+"line": 90,
+"rule": "TelegramBotToken"
+},
+{
+"file": "pos/telegram_bot_token-4/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/telegram_bot_token-9/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/terraform_cloud_token-0/docs/scripts/utils.js",
+"line": 132,
+"rule": "TerraformCloudPersonalToken"
+},
+{
+"file": "pos/terraform_cloud_token-1/docs/pages/getting-started/adapters/neon.mdx",
+"line": 148,
+"rule": "TerraformCloudPersonalToken"
+},
+{
+"file": "pos/terraform_cloud_token-10/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/terraform_cloud_token-10/src/main/resources/application.properties",
+"line": 4,
+"rule": "TerraformCloudPersonalToken"
+},
+{
+"file": "pos/terraform_cloud_token-11/src/Moq.Sdk/StaticMockFactory.cs",
+"line": 15,
+"rule": "TerraformCloudPersonalToken"
+},
+{
+"file": "pos/terraform_cloud_token-12/e2e/create-process-object/setup.js",
+"line": 9,
+"rule": "TerraformCloudPersonalToken"
+},
+{
+"file": "pos/terraform_cloud_token-13/spec/fixtures/esm/exit.mjs",
+"line": 2,
+"rule": "TerraformCloudPersonalToken"
+},
+{
+"file": "pos/terraform_cloud_token-14/internal/chart/v3/util/testdata/dependent-chart-helmignore/values.yaml",
+"line": 9,
+"rule": "TerraformCloudPersonalToken"
+},
+{
+"file": "pos/terraform_cloud_token-15/.changes/1.35.90.json",
+"line": 2,
+"rule": "TerraformCloudPersonalToken"
+},
+{
+"file": "pos/terraform_cloud_token-16/config.toml",
+"line": 6,
+"rule": "TerraformCloudPersonalToken"
+},
+{
+"file": "pos/terraform_cloud_token-17/docs/jwks/remote/interfaces/ExportedJWKSCache.md",
+"line": 11,
+"rule": "TerraformCloudPersonalToken"
+},
+{
+"file": "pos/terraform_cloud_token-18/config.toml",
+"line": 6,
+"rule": "TerraformCloudPersonalToken"
+},
+{
+"file": "pos/terraform_cloud_token-19/test/unit/template_unit_test.rb",
+"line": 31,
+"rule": "TerraformCloudPersonalToken"
+},
+{
+"file": "pos/terraform_cloud_token-2/config.toml",
+"line": 6,
+"rule": "TerraformCloudPersonalToken"
+},
+{
+"file": "pos/terraform_cloud_token-3/docs/api/exposed-dao-r2dbc/org.jetbrains.exposed.v1.dao.r2dbc/-entity-change/entity-class.html",
+"line": 74,
+"rule": "TerraformCloudPersonalToken"
+},
+{
+"file": "pos/terraform_cloud_token-4/packages/jest-matcher-utils/README.md",
+"line": 8,
+"rule": "TerraformCloudPersonalToken"
+},
+{
+"file": "pos/terraform_cloud_token-5/docs/pages/getting-started/providers/discord.mdx",
+"line": 7,
+"rule": "TerraformCloudPersonalToken"
+},
+{
+"file": "pos/terraform_cloud_token-6/lib/execution/internal/ensure-connection-callback.js",
+"line": 3,
+"rule": "TerraformCloudPersonalToken"
+},
+{
+"file": "pos/terraform_cloud_token-7/vendor/github.com/Microsoft/hcsshim/internal/cni/doc.go",
+"line": 1,
+"rule": "TerraformCloudPersonalToken"
+},
+{
+"file": "pos/terraform_cloud_token-8/docs/src/blog/page/[page].paths.ts",
+"line": 31,
+"rule": "TerraformCloudPersonalToken"
+},
+{
+"file": "pos/terraform_cloud_token-9/src/Moq.CompiledProxy.UnitTests/Scenarios/Readme.txt",
+"line": 7,
+"rule": "TerraformCloudPersonalToken"
+},
+{
+"file": "pos/twilio_api_key-0/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/twilio_api_key-3/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/twilio_api_key-9/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/twilio_auth_token-13/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/twilio_auth_token-17/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/twilio_auth_token-18/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/twilio_auth_token-19/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/twilio_auth_token-4/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+},
+{
+"file": "pos/twilio_auth_token-7/src/main/resources/application.properties",
+"line": 2,
+"rule": "JDBC"
+}
+]
