@@ -65,6 +65,10 @@ Another 600 test credentials have formats of vendors that were invented for the 
 *   **Passwords.** Random passwords are found 91% of the time, human-style ones, passphrases and Django
     secret keys 95%.
 *   **Bare hex keys.** A secret of hex digits looks like a checksum. 90% are found.
+*   **Two gaps in what is proposed to the model**, found in review after training and left for the next model,
+    because it has to be trained on the same proposals: a token behind a lower-case `authorization: bearer`,
+    and a value in an unquoted query string such as `?a=1&api_key=…`, which is reported together with the
+    parameter before it.
 *   **A model that has never seen passwords finds 33% of them.** The generic family has no shape to
     recognise, so it has to be in the training data. AWS (74%), messaging (82%) and chat (89%) also depend
     on their own examples.

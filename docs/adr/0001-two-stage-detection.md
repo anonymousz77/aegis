@@ -21,7 +21,9 @@ stage-2 and must decide how much authority it gets.
     note for the reader.
 *   **A password inside a URL (`://user:password@`) is the exception.** That rule recognises a place,
     not a format: `postgres://app:app@localhost` matches it as well as a production login. The
-    password is a generic candidate, and the finding is reported if the model says so. It stands on
+    password is a generic candidate, and it raises a warning only if the model says so. A password the
+    model does not believe in, such as `Welcome1`, is still listed with low severity when it goes to a
+    real server: not for a local or example host, a word from a manual, or a test file. The rule stands on
     its own only where the model gave no score.
 *   If the user switches stage-2 off, the stage-1 entropy gate decides on generic candidates.
 *   If the model should be there and cannot be used, nothing decides in its place. The CLI stops with
