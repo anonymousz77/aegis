@@ -14,6 +14,10 @@ concurrency:
   # Superseded pull-request runs are cancelled; every commit on main keeps its own run.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  # ONNX Runtime's installer would download a CUDA package of hundreds of megabytes that Aegis does not use.
+  ONNXRUNTIME_NODE_INSTALL: skip
+
 jobs:
   history:
     name: No secrets in any commit

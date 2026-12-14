@@ -14,6 +14,9 @@ npm ci
 npm run build
 ```
 
+On Linux x64, set `ONNXRUNTIME_NODE_INSTALL=skip` before `npm ci`. Otherwise the installer of ONNX Runtime downloads a
+large CUDA package that Aegis does not use.
+
 Open the folder in VS Code and press `F5` for a second window that runs the extension.
 
 ## Where things are
