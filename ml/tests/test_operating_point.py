@@ -13,7 +13,7 @@ from aegis_ml.metrics import (
     threshold_for_file_budget,
     threshold_for_new_repos,
 )
-from aegis_ml.models import ambiguous_negatives, bare_hash_positives, training_weights
+from aegis_ml.models import ambiguous_negatives, bare_hash_positives, stopping_weights, train_lgbm, training_weights
 
 
 def test_budget_threshold_allows_exactly_the_budgeted_files() -> None:
@@ -101,6 +101,30 @@ def test_random_literals_named_like_credentials_are_ambiguous() -> None:
         ]
     )
     assert ambiguous_negatives(df, NAMES).tolist() == [True, *[False] * 6]
+
+
+def test_hard_coded_keys_do_not_decide_when_to_stop() -> None:
+    df = frame([base(ident_credential_tail=1), *[base(path="b.json") for _ in range(4)], base(label=1)])
+    assert stopping_weights(df, NAMES).tolist() == [0.0, 0.5, 0.5, 0.5, 0.5, 1.0]
+
+
+def test_training_goes_on_although_a_few_labels_are_wrong() -> None:
+    rng = np.random.default_rng(0)
+
+    def rows(n: int) -> tuple[np.ndarray, np.ndarray]:
+        y = rng.integers(0, 2, n)
+        return (rng.normal(size=(n, 4)) + 1.5 * y[:, None]).astype(np.float32), y
+
+    X, y = rows(4000)
+    Xv, yv = rows(2000)
+    wrong = np.flatnonzero((yv == 1) & (Xv.sum(axis=1) > 9))[:60]
+    yv[wrong] = 0
+    wv = np.ones(len(yv))
+    trees = [0, 0]
+    for i in range(2):
+        trees[i] = train_lgbm(X, y, np.ones(len(y)), Xv, yv, wv, 7).booster_.num_trees()
+        wv[wrong] = 0.0
+    assert trees[1] > trees[0]
 
 
 def test_a_secret_that_looks_like_a_checksum_counts_less_unless_something_calls_it_a_credential(

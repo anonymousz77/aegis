@@ -40,7 +40,9 @@ def train_hgb(X: np.ndarray, y: np.ndarray, w: np.ndarray, seed: int) -> HistGra
     return model.fit(X, y, sample_weight=w)
 
 
-def train_lgbm(X: np.ndarray, y: np.ndarray, w: np.ndarray, Xv: np.ndarray, yv: np.ndarray, seed: int) -> Any:
+def train_lgbm(
+    X: np.ndarray, y: np.ndarray, w: np.ndarray, Xv: np.ndarray, yv: np.ndarray, wv: np.ndarray, seed: int
+) -> Any:
     import lightgbm as lgb
 
     model = lgb.LGBMClassifier(
@@ -62,6 +64,7 @@ def train_lgbm(X: np.ndarray, y: np.ndarray, w: np.ndarray, Xv: np.ndarray, yv: 
         sample_weight=w,
         eval_X=(Xv,),
         eval_y=(yv,),
+        eval_sample_weight=[wv],
         eval_metric="binary_logloss",
         callbacks=[lgb.early_stopping(80, verbose=False)],
     )
@@ -91,6 +94,15 @@ def training_weights(df: pd.DataFrame, names: list[str]) -> np.ndarray:
     out: np.ndarray = np.where(df["label"].to_numpy() == 1, 1.0, look_alike_weights(df, names))
     if BARE_HASH_WEIGHT != 1:
         out[bare_hash_positives(df, names)] = BARE_HASH_WEIGHT
+    return out
+
+
+def stopping_weights(df: pd.DataFrame, names: list[str]) -> np.ndarray:
+    """Weights of the validation rows that decide when to stop adding trees: those of training, and
+    none for `ambiguous_negatives`. A few hard-coded keys that count as harmless otherwise punish
+    every model that is sure of itself, and training stops long before it has learned the rest."""
+    out = training_weights(df, names)
+    out[ambiguous_negatives(df, names)] = 0.0
     return out
 
 
@@ -166,6 +178,7 @@ def fit_calibrated(
     w: np.ndarray,
     Xv: np.ndarray,
     yv: np.ndarray,
+    wv: np.ndarray,
     val_files: np.ndarray,
     val_repos: np.ndarray,
     files_per_repo: pd.Series,
@@ -173,10 +186,11 @@ def fit_calibrated(
     columns: list[str],
 ) -> Calibrated:
     """Train, calibrate on validation and set both thresholds from the false-alarm
-    budgets on clean validation files. `val_files` holds a file id per row, or
+    budgets on clean validation files. `wv` weighs the validation rows for the
+    decision when to stop, nothing else. `val_files` holds a file id per row, or
     -1 for negatives that do not come from a clean file (ignored for positives),
     `val_repos` the repository."""
-    model = train_hgb(X, y, w, seed) if kind == "hgb" else train_lgbm(X, y, w, Xv, yv, seed)
+    model = train_hgb(X, y, w, seed) if kind == "hgb" else train_lgbm(X, y, w, Xv, yv, wv, seed)
     raw_v = np.asarray(model.predict_proba(Xv)[:, 1], dtype=np.float64)
     cal = fit_calibrator(raw_v, yv)
     neg = (yv == 0) & (val_files >= 0)
