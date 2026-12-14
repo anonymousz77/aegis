@@ -1,30 +1,159 @@
 # Aegis
 
-**Privacy-first secret detection and semantic code search — 100% on-device.**
+Aegis finds leaked credentials in your code and searches your code by meaning. Everything runs on
+your own machine, in VS Code, in the terminal and in CI.
 
-No source code, no snippet, no telemetry payload of code content ever leaves your machine.
+[![CI](https://github.com/anonymousz77/aegis/actions/workflows/ci.yml/badge.svg)](https://github.com/anonymousz77/aegis/actions/workflows/ci.yml)
+[Website and browser demo](https://aegis-secretscan.vercel.app) ·
+[Documentation](https://aegis-secretscan.vercel.app/docs/install) ·
+[Results](docs/results) ·
+[Design](docs/DESIGN.md)
 
-## Features
+![Aegis in VS Code: findings, the quick fix, and a search by meaning](docs/media/aegis.gif)
 
-- **ML-based secret & credential leak detection** — two-stage detector (high-recall rules + entropy, then ML precision classifier) that catches novel formats and slashes false positives
-- **Semantic code search** — describe what you want in natural language; Aegis finds it across your workspace using on-device embeddings and a local vector index
-- **100% local** — all inference, indexing, and search runs on-device; the only permitted network call is a one-time, checksum-verified model download
+*   **Finds keys that no rule knows.** Vendor rules and an entropy check propose strings, then a
+    small local model decides. It looks at the string and the code around it, so a commit hash or an
+    ID stays quiet and a key of an unknown vendor does not.
+*   **Finds code by description.** Ask for "retry with growing delays" and get the function. Functions and
+    classes of 11 languages are indexed as units; keyword and meaning search are combined.
+*   **Sends nothing.** A network guard blocks every request except one pinned, verified model
+    download for search, after you agree to it. **Aegis: Verify Offline Mode** shows the count. The
+    model can also come from a folder, for computers without internet access.
+*   **Hides nothing.** Every report says how many files were skipped or checked less closely. A
+    damaged model stops the scan instead of weakening it.
 
-## Requirements
+## Quickstart
 
-VS Code 1.85.0 or later.
+**VS Code.** Download the package for your system from the
+[latest release](https://github.com/anonymousz77/aegis/releases/latest) and install it:
+
+```bash
+code --install-extension aegis-linux-x64-1.0.0.vsix   # or win32-x64, darwin-arm64, darwin-x64, linux-arm64
+```
+
+Open a folder. Findings appear as you type, in the editor and under *Problems*. For search, open the
+Aegis view in the sidebar.
+
+**Terminal.** Needs Node.js 18.18 or later:
+
+```bash
+npm install -g https://github.com/anonymousz77/aegis/releases/latest/download/aegis-secretscan.tgz
+aegis scan .                 # the files of a folder
+aegis scan --history         # everything ever committed
+aegis hook install           # check staged changes before every commit
+```
+
+**GitHub Actions.** Findings show up under *Security › Code scanning*:
+
+```yaml
+permissions: { contents: read, security-events: write }
+steps:
+  - uses: actions/checkout@v4
+  - uses: anonymousz77/aegis@v1.0.0
+```
+
+## How it works
+
+```mermaid
+flowchart LR
+  code[Changed file] --> rules[Vendor rules]
+  code --> entropy[Entropy and context]
+  rules -->|always reported| finding[Finding]
+  entropy -->|candidates| features[79 features]
+  features --> model[Boosted trees, ONNX]
+  model -->|above the threshold| finding
+  model -->|below| quiet[Not reported]
+  finding --> uses[Editor, terminal, SARIF]
+
+  files[Workspace] --> chunks[Functions and classes, tree-sitter]
+  chunks --> embed[MiniLM int8, worker pool]
+  chunks --> bm25[BM25]
+  embed --> hnsw[HNSW index]
+  hnsw --> fuse[Rank fusion]
+  bm25 --> fuse
+  fuse --> results[Search results]
+```
+
+[docs/DESIGN.md](docs/DESIGN.md) describes the architecture and [docs/adr](docs/adr) records the
+decisions and what was rejected.
+
+## Results
+
+Every number links to the files it comes from.
+
+**Credentials.** 27 open-source repositories the model never saw, and 8,581 generated credentials placed into
+their files. Scored once ([all figures and weak spots](docs/results/stage2)):
+
+| | Rules and entropy | With the model | Target |
+|---|---:|---:|---:|
+| Credentials found | 73.6% | **99.1%** | 95% |
+| Clean files with a false alarm, per 1,000 | 311 | **3.95** | 5 |
+| Clean files with a high-severity false alarm, per 1,000 | – | **0.92** | 1 |
+
+**Other scanners** on the same 1,450 generated credentials and 2,044 real files, with their default rules and
+without online checks ([raw findings](docs/results/benchmark)):
+
+| | Found | Found, invented vendors | Clean files with a false alarm, per 1,000 |
+|---|---:|---:|---:|
+| **Aegis** | **99.4%** | **100%** | 4.9 |
+| gitleaks 8.30.1 | 61.9% | 44% | **3.4** |
+| TruffleHog 3.100.1 | 39.4% | 0% | 3.9 |
+| detect-secrets 1.5.0 | 61.7% | 42% | 24.0 |
+
+The credentials come from the same generator as the training data, which favours Aegis.
+
+**Search.** 3,000 test questions from CodeSearchNet in six languages ([details](docs/results/search)):
+
+| | MRR@10 | In the first ten |
+|---|---:|---:|
+| Keywords only | 0.606 | 79.9% |
+| Meaning only | 0.520 | 70.5% |
+| **Both, as shipped** | **0.653** | **84.8%** |
+
+**Speed**, on a GitHub runner with four threads ([scan](docs/results/perf/scan.json), [search](docs/results/search)):
+
+| | Measured | Budget |
+|---|---:|---:|
+| Scan on save, 300 to 500 lines, p95 | 3.9 ms | 50 ms |
+| Workspace scan with the model, one thread | 569 files/s | – |
+| Search in 100,000 blocks of code, p95 | 129 ms | 150 ms |
+| First index of 10,000 files | **8 to 12 min, missed** | 5 min |
+
+## Limitations
+
+*   **Recall on real leaks is not measured.** The credentials in the tests are generated; real ones are messier, so
+    expect fewer to be found.
+*   **Kinds of credentials the model was never trained on** are found 86% of the time on average, and
+    passwords only 33% if passwords are left out of training. The target was 90%.
+*   **One credential in five gets medium instead of high severity.** The hook, the command line and the action stop at
+    medium for that reason.
+*   **Some hashes and IDs raise a false alarm** when their name says nothing, such as a commit hash in a variable
+    called `release`. The picture above shows one: the merchant ID on line 8.
+*   **Aegis does not check whether a key still works.** That would need the network.
+*   **The first search index takes a while**, and search covers 100,000 blocks of code per folder by default, about 7,000
+    files. Secrets are blanked before indexing, as far as Aegis recognises them.
+*   **Intel Macs** run the search model on WebAssembly, because ONNX Runtime has no native build for them.
+
+## Roadmap
+
+*   Lower-case `bearer` headers and unquoted query strings, which the next model has to be trained with.
+*   A benchmark on labelled real-world leaks next to the generated ones.
+*   Native search speed on Intel Macs, where ONNX Runtime has no build and Aegis uses WebAssembly.
 
 ## Development
 
 ```bash
-npm install
-npm run build      # compile via esbuild → out/extension.js
-npm run typecheck  # tsc --noEmit
-npm run lint       # ESLint
-npm run test       # vitest
-npm run package    # produce aegis-*.vsix
+git clone https://github.com/anonymousz77/aegis && cd aegis
+npm ci
+npm run build
+npm test                     # unit and integration tests
+npx playwright install chromium && npx playwright test   # the search view in a browser
+npm run package              # the extension for this system
 ```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the details, also for the training pipeline in [`ml/`](ml/README.md).
+Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-Apache-2.0 — see [LICENSE](LICENSE).
+[Apache-2.0](LICENSE)
