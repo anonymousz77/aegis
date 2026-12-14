@@ -7,7 +7,7 @@
 
 Stage-2 runs on every candidate on every save, in the extension host, the CLI and the browser.
 Budget: p95 < 1 ms per batch of 64 candidates natively; the model must run in onnxruntime-web.
-Features are 71 dense, heterogeneous floats (counts, ratios, booleans).
+Features are dense, heterogeneous floats (79 in schema v8: counts, ratios, booleans).
 
 ## Decision
 

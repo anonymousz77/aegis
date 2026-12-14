@@ -136,12 +136,15 @@ const PUBLIC_VALUES = new Set([
   'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
 ])
 
-export function extractCandidates(text: string): Candidate[] {
+/**
+ * At most MAX_CANDIDATES_PER_FILE candidates, in file order. A file with more keeps those behind a
+ * credential name first; `onDropped` receives the number left out.
+ */
+export function extractCandidates(text: string, onDropped?: (count: number) => void): Candidate[] {
   const out: Candidate[] = []
   const seen = new Set<string>()
 
   const add = (token: string, start: number, quote: QuoteKind, origin: CandidateOrigin): void => {
-    if (out.length >= MAX_CANDIDATES_PER_FILE) return
     if (token.length > MAX_CANDIDATE_LENGTH || PUBLIC_VALUES.has(token) || TRACE_PARENT.test(token)) return
     if (GUID.test(token)) {
       const before = text.slice(Math.max(0, start - GIT_REF_BEHIND), start)
@@ -181,7 +184,7 @@ export function extractCandidates(text: string): Candidate[] {
 
   const stringRe = /"([^"\r\n]*)"|'([^'\r\n]*)'|`([^`\r\n]*)`/g
   let m: RegExpExecArray | null
-  while ((m = stringRe.exec(text)) && out.length < MAX_CANDIDATES_PER_FILE) {
+  while ((m = stringRe.exec(text))) {
     const content = m[1] ?? m[2] ?? m[3] ?? ''
     const quote = QUOTE_OF[m[0][0]]
     const start = m.index + 1
@@ -201,7 +204,7 @@ export function extractCandidates(text: string): Candidate[] {
 
   // Bounded, because the search goes on inside a token: an endless `a=b=a=b` would be read again from every `=`.
   const assignRe = new RegExp(`[:=][ \\t]{0,40}([^\\s'"\`,;)}\\]]{1,${MAX_CANDIDATE_LENGTH + 1}})`, 'g')
-  while ((m = assignRe.exec(text)) && out.length < MAX_CANDIDATES_PER_FILE) {
+  while ((m = assignRe.exec(text))) {
     const token = m[1]
     const start = m.index + m[0].length - token.length
     if (token.length >= MIN_CANDIDATE_LENGTH && TOKEN_SHAPE.test(token)) {
@@ -244,5 +247,10 @@ export function extractCandidates(text: string): Candidate[] {
     }
   }
 
-  return out.sort((a, b) => a.start - b.start || a.end - b.end)
+  out.sort((a, b) => a.start - b.start || a.end - b.end)
+  if (out.length <= MAX_CANDIDATES_PER_FILE) return out
+  onDropped?.(out.length - MAX_CANDIDATES_PER_FILE)
+  const named = out.map((c) => c.origin === 'keyword' || credentialContext(c.start))
+  let spare = MAX_CANDIDATES_PER_FILE - Math.min(MAX_CANDIDATES_PER_FILE, named.filter(Boolean).length)
+  return out.filter((_, i) => named[i] || spare-- > 0).slice(0, MAX_CANDIDATES_PER_FILE)
 }

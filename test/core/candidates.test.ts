@@ -81,6 +81,18 @@ describe('extractCandidates', () => {
     expect(extractCandidates(text)).toHaveLength(MAX_CANDIDATES_PER_FILE)
   })
 
+  it('keeps the values behind a credential name when a file has too many candidates', () => {
+    const filler = Array.from({ length: MAX_CANDIDATES_PER_FILE + 50 }, (_, i) => `k${i} = "${String(i).padStart(20, 'q')}"`)
+    const text = [...filler, `API_TOKEN=${FAKE_HIGH_ENTROPY_TOKEN}`, 'db_password = "Tr0ub4dor&3!"'].join('\n')
+    let dropped = 0
+    const c = extractCandidates(text, (n) => (dropped = n))
+    expect(c).toHaveLength(MAX_CANDIDATES_PER_FILE)
+    expect(dropped).toBe(52)
+    expect(c.slice(-2).map((x) => x.token)).toEqual([FAKE_HIGH_ENTROPY_TOKEN, 'Tr0ub4dor&3!'])
+    expect(c[0].token).toBe('q'.repeat(19) + '0')
+    extractCandidates(filler.slice(0, 10).join('\n'), () => expect.fail('nothing was dropped'))
+  })
+
   it('property: every span is inside the text and reproduces the token', () => {
     fc.assert(
       fc.property(fc.string({ maxLength: 400 }), (text) => {
