@@ -79,17 +79,17 @@ Another 600 test credentials have formats of vendors that were invented for the 
 
 ## A transformer instead of trees
 
-A small transformer that reads the string and its surroundings as characters was trained for the third
-model and compared on that model's validation data, at the same false-alarm budget ([`transformer.json`](transformer.json)).
-It was not repeated for later models.
+A small transformer that reads the characters of the string was trained on the same
+data on GitHub and compared on validation, at the same false-alarm budget ([`transformer.json`](transformer.json)).
 
-| Validation of the third model | Found | Clean files alarmed, per 1,000 | 64 candidates, p95 |
+| Validation | Found | Clean files alarmed, per 1,000 | 64 candidates, p95 |
 |---|---:|---:|---:|
-| **Trees** | 99.5% | 2.8 | budget 1 ms |
-| Transformer, characters only | 87.4% | 3.1 | 9.6 ms |
-| Transformer, characters and the 71 features of then | 99.2% | 3.7 | 10.3 ms |
+| **Trees (shipped)** | 99.0% | 2.9 | [0.5 ms](../perf/scan.json) |
+| Transformer, characters only | 78.5% | 3.4 | 22.9 ms |
+| Transformer, characters and the 79 features | 96.1% | 3.2 | 24.1 ms |
 
-It lost on all three counts and was not scored on test repositories.
+It lost on all three counts and was not scored on test repositories. It had a fixed and short training (less than
+an hour on four CPU cores); a large one might do better, but not within 1 ms.
 
 ## How to read these numbers
 
