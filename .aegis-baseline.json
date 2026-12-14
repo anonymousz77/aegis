@@ -1,115 +1,103 @@
 {
   "version": 1,
-  "createdAt": "2026-12-12T17:38:45.613Z",
+  "createdAt": "2026-12-14T19:09:01.701Z",
   "salt": "cad338217f388cc442ad9a06383524e64a61b266dcc02af5e0ebf5b0b59ab921",
   "findings": [
     {
-      "fingerprint": "0958e75f2f36f070d23b70028a84899d5456ef19bd9083e23412aca4775e6051",
+      "fingerprint": "399fa0843faeb4298908229ae4d438949c531f845401e29dbc522799dba743d3",
       "ruleId": "generic",
-      "file": "action.yml",
-      "line": 103
-    },
-    {
-      "fingerprint": "27c9611370622d212dfb7eed3f5c8a909b35e7c29e9cb38259bba8c892d32a2b",
-      "ruleId": "generic",
-      "file": "cli/package.json",
-      "line": 7
-    },
-    {
-      "fingerprint": "0a712f53dfac025f47315a5f145b9da508437c6f14aad309f1dfd1109b786fd7",
-      "ruleId": "generic",
-      "file": "cli/package.json",
-      "line": 10
-    },
-    {
-      "fingerprint": "cedfe53d826e8e45fc1180698e98c3362c820c668132f579515230894c6af3e5",
-      "ruleId": "generic",
-      "file": "src/core/sarif.ts",
+      "file": ".gitleaks.toml",
       "line": 13
     },
     {
-      "fingerprint": "2b5b47f448543fbb489b1e8e90b08c1dcdc9197e5da715ead6b246ea9aaea529",
-      "ruleId": "generic-uri-credential",
-      "file": "src/core/secrets/candidates.ts",
-      "line": 77
+      "fingerprint": "80df537d04d1851ef3920951a9f1ac47aaecc9c2af41c9b0b0cc4136a616ac8d",
+      "ruleId": "generic",
+      "file": "ml/tests/test_generators.py",
+      "line": 23
+    },
+    {
+      "fingerprint": "5a1d10565f52085a5491f73fb03edab71fcfedb2feb574502ccbdf295fb900ea",
+      "ruleId": "generic",
+      "file": "ml/tests/test_generators.py",
+      "line": 24
+    },
+    {
+      "fingerprint": "b635cec8244193f2dd7603adfa3b96aecf94f7b902f9ef694ba982c3f5dd7933",
+      "ruleId": "generic",
+      "file": "ml/tests/test_generators.py",
+      "line": 45
+    },
+    {
+      "fingerprint": "4ffeedc6cc50d92cf9c7534b107a4a8b3c699f3fe699ebc620341763d32d0afd",
+      "ruleId": "generic",
+      "file": "ml/tests/test_generators.py",
+      "line": 48
+    },
+    {
+      "fingerprint": "c243f69b0fd550f9754bf270e7b46136344b7313efd05cc068a7a9f796dc2be9",
+      "ruleId": "generic",
+      "file": "ml/tests/test_generators.py",
+      "line": 52
+    },
+    {
+      "fingerprint": "7c9b10010eee2e08060144299d212f6eadd3c0da891811eaa09a7861aa365c5d",
+      "ruleId": "generic",
+      "file": "ml/tests/test_generators.py",
+      "line": 57
+    },
+    {
+      "fingerprint": "9e2132f1fd22e8b7a44df291e779c5ffa15b52b2522d6daa14482d9cf02bf323",
+      "ruleId": "generic",
+      "file": "ml/tests/test_generators.py",
+      "line": 58
+    },
+    {
+      "fingerprint": "b0751ed81357725b5ea01ea7a69d6480e22cfdc7d48eaec23ed0a2a00bbb0ad9",
+      "ruleId": "generic",
+      "file": "ml/tests/test_generators.py",
+      "line": 68
+    },
+    {
+      "fingerprint": "26fea2ea0cb01a1b0e0b0f8b0790a272e5bac16dca7b0b97e069e4892d9f27a6",
+      "ruleId": "generic",
+      "file": "ml/tests/test_generators.py",
+      "line": 69
+    },
+    {
+      "fingerprint": "a3c0680ef59c8ee7507bbdcee6e7e6d285c30a8e30bb02856f28292f9b66e619",
+      "ruleId": "aws-access-token",
+      "file": "site/src/data/samples.mjs",
+      "line": 24
     },
     {
       "fingerprint": "c112f5a7231a4c79daaa112f78b6681160e37b9f69a90a7c0996c6c88bac3d52",
       "ruleId": "generic",
       "file": "src/core/secrets/rules.ts",
-      "line": 149
+      "line": 178
     },
     {
-      "fingerprint": "8e98ef0acf8c661878252454fb0c9300aa7400accdda9ae16aa9eb47ce1de154",
-      "ruleId": "generic",
-      "file": "src/extension/config.ts",
-      "line": 28
+      "fingerprint": "3fb9d82bcb5460445cc9ea54f30e5cbb8505ecc9a33c6eb51d043adaffcea4be",
+      "ruleId": "generic-uri-credential",
+      "file": "test/fixtures/secrets/generic-uri.env",
+      "line": 1
     },
     {
-      "fingerprint": "b5181e904a8ae86e5a15756c55f6926267775252b524cbd1dde7d14f5db9ea32",
+      "fingerprint": "9659597e4591fc6b394c3974e65ab6a190f56166465b735d970fce80ab272807",
       "ruleId": "generic",
-      "file": "src/extension/extension.ts",
-      "line": 78
+      "file": "test/helpers/fakeSecrets.ts",
+      "line": 34
     },
     {
-      "fingerprint": "bb1b3a0f6d8d7eb0eb73c4c874052ed82a40067e1e0ae08d21d2afd0b8c938ac",
+      "fingerprint": "c3c7c3192a3cf7f37deda558d3111f292ffe6d5a4d6179404e2cd30dc4dad67b",
       "ruleId": "generic",
-      "file": "src/extension/workflow.ts",
-      "line": 157
+      "file": "test/helpers/fakeSecrets.ts",
+      "line": 43
     },
     {
-      "fingerprint": "9b1e394568ff91d3557b064d5c9b56b7c6367c0d546051aa77cce8f1a075179b",
+      "fingerprint": "8058aba937797f124e2eff641098cd78dd174f9d99ac6f08d149e9032054488c",
       "ruleId": "generic",
-      "file": "src/net/guard.ts",
-      "line": 56
-    },
-    {
-      "fingerprint": "aa297f5608671b6f39e841453ce711c4e858138b2c83e250b65d300d8b917253",
-      "ruleId": "generic",
-      "file": "src/net/index.ts",
-      "line": 23
-    },
-    {
-      "fingerprint": "a06aac7e52341794875d92d43cac5ac170f2252e0f543264b758e519bd4c7bee",
-      "ruleId": "generic",
-      "file": "src/net/manifest.json",
-      "line": 9
-    },
-    {
-      "fingerprint": "9252b42f442ca9e2f0ac3b0c7074ec36a1b372de3ff3f92fead01a3f6fa2e2d4",
-      "ruleId": "generic",
-      "file": "src/net/manifest.json",
-      "line": 13
-    },
-    {
-      "fingerprint": "4ac8f7cfad61f8b3e7328752f79f6b6a333b843e97ab6e542873d2287beb07b6",
-      "ruleId": "generic",
-      "file": "src/net/manifest.json",
-      "line": 15
-    },
-    {
-      "fingerprint": "5e52412b1923e7c04004b467adbbfc989fcf70fbc0496fd0fd5b447ea452206b",
-      "ruleId": "generic",
-      "file": "src/net/manifest.json",
-      "line": 19
-    },
-    {
-      "fingerprint": "9a975efe0ac65b5d866722079d8f9640cb31b0c4776cbc99e6e254d9734d87b6",
-      "ruleId": "generic",
-      "file": "src/net/manifest.json",
-      "line": 21
-    },
-    {
-      "fingerprint": "37710e651994b221b2174ced610ecdc7813596c1c04e8217165237152613fc0a",
-      "ruleId": "generic",
-      "file": "src/net/manifest.json",
-      "line": 25
-    },
-    {
-      "fingerprint": "a47d3b01777f99359c6df2881213ebdcca0da3ecebc256a9596ad95c01d16e8d",
-      "ruleId": "generic",
-      "file": "src/net/manifest.json",
-      "line": 27
+      "file": "test/helpers/fakeSecrets.ts",
+      "line": 44
     }
   ]
 }

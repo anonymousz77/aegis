@@ -16,9 +16,10 @@ your own machine, in VS Code, in the terminal and in CI.
     ID stays quiet and a key of an unknown vendor does not.
 *   **Finds code by description.** Ask for "retry with growing delays" and get the function. Functions and
     classes of 11 languages are indexed as units; keyword and meaning search are combined.
-*   **Sends nothing.** A network guard blocks every request except one pinned, verified model
-    download for search, after you agree to it. **Aegis: Verify Offline Mode** shows the count. The
-    model can also come from a folder, for computers without internet access.
+*   **Sends nothing.** One small module is the only code that may connect, and it allows one thing: the pinned,
+    verified model for search, after you agree. Tests check the built files and trace the connections of a running
+    scan and search. **Aegis: Verify Offline Mode** shows what the module allowed and refused. The model can also come
+    from a folder, for computers without internet access.
 *   **Hides nothing.** Every report says how many files were skipped or checked less closely. A
     damaged model stops the scan instead of weakening it.
 
@@ -82,7 +83,7 @@ decisions and what was rejected.
 Every number links to the files it comes from.
 
 **Credentials.** 27 open-source repositories the model never saw, and 8,581 generated credentials placed into
-their files. Scored once ([all figures and weak spots](docs/results/stage2)):
+their files. The model was scored on them once ([all figures and weak spots](docs/results/stage2)):
 
 | | Rules and entropy | With the model | Target |
 |---|---:|---:|---:|
@@ -100,7 +101,8 @@ without online checks ([raw findings](docs/results/benchmark)):
 | TruffleHog 3.100.1 | 39.4% | 0% | 3.9 |
 | detect-secrets 1.5.0 | 61.7% | 42% | 24.0 |
 
-The credentials come from the same generator as the training data, which favours Aegis. 5.4 includes findings of low
+The credentials come from the same generator as the training data, which favours Aegis. This comparison ran twice, the
+second time for version 1.0.0, which reports one more example password. 5.4 includes findings of low
 severity, which are listed but fail nothing by default.
 
 **Search.** 3,000 test questions from CodeSearchNet in six languages ([details](docs/results/search)):

@@ -93,11 +93,15 @@ function row(hit: ViewHit, i: number): HTMLElement {
   if (dir) where.append(el('span', 'dir', dir))
   const li = el('li', 'hit', el('div', 'head', title, el('span', 'range', range)))
   if (where.childNodes.length > 0) li.append(where)
-  if (hit.preview.length > 0) li.append(el('div', 'preview', ...hit.preview.map((l, n) => codeLine(l, hit.previewLine + n))))
+  if (hit.preview.length > 0) {
+    const preview = el('div', 'preview', ...hit.preview.map((l, n) => codeLine(l, hit.previewLine + n)))
+    // An option is read out by its text: what it is and where, as shown, but not the lines of code.
+    preview.setAttribute('aria-hidden', 'true')
+    li.append(preview)
+  }
   li.id = `hit-${i}`
   li.setAttribute('role', 'option')
   li.setAttribute('aria-selected', 'false')
-  li.setAttribute('aria-label', `${hit.symbol ?? name}, ${hit.file}, line ${hit.startLine}`)
   li.title = hit.file
   li.addEventListener('mousedown', (e) => e.preventDefault()) // keep the keyboard in the input
   li.addEventListener('click', (e) => {

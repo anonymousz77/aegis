@@ -14,8 +14,10 @@ Fixes go into the latest release.
 *   **Your code stays on your machine.** Detection, indexing and search run locally. There is no
     telemetry.
 *   **One download.** The search model comes from fixed addresses on huggingface.co after you agree, and is used only if
-    its SHA-256 matches. A guard blocks every other request and counts it: run *Aegis: Verify Offline
-    Mode*. Detection needs no download. The telemetry that ONNX Runtime brings along is switched off, and a
+    its SHA-256 matches. One module, the guard, is the only code that may connect. It refuses any other address
+    and counts: run *Aegis: Verify Offline Mode*. The guard cannot see a request that does not go through it, so tests
+    make sure there is none: they search the built files for other network code, and watch the connections during scans,
+    indexing and search. Detection needs no download. The telemetry that ONNX Runtime brings along is switched off, and a
     test traces that it stays silent.
 *   **Findings are masked** in the editor, in the terminal and in SARIF and JSON reports: at most the first and
     last two characters, and nothing of a value under 16. Of a URL with a password, only the password counts. The baseline file holds salted fingerprints, not values.

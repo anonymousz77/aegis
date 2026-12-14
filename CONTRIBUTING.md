@@ -14,6 +14,9 @@ npm ci
 npm run build
 ```
 
+On Linux x64, set `ONNXRUNTIME_NODE_INSTALL=skip` before `npm ci`. Otherwise the installer of ONNX Runtime downloads a
+large CUDA package that Aegis does not use.
+
 Open the folder in VS Code and press `F5` for a second window that runs the extension.
 
 ## Where things are
@@ -26,6 +29,7 @@ Open the folder in VS Code and press `F5` for a second window that runs the exte
 | `src/net/` | The network guard, the only code that may open a connection |
 | `src/search/`, `src/workers/` | The search index and its worker threads |
 | `ml/` | Training and evaluation of the model ([`ml/README.md`](ml/README.md)) |
+| `site/` | The website and its demo. Needs Node 24. In `site/`: `npm ci`, `npm run build`, `npm test` (once before: `npx playwright install chromium`) |
 | `docs/` | [Design](docs/DESIGN.md), [decisions](docs/adr/README.md) and [results](docs/results) |
 
 ## Before you open a pull request
