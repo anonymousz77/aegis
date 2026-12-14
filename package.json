@@ -163,7 +163,7 @@
         },
         "aegis.search.maxChunks": {
           "type": "integer",
-          "default": 200000,
+          "default": 100000,
           "minimum": 1000,
           "maximum": 1000000,
           "markdownDescription": "Upper limit for indexed functions, classes and text blocks. Each one takes about 4 KB of memory while search is in use."

@@ -6,7 +6,6 @@ import {
   maskPreview,
   scan,
   scanRules,
-  stepDown,
   type Finding,
   type ScanOptions,
 } from './pipeline'
@@ -193,7 +192,7 @@ export function decide(
     } else if (p !== undefined) {
       finding.probability = p
       if (p < RULE_DOWNGRADE_PROBABILITY && rf.signals.some((s) => DOWNGRADE_SIGNALS.has(s))) {
-        finding.severity = stepDown(finding.severity)
+        if (finding.severity === 'high') finding.severity = 'medium'
         finding.signals.push('stage2_low_probability')
       }
     }

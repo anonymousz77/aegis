@@ -54,6 +54,15 @@ describe('formatReport', () => {
     expect(invocations[0].toolExecutionNotifications.map((n: { message: { text: string } }) => n.message.text)).toEqual(notes)
   })
 
+  it('keeps the fingerprint of a short password out of files that may be passed on', () => {
+    const d = data([finding({ guessable: true }), finding({ file: 'z.ts' })])
+    const json = JSON.parse(formatReport(d, 'json')).findings
+    expect(json.map((f: CliFinding) => f.fingerprint)).toEqual([undefined, 'f'.repeat(64)])
+    expect(json[0]).not.toHaveProperty('guessable')
+    const { results } = JSON.parse(formatReport(d, 'sarif')).runs[0]
+    expect(results.map((r: object) => 'partialFingerprints' in r)).toEqual([false, true])
+  })
+
   it('text: prints the commit for history findings', () => {
     const out = formatReport(data([finding({ commit: 'abcdef1234567890abcdef1234567890abcdef12' })]), 'text', { color: false })
     expect(out).toContain('abcdef12 src/app.ts:2:16')

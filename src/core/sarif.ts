@@ -31,8 +31,8 @@ export interface SarifResultInput {
   vendor: string
   severity: Severity
   maskedPreview: string
-  /** HMAC fingerprint (ADR-0009). */
-  fingerprint: string
+  /** HMAC fingerprint (ADR-0009); missing where a short password could be guessed from it. */
+  fingerprint?: string
   source?: FindingSource
   probability?: number
   /** Commit that introduced the line (history scans). */
@@ -60,7 +60,7 @@ export interface SarifResult {
       region: { startLine: number; startColumn: number; endLine: number; endColumn: number }
     }
   }[]
-  partialFingerprints: Record<string, string>
+  partialFingerprints?: Record<string, string>
   properties: Record<string, unknown>
 }
 
@@ -157,7 +157,7 @@ export function toSarif(results: readonly SarifResultInput[], opts: { toolVersio
                 },
               },
             ],
-            partialFingerprints: { [FINGERPRINT_KEY]: r.fingerprint },
+            ...(r.fingerprint === undefined ? {} : { partialFingerprints: { [FINGERPRINT_KEY]: r.fingerprint } }),
             properties,
           }
         }),

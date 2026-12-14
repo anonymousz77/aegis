@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { scan } from '../../src/core/secrets/pipeline'
+import { maskPreview, scan } from '../../src/core/secrets/pipeline'
 import { AWS_DOC_EXAMPLE_KEY, FAKE_AWS_KEY, FAKE_HIGH_ENTROPY_TOKEN, FAKE_JWT } from '../helpers/fakeSecrets'
 
 const FILE = { filePath: '/repo/src/config.ts' }
@@ -22,11 +22,11 @@ describe('scan', () => {
     expect(finding!.signals).toContain('identifier_hint')
   })
 
-  it('downgrades one level in a test file, stacking with identifier hint', () => {
-    const text = `const fakeAwsKey = "${FAKE_AWS_KEY}"`
+  it('lowers a vendor match in a test file to medium and no further, because the editor hides low', () => {
+    const text = `const fakeMockDummyExampleKey = "${FAKE_AWS_KEY}"`
     const findings = scan(text, TEST_FILE)
     const finding = findings.find((f) => f.ruleId === 'aws-access-token')
-    expect(finding!.severity).toBe('low')
+    expect(finding!.severity).toBe('medium')
     expect(finding!.signals).toEqual(expect.arrayContaining(['identifier_hint', 'is_test_file']))
   })
 
@@ -67,9 +67,13 @@ describe('scan', () => {
   })
 
   it('never lets severity fall below low (floor)', () => {
-    const text = `const fakeMockDummyExampleKey = "${FAKE_AWS_KEY}"`
-    const findings = scan(text, TEST_FILE)
-    const finding = findings.find((f) => f.ruleId === 'aws-access-token')
-    expect(finding!.severity).toBe('low')
+    const findings = scan(`const fakeMockDummyExampleKey = "${FAKE_HIGH_ENTROPY_TOKEN}"`, TEST_FILE)
+    expect(findings.map((f) => f.severity)).toEqual(['low'])
+  })
+
+  it('shows nothing of a short value, not even its length', () => {
+    expect(maskPreview('Maple42!')).toBe('••••••••')
+    expect(maskPreview('Maple42!river')).toBe('••••••••')
+    expect(maskPreview('abcdefghijklmnop')).toBe('ab••••••••••••op')
   })
 })

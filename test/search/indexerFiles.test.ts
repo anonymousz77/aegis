@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { chunkText, type Chunk, type SyntaxNode } from '../../src/core/search/chunk'
 import { Indexer, SAVE_AFTER_MS, workspaceFiles } from '../../src/search/indexer'
 import type { CodeParser } from '../../src/search/parser'
+import { PoisonedTextError } from '../../src/search/pool'
 import { withPreviews } from '../../src/search/previews'
 import { SearchIndex } from '../../src/search/searchIndex'
 import { FAKE_GITHUB_PAT } from '../helpers/fakeSecrets'
@@ -272,6 +273,23 @@ describe('a full index', () => {
     expect(index.search('words', Float32Array.from([1, 0]), 5)).toEqual([])
     expect(await indexer.build()).toMatchObject({ files: 1, updated: 1 })
   }, 30_000)
+})
+
+describe('a file that brings the workers down', () => {
+  it('is left out and named, and the others are indexed', async () => {
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    for (const name of ['a', 'bad', 'c']) write(`${name}.txt`, `the ${name} file has enough words to be indexed\n`)
+    const { index } = SearchIndex.open(path.join(root, '.index'), 'm', 2)
+    const embed = async (texts: readonly string[]): Promise<Float32Array[]> => {
+      if (texts.some((t) => t.includes('bad'))) throw new PoisonedTextError('embedding failed twice: exit code 1')
+      return texts.map((): Float32Array => Float32Array.from([1, 0]))
+    }
+    const warnings: string[] = []
+    const include = (f: string): boolean => !f.startsWith('.index/')
+    const indexer = new Indexer({ root, index, parser: plainParser, embed, include, onWarning: (m) => warnings.push(m) })
+    expect(await indexer.build()).toMatchObject({ files: 2, skipped: 1 })
+    expect(warnings.filter((w) => w.includes('bad.txt'))).toHaveLength(1)
+  })
 })
 
 describe('embedding and storing side by side', () => {

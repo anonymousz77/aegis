@@ -113,3 +113,12 @@ describe('addEntries', () => {
     expect(next.has(fingerprint(SALT, FINGERPRINT_RULE_GENERIC, 'AnotherLongSecretValue1'))).toBe(true)
   })
 })
+
+describe('an accepted finding', () => {
+  it('stays accepted when a later release knows its vendor', () => {
+    const found = buildBaseline([{ ruleId: null, secret: TOKEN, file: 'a.ts', line: 1 }], { salt: SALT, createdAt: NOW })
+    expect(found.covers({ ruleId: null, secret: TOKEN })).toBe(true)
+    expect(found.covers({ ruleId: 'github-pat', secret: TOKEN })).toBe(true)
+    expect(found.covers({ ruleId: 'github-pat', secret: `${TOKEN}y` })).toBe(false)
+  })
+})

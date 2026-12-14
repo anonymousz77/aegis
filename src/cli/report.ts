@@ -36,16 +36,18 @@ export function sortFindings(findings: readonly CliFinding[]): CliFinding[] {
 
 export function formatReport(data: ReportData, format: OutputFormat, opts: { color?: boolean } = {}): string {
   const findings = sortFindings(data.findings)
+  // A report leaves the machine, so it carries no fingerprint that a short password could be guessed from.
+  const published = findings.map(({ guessable, fingerprint, ...rest }) => (guessable ? rest : { ...rest, fingerprint }))
   if (format === 'json') {
     const doc = {
       tool: { name: 'aegis', version: data.toolVersion },
       stats: { ...data.stats, findings: findings.length },
-      findings,
+      findings: published,
     }
     return JSON.stringify(doc, null, 2) + '\n'
   }
   if (format === 'sarif') {
-    const results = findings.map(({ line, column, ...rest }) => ({ ...rest, startLine: line, startColumn: column }))
+    const results = published.map(({ line, column, ...rest }) => ({ ...rest, startLine: line, startColumn: column }))
     return JSON.stringify(toSarif(results, { toolVersion: data.toolVersion, notes: describeCoverage(data.stats.coverage, data.stats.limits) }), null, 2) + '\n'
   }
   return formatText(findings, data, opts.color ?? false)
