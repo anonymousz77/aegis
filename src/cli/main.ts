@@ -71,6 +71,12 @@ const FAIL_ON: readonly FailOn[] = ['low', 'medium', 'high', 'never']
 export async function main(argv: readonly string[], io: CliIo): Promise<number> {
   const [command, ...rest] = argv
   try {
+    // Everything after `--` is a path, even one called --help.
+    const end = rest.indexOf('--')
+    if ((end < 0 ? rest : rest.slice(0, end)).some((a) => a === '--help' || a === '-h')) {
+      io.stdout(USAGE)
+      return 0
+    }
     switch (command) {
       case 'scan':
         return await scanCommand(rest, io)

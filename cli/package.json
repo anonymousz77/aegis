@@ -1,6 +1,6 @@
 {
   "name": "aegis-secretscan",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Offline secret scanner: vendor rules plus an on-device ML classifier. Scans files, staged changes or git history; text, JSON and SARIF 2.1.0 output; salted-HMAC baselines.",
   "license": "Apache-2.0",
   "author": "anonymousz77",

@@ -29,7 +29,7 @@ your own machine, in VS Code, in the terminal and in CI.
 [latest release](https://github.com/anonymousz77/aegis/releases/latest) and install it:
 
 ```bash
-code --install-extension aegis-linux-x64-1.0.0.vsix   # or win32-x64, darwin-arm64, darwin-x64, linux-arm64
+code --install-extension aegis-linux-x64-1.0.1.vsix   # or win32-x64, darwin-arm64, darwin-x64, linux-arm64
 ```
 
 Open a folder. Findings appear as you type, in the editor and under *Problems*. For search, open the
@@ -50,7 +50,7 @@ aegis hook install           # check staged changes before every commit
 permissions: { contents: read, security-events: write }
 steps:
   - uses: actions/checkout@v4
-  - uses: anonymousz77/aegis@v1.0.0
+  - uses: anonymousz77/aegis@v1.0.1
 ```
 
 ## How it works
@@ -83,7 +83,8 @@ decisions and what was rejected.
 Every number links to the files it comes from.
 
 **Credentials.** 27 open-source repositories the model never saw, and 8,581 generated credentials placed into
-their files. The model was scored on them once ([all figures and weak spots](docs/results/stage2)):
+their files. The model was scored on them once ([all figures and weak spots](docs/results/stage2)). Matches of vendor rules do not
+count as false alarms here, because the model has no say in them:
 
 | | Rules and entropy | With the model | Target |
 |---|---:|---:|---:|
@@ -102,8 +103,9 @@ without online checks ([raw findings](docs/results/benchmark)):
 | detect-secrets 1.5.0 | 61.7% | 42% | 24.0 |
 
 The credentials come from the same generator as the training data, which favours Aegis. This comparison ran twice, the
-second time for version 1.0.0, which reports one more example password. 5.4 includes findings of low
-severity, which are listed but fail nothing by default.
+second time for version 1.0.0, which reports one more example password. It counts every finding in these clean files: 11
+files for Aegis, and 3 with high severity (1.5 per 1,000). That is more than in the first table, whose sample is larger and
+leaves vendor rules out. The invented vendors are 50 credentials, so 100% is a rough figure.
 
 **Search.** 3,000 test questions from CodeSearchNet in six languages ([details](docs/results/search)):
 
@@ -120,7 +122,8 @@ severity, which are listed but fail nothing by default.
 |---|---:|---:|
 | Scan on save, 300 to 500 lines, p95 | 3.9 to 11.5 ms | 50 ms |
 | Workspace scan with the model, one thread | 231 to 569 files/s | – |
-| Search in 100,000 blocks of code, p95 | 129 ms | 150 ms |
+| Typed question, model included, p95 (7,330 files) | 14 to 20 ms | 150 ms |
+| Both searches among 100,000 random blocks, without the model, p95 | 107 to 129 ms | 150 ms |
 | First index of 10,000 files | **8 to 12 min, missed** | 5 min |
 
 ## Limitations

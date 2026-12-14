@@ -5,7 +5,7 @@ import type { WorkerResponse } from '../../src/workers/inference.worker'
 import { ensureEmbeddingModel } from '../../src/tools/downloadModel'
 
 /**
- * Layer 3 — the real M1 acceptance criterion: real model, real tokenizer,
+ * The search model for real: real model, real tokenizer,
  * real worker thread, real latency numbers. Downloads ~22MB on first run
  * (idempotent after) so it's gated behind AEGIS_INTEGRATION=1 and skipped in
  * CI by default.

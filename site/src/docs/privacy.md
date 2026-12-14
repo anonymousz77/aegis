@@ -20,7 +20,7 @@ Run **Aegis: Verify Offline Mode**. It shows how many requests were allowed and 
 
 ## What is stored
 
-The search index is kept in VS Code's storage folder for the workspace. It holds the words of your code, where they occur, and a vector for every function. The code itself is not copied, and what looks like a credential is blanked first. So is every value assigned to a name such as `password`. **Aegis: Rebuild Search Index** throws it away and starts again. Aegis has no telemetry.
+The search index is kept in VS Code's storage folder for the workspace. It holds the words of your code, where they occur, and a vector for every function. The code itself is not copied, and what looks like a credential is blanked first. So is a value assigned to a name such as `password`, as far as Aegis recognises it: in program code only quoted values, in plain text only the first word. A short password written in another way can stay in the index, which lies on your disk like the file itself. **Aegis: Rebuild Search Index** throws it away and starts again. Aegis has no telemetry.
 
 ## This website
 
