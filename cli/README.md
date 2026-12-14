@@ -3,8 +3,8 @@
 The `aegis` command-line scanner from [Aegis](https://github.com/anonymousz77/aegis). It finds hard-coded credentials using vendor rules and, when a stage-2 model is bundled, an on-device classifier. It runs fully offline: no network module is imported, and a test enforces this.
 
 ```sh
-npm install -g aegis-secretscan     # or: npx aegis-secretscan scan
-aegis scan                          # working tree (respects .gitignore)
+npm install -g https://github.com/anonymousz77/aegis/releases/latest/download/aegis-secretscan.tgz
+aegis scan     # working tree (respects .gitignore)
 ```
 
 ## Commands

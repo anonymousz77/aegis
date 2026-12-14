@@ -77,9 +77,8 @@ Each goal has a measurable acceptance criterion; the numbers we actually achieve
 
 *   **Marketplace publisher ID.** `package.json` uses `aegis-dev`. The owner must create the publisher
     (or pick another ID); the release workflow reads the ID from `package.json`, so a change is one line.
-*   **Embedding model choice beyond MiniLM.** The CodeSearchNet evaluation decides whether a
-    code-specific model is worth its size; the result and decision are recorded in
-    `docs/results/search-eval.md`.
+*   **Embedding model choice beyond MiniLM.** MiniLM was measured on CodeSearchNet
+    (`docs/results/search/README.md`). Whether a code-specific model is worth its size is open.
 
 ---
 
@@ -98,7 +97,7 @@ Each goal has a measurable acceptance criterion; the numbers we actually achieve
 *   **Given** a token like `acme_live_9fJ2…` (unknown vendor) assigned to `ACME_TOKEN`.
 *   **When** the file is scanned.
 *   **Then** stage-1 proposes it as a candidate (shape + entropy), stage-2 scores it above the
-    calibrated threshold, and it is reported as "Likely secret (no vendor rule)" with its probability.
+    calibrated threshold, and it is reported as "Credential of an unknown vendor" with its probability.
 
 ### CUJ 3: A lockfile full of hashes
 
@@ -160,7 +159,7 @@ Each goal has a measurable acceptance criterion; the numbers we actually achieve
                         │  aegis CLI (Node) ──▶ core/ + stage-2 (onnxruntime-web WASM) ──▶ text/json/SARIF │
                         └──────────────────────────────────────────────────────────────────────────────┘
 
- Browser demo (site/demo): core/ stage-1 + features + stage-2 via onnxruntime-web; CSP connect-src 'none'.
+ Browser demo (site/): core/ stage-1 + features + stage-2 via onnxruntime-web; CSP connect-src 'none'.
  ml/ (Python, offline, developer-only): generators + OSS miner → features via Node → GBM → ONNX → eval.
 ```
 
@@ -235,7 +234,7 @@ Each goal has a measurable acceptance criterion; the numbers we actually achieve
    export/       skl2onnx/onnxmltools → ONNX (zipmap off), + stage2.meta.json {schema_version,
                  feature_names, threshold, calibration table, sha256, metrics}
    evaluate/     ID + LOFO P/R/F1, PR curves (PNG + CSV), reliability diagram, ablations
-   bench/        competitor benchmark: corpus writer, tool runners, matcher, table
+   bench.py      competitor benchmark: corpus writer, tool runners, matcher, table
    transformer/  tiny char-level transformer baseline → int8 ONNX; shipped only if it beats GBM
                  on PR-AUC and LOFO recall within the latency budget
 ```
@@ -347,27 +346,27 @@ ADR-0008.
 
 ### Website and demo (`site/`)
 
-*   Astro static site (landing, docs, demo), deployed to Vercel from `site/`.
+*   Astro static site (start page with the demo, docs), deployed to Vercel from `site/`.
 *   The demo bundles `core` stage-1 + features and onnxruntime-web; the WASM binary and the stage-2
     model are delivered as same-origin **script modules** (bytes inlined as base64) and handed to ORT
     via `env.wasm.wasmBinary`, `numThreads = 1`, `proxy = false`, so ORT never calls `fetch`.
-*   Response headers (`vercel.json`): site-wide `default-src 'self'; connect-src 'self'; …`; the
-    `/demo` route uses `connect-src 'none'; worker-src 'none'; form-action 'none'`. A Playwright test
-    asserts (1) the demo works, (2) no request is made after load while scanning, (3) a `fetch` to
-    another origin *and* to the same origin from the page is blocked with a `securitypolicyviolation`
-    event. ADR-0010.
+*   Response headers (`site/vercel.json`): one policy for every page, `default-src 'none'` with
+    `connect-src 'none'; worker-src 'none'; form-action 'none'`; scripts, styles, fonts and pictures
+    come from the site itself. A Playwright test asserts (1) the demo works, (2) no request is made
+    after load while scanning, (3) a `fetch` to another origin *and* to the same origin from the page
+    is blocked with a `securitypolicyviolation` event. ADR-0010.
 
 ---
 
 ## Performance budgets
 
-All budgets have a benchmark script; results are committed under `docs/results/perf/*.json` with the
-machine description. CI runs the cheap ones on every PR; the expensive ones run in the nightly
-workflow and locally.
+Results are committed under `docs/results/perf/` with the description of the machine. Activation and
+the stage-1 perf test run on every pull request; the benchmarks run in their own workflows, on a pull
+request that changes what they measure and on demand.
 
 | Budget | Target | Measured by |
 |---|---|---|
-| Extension activation | < 200 ms (activate() wall time) | `@vscode/test-electron` integration test, `test/e2e/activation.test.ts` |
+| Extension activation | < 200 ms (activate() wall time) | the installed package in a real VS Code, `test/e2e/suite.cjs` |
 | Scan on save (≤ 500 lines, stage-1 + stage-2) | p95 < 50 ms | `bench/scan.bench.ts` |
 | Stage-1 only, 500-line file | p95 < 25 ms | existing perf test, tightened |
 | Stage-2 inference | p95 < 1 ms per batch of 64 candidates (native) | `bench/stage2.bench.ts` |
@@ -424,15 +423,14 @@ Assets: source code, secrets found in it, the user's trust that nothing leaves t
 
 Aegis has no telemetry by design, so observability is local:
 
-*   **Output channel "Aegis"** with levelled logs (`aegis.logLevel`: error / warn / info / debug), never
-    containing raw secrets or code.
-*   **Status bar** shows state (Ready / Indexing n% / Offline-verified / Error) and opens *Verify
-    Offline Mode*.
-*   **Diagnostics command** *Aegis: Show Diagnostics* prints counters: files scanned, candidates,
-    stage-2 calls and p50/p95 latency, findings by severity, index size, chunk count, embed
-    throughput, last index time, guard allowed/blocked counts, model hashes. These are the same
-    numbers the benchmarks record, so a bug report can include them.
-*   **CLI** `--verbose` prints timings per phase; `--format json` includes a `stats` object.
+*   **Output channel "Aegis"** with levelled logs (the level is set with VS Code's *Developer: Set Log
+    Level*), never containing raw secrets or code.
+*   **Status bar** shows the state (ready, indexing n%, or running without the stage-2 model, with the
+    reason) and opens *Verify Offline Mode*.
+*   ***Aegis: Verify Offline Mode*** reports allowed and blocked connections since activation and the
+    state of every model file.
+*   **CLI** `--verbose` names skipped files; `--format json` includes a `stats` object (files,
+    duration, stage-2 state, suppressed and skipped counts).
 
 ## Testing strategy
 
@@ -442,12 +440,13 @@ Aegis has no telemetry by design, so observability is local:
 | Property | fast-check | candidate extractor never returns spans outside text; masking never reveals more than 4 chars; HNSW search returns valid ids; baseline round-trip; feature vector finite and fixed length. |
 | Parity | Vitest + Python | TS features == committed fixtures used for training; ONNX native vs WASM probabilities equal within 1e-6; Python ORT vs Node ORT on the same rows. |
 | Contract | Vitest | SARIF validated against the official 2.1.0 JSON schema; worker message protocol. |
-| Integration | `@vscode/test-electron` + `@vscode/test-cli` | activation time, diagnostics on open/save, hover, code actions applied, workspace scan with cancellation, search command round-trip, offline verification. Runs under `xvfb` on Linux CI. |
+| Extension | Vitest with a small `vscode` stand-in | activation, diagnostics, hover, code actions, workspace scan with cancellation, search controller and view, offline verification. |
 | Egress | Vitest (Node harness) | static bundle scan + runtime socket interception across scan/index/search/CLI. |
-| E2E (site) | Playwright | demo works; CSP blocks all connections; 375/768/1440 screenshots; keyboard navigation; axe accessibility checks. |
+| Search view | Playwright in Chromium | the built webview in three themes and three widths: keyboard, contrast and other axe checks, CSP. |
+| E2E (site) | Playwright | demo works; CSP blocks all connections; 375/768/1440 without overflow; axe accessibility checks; links of every page. |
 | Performance | bench scripts | budgets table; JSON results committed. |
 | ML | pytest | generators produce valid formats (checksums), miner license filter, split leakage checks (no repo in two splits), metric functions vs scikit-learn. |
-| Release | CI matrix | every platform VSIX installed into VS Code on its native runner and the stage-2 + embedding smoke test executed. |
+| Release | `@vscode/test-electron`, CI matrix | every platform VSIX installed into VS Code on its native runner (Linux also on 1.85.0): activation time, a finding, the stage-2 model, indexing, a search and a changed file, no blocked connection. |
 
 Coverage thresholds in CI: `src/core/**` and `src/net/**` ≥ 90% lines, overall ≥ 80%.
 
@@ -522,8 +521,9 @@ Implementation lands in small PRs, in this order. File lists are exhaustive for 
     `src/ml/featurize.ts` (Node CLI for Python), `ml/` package (generators, miner, injection,
     dataset, train, calibrate, export, evaluate), committed results.
 3.  **Stage-2 runtime** — `src/core/secrets/stage2.ts` (decision logic, runtime-agnostic),
-    `src/extension/stage2Runtime.ts` (ORT native/WASM), hover shows probability, models in `models/`.
-4.  **Competitor benchmark** — `ml/aegis_ml/bench/*`, `docs/results/benchmark.md`.
+    `src/runtime/stage2Loader.ts` (ORT native/WASM), `src/extension/stage2Service.ts`, hover shows
+    probability, models in `models/`.
+4.  **Competitor benchmark** — `ml/aegis_ml/bench.py`, `docs/results/benchmark/`.
 5.  **Developer workflow** — code actions, baseline, workspace + history scans, hook installer,
     `src/cli/*`, `cli/package.json`, SARIF, `action.yml`, `.pre-commit-hooks.yaml`.
 6.  **Semantic search** — `src/core/search/{bm25,hnsw,rrf,tokenize}.ts`,
@@ -538,10 +538,10 @@ Implementation lands in small PRs, in this order. File lists are exhaustive for 
 
 *   **Build:** `npm run build`, `npm run package:all`
 *   **Unit/property/parity:** `npm test`
-*   **Integration:** `npm run test:vscode`
+*   **Installed package in VS Code:** `npm run package`, then `npm run test:e2e`
 *   **Static analysis:** `npm run typecheck`, `npm run lint`
 *   **ML:** `uv run --project ml pytest`, `make -C ml all` (regenerates data, trains, evaluates)
-*   **Site:** `npm --prefix site run build && npm --prefix site run test:e2e`, Lighthouse CI
+*   **Site:** in `site/`: `npm run build`, `npx playwright test`, `npm run lighthouse`
 *   **Coverage:** core/net ≥ 90% lines; overall ≥ 80%
 
 ---

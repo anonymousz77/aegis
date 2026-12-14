@@ -189,6 +189,7 @@ test('every state says what is going on and what to do', async ({ page }) => {
   const states: [ViewState, string, string | null, string | null][] = [
     [{ kind: 'noFolder' }, 'Open a folder to search it', 'Open Folder', 'openFolder'],
     [{ kind: 'disabled' }, 'Search is turned off', 'Turn On Search', 'enable'],
+    [{ kind: 'untrusted' }, 'Trust this folder to search it', 'Manage Trust', 'trust'],
     [{ kind: 'setup', megabytes: '23', host: 'huggingface.co', damaged: false }, 'Search needs a one-time download', 'Download Model', 'download'],
     [{ kind: 'setup', megabytes: '23', host: 'huggingface.co', damaged: true }, 'The search model is damaged', 'Download Again', 'download'],
     [{ kind: 'failed', reason: 'the embedding workers stopped: out of memory' }, 'Search stopped working', 'Try Again', 'retry'],

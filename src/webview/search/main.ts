@@ -156,6 +156,12 @@ function renderNotice(): void {
     message('Open a folder to search it', 'Aegis indexes the code in the folder you have open.', button('Open Folder', 'primary', act('openFolder')))
   } else if (s.kind === 'disabled') {
     message('Search is turned off', 'The setting aegis.search.enabled is off for this workspace.', button('Turn On Search', 'primary', act('enable')))
+  } else if (s.kind === 'untrusted') {
+    message(
+      'Trust this folder to search it',
+      'Aegis asks git which files to index, and git follows settings stored in the folder. Secret detection already works in the files you open.',
+      button('Manage Trust', 'primary', act('trust'))
+    )
   } else if (s.kind === 'setup') {
     message(
       s.damaged ? 'The search model is damaged' : 'Search needs a one-time download',

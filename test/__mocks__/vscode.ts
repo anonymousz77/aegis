@@ -228,7 +228,7 @@ export const window = {
   })),
   showInformationMessage: vi.fn(),
   showErrorMessage: vi.fn(),
-  showWarningMessage: vi.fn(),
+  showWarningMessage: vi.fn(async (_message: string, ..._items: string[]) => undefined as string | undefined),
   createOutputChannel: vi.fn((_name: string, _opts?: unknown) => ({
     info: vi.fn(),
     warn: vi.fn(),
@@ -257,6 +257,7 @@ export const window = {
 }
 
 export const workspace = {
+  isTrusted: true,
   getConfiguration: vi.fn((_section?: string) => ({
     get: vi.fn(<T>(key: string, defaultValue?: T): T | undefined => {
       return (key in mockConfigStore ? mockConfigStore[key] : defaultValue) as T | undefined
@@ -272,6 +273,7 @@ export const workspace = {
   applyEdit: vi.fn(async (_edit: WorkspaceEdit) => true),
   openTextDocument: vi.fn(async (_uri: Uri) => undefined as unknown),
   findFiles: vi.fn(async (_include: string, _exclude?: string) => [] as Uri[]),
+  onDidGrantWorkspaceTrust: vi.fn((_listener: () => void) => ({ dispose: vi.fn() })),
   onDidChangeWorkspaceFolders: vi.fn((_listener: () => void) => ({ dispose: vi.fn() })),
   createFileSystemWatcher: vi.fn((_glob: string | RelativePattern) => ({
     onDidChange: vi.fn((_f: (uri: Uri) => void) => ({ dispose: vi.fn() })),

@@ -26,7 +26,7 @@ describe('formatReport', () => {
   it('text: one line per finding, sorted by file and line, with a summary', () => {
     const out = formatReport(
       data([
-        finding({ file: 'z.ts', line: 1, severity: 'low', ruleId: null, vendor: 'Likely secret (no vendor rule)', probability: 0.91 }),
+        finding({ file: 'z.ts', line: 1, severity: 'low', ruleId: null, vendor: 'Credential of an unknown vendor', probability: 0.91 }),
         finding(),
       ]),
       'text',
@@ -34,7 +34,7 @@ describe('formatReport', () => {
     )
     const lines = out.trimEnd().split('\n')
     expect(lines[0]).toBe('src/app.ts:2:16  high    GitHub Personal Access Token  gh••••A5  [github-pat]')
-    expect(lines[1]).toBe('z.ts:1:16  low     Likely secret (no vendor rule)  gh••••A5  [generic, p=0.91]')
+    expect(lines[1]).toBe('z.ts:1:16  low     Credential of an unknown vendor  gh••••A5  [generic, p=0.91]')
     expect(lines.at(-1)).toBe('2 findings (1 high, 0 medium, 1 low) in 12 files · 3 suppressed (1 inline, 2 baseline, 0 allowlist) · 0.42 s · stage-2 off')
   })
 

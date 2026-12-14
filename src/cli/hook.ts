@@ -9,6 +9,7 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import type { FailOn } from './engine'
+import { CLI_INSTALL } from './install'
 import { assertResolvesInside, isSymlink } from '../runtime/fsutil'
 
 export const BEGIN = '# >>> aegis pre-commit >>>'
@@ -23,7 +24,7 @@ function block(failOn: FailOn): string {
     '# Installed by `aegis hook install`; remove with `aegis hook uninstall`.',
     'if command -v aegis >/dev/null 2>&1; then aegis_cli=aegis',
     'elif [ -x ./node_modules/.bin/aegis ]; then aegis_cli=./node_modules/.bin/aegis',
-    'else aegis_cli=; echo "aegis: CLI not found (npm install -g aegis-secretscan); skipping the secret scan" >&2',
+    `else aegis_cli=; echo "aegis: CLI not found (${CLI_INSTALL}); skipping the secret scan" >&2`,
     'fi',
     `if [ -n "$aegis_cli" ]; then "$aegis_cli" scan --staged --fail-on ${failOn} || exit $?; fi`,
     END,

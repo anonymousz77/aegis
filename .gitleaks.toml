@@ -1,0 +1,18 @@
+# The made-up values in our own tests, and the key AWS prints in its documentation.
+# CI scans every commit with these settings; anything else it finds fails the build.
+title = "Aegis"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Made-up values in tests; none was ever valid"
+# Compared with the value that was found, not with its line: a real one next to it is still reported.
+regexes = [
+  '''wJalrXUtnFEMI/K7MDENG''',
+  '''OcTwS8iXowpn3whZ4VdyCttBi0hvP2Q''',
+  '''^Zm9vYmFyYmF6cXV4cXV1eA$''',
+  '''^0123456789abcdefghijKLMNOP$''',
+  '''^sk_live_abc123$''',
+  '''^lantern72@fjord$''',
+]

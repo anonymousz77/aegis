@@ -1,9 +1,13 @@
 name: CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_call: # release.yml: nothing is published that did not pass
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -11,6 +15,24 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  history:
+    name: No secrets in any commit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Scan the whole history with gitleaks
+        env:
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -sSfLo gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "${SHA256}  gitleaks.tar.gz" | sha256sum --check
+          tar -xzf gitleaks.tar.gz -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact --log-opts=--all .
+
   build:
     runs-on: ubuntu-latest
     permissions:
@@ -20,10 +42,10 @@ jobs:
       actions: read
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22.16.0'
           cache: 'npm'
@@ -51,16 +73,6 @@ jobs:
           npx playwright install --with-deps --only-shell chromium
           npx playwright test
 
-      - name: Package
-        run: npx vsce package --no-dependencies
-
-      - name: Upload VSIX
-        uses: actions/upload-artifact@v4
-        with:
-          name: aegis-vsix
-          path: '*.vsix'
-          if-no-files-found: error
-
       - name: CLI package smoke test (npm pack, install, run)
         run: |
           cd cli
@@ -71,7 +83,7 @@ jobs:
           aegis scan --fail-on never -- src
 
       - name: Set up Node.js 18 (oldest supported by the CLI)
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '18.18.2'
 
@@ -82,7 +94,7 @@ jobs:
           node "$GITHUB_WORKSPACE/cli/dist/aegis.cjs" scan
 
       - name: Restore Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22.16.0'
 
@@ -95,6 +107,9 @@ jobs:
           # Forks get a read-only token: report in the log, skip the upload.
           upload-sarif: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
 
+  package:
+    uses: ./.github/workflows/package.yml
+
   ml:
     runs-on: ubuntu-latest
     defaults:
@@ -102,10 +117,10 @@ jobs:
         working-directory: ml
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: '3.11'
           enable-cache: true

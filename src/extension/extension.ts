@@ -28,10 +28,11 @@ let diagnosticsProvider: SecretsDiagnosticProvider | undefined
 let stage2: Stage2Service | undefined
 let search: SearchController | undefined
 
-/** Returned from activate() so integration tests can inspect activation cost and the guard. */
+/** Returned from activate() so that the test of the installed package can look at activation cost, the guard and search. */
 export interface AegisApi {
   activationMs: number
   guard: EgressGuard
+  search: Pick<SearchController, 'search' | 'state'>
 }
 
 export function activate(context: vscode.ExtensionContext): AegisApi {
@@ -84,6 +85,17 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
     void vscode.window.showErrorMessage(`Aegis: ${notificationText((err as Error).message)}`)
   }
   const firstFolder = (): string | undefined => vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
+  /**
+   * Git obeys settings stored in the repository (`include.path` can even name a
+   * network share), so nothing that runs git starts before the folder is trusted.
+   */
+  const trusted = (): boolean => {
+    if (vscode.workspace.isTrusted) return true
+    void vscode.window
+      .showWarningMessage('Aegis: trust this folder first. This command runs git, and git follows settings stored in the folder.', 'Manage Trust')
+      .then((choice) => choice && vscode.commands.executeCommand('workbench.trust.manage'))
+    return false
+  }
   const history = vscode.window.createOutputChannel('Aegis History')
 
   context.subscriptions.push(
@@ -94,6 +106,7 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
       providedCodeActionKinds: SecretCodeActionProvider.kinds,
     }),
     vscode.commands.registerCommand(MOVE_TO_ENV, async (uri: vscode.Uri, start: number, end: number) => {
+      if (!trusted()) return
       try {
         const document = await vscode.workspace.openTextDocument(uri)
         const r = await moveToEnv(document, start, end)
@@ -134,6 +147,7 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
     vscode.commands.registerCommand('aegis.scanHistory', async () => {
       const folder = firstFolder()
       if (!folder) return void vscode.window.showWarningMessage('Aegis: open a folder to scan its git history.')
+      if (!trusted()) return
       try {
         const model = await stage2Service.model()
         const r = await vscode.window.withProgress(
@@ -152,6 +166,7 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
     vscode.commands.registerCommand('aegis.installHook', async () => {
       const folder = firstFolder()
       if (!folder) return void vscode.window.showWarningMessage('Aegis: open a folder first.')
+      if (!trusted()) return
       try {
         void vscode.window.showInformationMessage(`Aegis: ${await installPreCommitHook(folder)}`)
       } catch (err) {
@@ -160,7 +175,7 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
     }),
     vscode.commands.registerCommand('aegis.uninstallHook', async () => {
       const folder = firstFolder()
-      if (!folder) return
+      if (!folder || !trusted()) return
       try {
         void vscode.window.showInformationMessage(`Aegis: ${await uninstallPreCommitHook(folder)}`)
       } catch (err) {
@@ -188,7 +203,7 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
 
   const activationMs = performance.now() - started
   log.info(`activated in ${activationMs.toFixed(1)} ms`)
-  return { activationMs, guard }
+  return { activationMs, guard, search }
 }
 
 export async function deactivate(): Promise<void> {

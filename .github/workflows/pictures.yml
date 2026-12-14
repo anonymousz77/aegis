@@ -1,0 +1,41 @@
+name: Pictures
+
+# The README's pictures, taken in a real VS Code with the packaged extension.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['scripts/editor-pictures.mjs', '.github/workflows/pictures.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.16.0'
+          cache: 'npm'
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - run: node scripts/package-vsix.mjs --target linux-x64 --out dist
+
+      - name: Take the pictures
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+          xvfb-run -a -s '-screen 0 1280x800x24' node scripts/editor-pictures.mjs dist/aegis-linux-x64-*.vsix pictures
+          cd pictures/frames
+          ffmpeg -loglevel error -f concat -i list.txt -vf 'fps=5,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=none' ../aegis.gif
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures
+          path: pictures

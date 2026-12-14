@@ -4,6 +4,8 @@ import type { PreviewLine } from '../../core/search/preview'
 export type ViewState =
   | { kind: 'noFolder' }
   | { kind: 'disabled' }
+  /** The folder is open in restricted mode. */
+  | { kind: 'untrusted' }
   /** The embedding model is not on this computer yet, or its files are damaged. */
   | { kind: 'setup'; megabytes: string; host: string; damaged: boolean }
   | { kind: 'downloading' }
@@ -31,7 +33,7 @@ export type ToView =
   /** Focuses the input; `query` replaces its text. */
   | { type: 'focus'; query?: string }
 
-export type ViewAction = 'download' | 'retry' | 'cancel' | 'openFolder' | 'enable'
+export type ViewAction = 'download' | 'retry' | 'cancel' | 'openFolder' | 'enable' | 'trust'
 
 export type FromView =
   | { type: 'ready' }
@@ -40,7 +42,7 @@ export type FromView =
   | { type: 'open'; id: number; index: number; beside: boolean; keepFocus: boolean }
   | { type: 'action'; action: ViewAction }
 
-const ACTIONS: readonly string[] = ['download', 'retry', 'cancel', 'openFolder', 'enable'] satisfies ViewAction[]
+const ACTIONS: readonly string[] = ['download', 'retry', 'cancel', 'openFolder', 'enable', 'trust'] satisfies ViewAction[]
 export const MAX_QUERY_CHARS = 500
 
 const isIndex = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0

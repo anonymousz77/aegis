@@ -18,6 +18,19 @@
   "engines": {
     "vscode": "^1.85.0"
   },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Secrets are detected as usual. Semantic search, history scans, the pre-commit hook and moving a secret to .env run git, which follows settings stored in the folder, so they wait until you trust it.",
+      "restrictedConfigurations": [
+        "aegis.offlineOnly"
+      ]
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "Aegis reads files and runs git on this computer."
+    }
+  },
   "categories": [
     "Linters",
     "Machine Learning",
@@ -72,12 +85,14 @@
       {
         "command": "aegis.installHook",
         "title": "Install Pre-commit Hook",
-        "category": "Aegis"
+        "category": "Aegis",
+        "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "aegis.uninstallHook",
         "title": "Uninstall Pre-commit Hook",
-        "category": "Aegis"
+        "category": "Aegis",
+        "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "aegis.moveToEnv",
@@ -201,8 +216,10 @@
     "test": "vitest run",
     "test:integration": "vitest run test/integration/inference.worker.integration.test.ts",
     "download-model": "node esbuild.js && node out/tools/download-model.cjs",
-    "package": "npm run build && vsce package --no-dependencies",
-    "test:ui": "node esbuild.js && playwright test"
+    "package": "npm run build && node scripts/package-vsix.mjs",
+    "test:ui": "node esbuild.js && playwright test",
+    "package:all": "npm run build && node scripts/package-vsix.mjs --all",
+    "test:e2e": "node test/e2e/run.mjs"
   },
   "dependencies": {
     "@huggingface/tokenizers": "0.2.0",
@@ -217,6 +234,7 @@
     "@types/node": "22.20.0",
     "@types/vscode": "1.85.0",
     "@vitest/coverage-v8": "5.1.2",
+    "@vscode/test-electron": "3.1.0",
     "@vscode/vsce": "4.1.1",
     "ajv": "8.20.0",
     "ajv-draft-04": "1.0.0",
@@ -225,6 +243,7 @@
     "eslint": "10.16.0",
     "fast-check": "4.11.0",
     "globals": "17.14.0",
+    "ovsx": "1.5.0",
     "selfsigned": "^5.5.0",
     "typescript": "5.9.3",
     "typescript-eslint": "8.74.0",

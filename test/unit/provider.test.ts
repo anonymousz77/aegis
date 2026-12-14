@@ -163,7 +163,7 @@ describe('SecretsDiagnosticProvider with stage-2', () => {
     await provider.scanDocument(doc)
     const d = latestCollection().get(doc.uri)!
     expect(d).toHaveLength(1)
-    expect(d[0].message).toContain('Likely secret (no vendor rule) (ML confidence 95%)')
+    expect(d[0].message).toContain('Possible credential of an unknown vendor (ML confidence 95%)')
     expect(d[0].severity).toBe(vscode.DiagnosticSeverity.Error)
   })
 

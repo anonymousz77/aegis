@@ -15,7 +15,7 @@ export interface SecretRule {
 export const SECRET_RULES: SecretRule[] = [
   {
     id: 'aws-access-token',
-    vendor: 'AWS Access Key ID (IAM long-term AKIA, STS temp ASIA, etc.)',
+    vendor: 'AWS Access Key ID',
     regex: /\b(?:A3T[A-Z0-9]|AKIA|ASIA|ABIA|ACCA)[A-Z2-7]{16}\b/g,
     baseSeverity: 'high',
     source: 'gitleaks gitleaks.toml → aws-access-token, verbatim',
