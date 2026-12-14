@@ -165,7 +165,7 @@
           "type": "integer",
           "default": 100000,
           "minimum": 1000,
-          "maximum": 1000000,
+          "maximum": 200000,
           "markdownDescription": "Upper limit for indexed functions, classes and text blocks. Each one takes about 4 KB of memory while search is in use."
         }
       }

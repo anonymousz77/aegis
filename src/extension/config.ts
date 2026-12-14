@@ -22,7 +22,7 @@ const DEFAULTS: AegisConfig = {
 const globs = (value: unknown): string[] | undefined =>
   Array.isArray(value) ? value.filter((g): g is string => typeof g === 'string') : undefined
 const chunkLimit = (value: unknown): number =>
-  typeof value === 'number' && Number.isFinite(value) ? Math.min(1_000_000, Math.max(1000, Math.floor(value))) : DEFAULTS.search.maxChunks
+  typeof value === 'number' && Number.isFinite(value) ? Math.min(200_000, Math.max(1000, Math.floor(value))) : DEFAULTS.search.maxChunks
 
 export class ConfigService {
   get(): AegisConfig {

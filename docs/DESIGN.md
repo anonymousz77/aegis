@@ -28,7 +28,7 @@ similar vectors quickly. **MRR@10** rates a search by the position of the right 
 **τ** is the probability from which the model's verdict is reported, and **τ_high** the one for high severity.
 
 The product promise is that **no source code, snippet, or code-derived payload leaves the machine.**
-Code and tests enforce that promise. The extension makes one kind of connection, after asking: a download of
+Code and tests enforce that promise. The extension makes one kind of connection, by default only after asking: a download of
 pinned model files whose SHA-256 hashes are committed in a manifest. The GitHub Action runs on GitHub, not on the developer's machine, and uploads
 its report to GitHub code scanning: paths, line numbers and masked previews.
 
@@ -55,7 +55,7 @@ missed says so.
 
 | # | Goal | Pass mark | Result |
 |---|------|-----------|--------|
-| G1 | Warnings worth reading | On open-source repositories the model has never seen: an alarm in at most 5 of 1,000 clean files (files without a credential), a high-severity alarm in at most 1 of 1,000, and at least 95% of the generated credentials found that were put into other files | [stage 2](./results/stage2/README.md) |
+| G1 | Warnings worth reading | On open-source repositories the model has never seen, the model raises an alarm in at most 5 of 1,000 clean files (files without a credential), a high-severity alarm in at most 1 of 1,000, and at least 95% of the generated credentials found that were put into other files | [stage 2](./results/stage2/README.md) |
 | G2 | Credentials of unknown providers | Each family of providers, such as payment or cloud services, is left out of training in turn and then searched for. At least 90% are found on average, and the result of every family is published | [stage 2](./results/stage2/README.md) |
 | G3 | Comparison with other scanners | Aegis, gitleaks, TruffleHog and detect-secrets on the same files, with their outputs committed (credentials masked). No pass mark: a measurement | [benchmark](./results/benchmark/README.md) |
 | G4 | Useful semantic search | Both searches together beat each one alone, in every language of CodeSearchNet (MRR@10) | **Met**: [search](./results/search/README.md) |
@@ -106,7 +106,8 @@ missed says so.
 
 *   **Given** `package-lock.json` with thousands of `sha512-…` integrity strings.
 *   **When** it is opened or a workspace scan runs.
-*   **Then** stage-2 suppresses the integrity hashes; no diagnostics are produced for them.
+*   **Then** stage-2 keeps the integrity hashes quiet. A model decides, so a rare one can slip through; the
+    results count them.
 
 ### CUJ 4: Natural-language code search
 
@@ -446,7 +447,7 @@ can be searched meanwhile, and later only changed files are embedded again. Numb
 
 **What a large workspace costs.** An index takes about 4 KB of memory per chunk. The limit
 `aegis.search.maxChunks` counts for each workspace folder and is 100,000 by default, about
-7,000 files of ordinary size. The budgets hold up to there. The setting can be raised, at this price:
+7,000 files of ordinary size. The budgets hold up to there. The setting can be raised to 200,000, at this price:
 
 | Chunks of random text | Question, p95 | Memory | On disk | Opening |
 |---:|---:|---:|---:|---:|
@@ -586,8 +587,9 @@ Coverage thresholds in CI: `src/core/**` and `src/net/**` ≥ 90% lines, overall
 
 *   **Pros:** exact and trivial, no graph to maintain.
 *   **Cons:** 51 ms at 100,000 chunks, where the graph needs about 1 ms.
-*   **Reason for rejection:** a close call at the default limit. The graph leaves room for larger workspaces and
-    slower computers, and finds 97 to 99% of the same results (ADR-0005).
+*   **Reason for rejection:** a close call at the default limit. In the pinned repository it would fit the budget,
+    on random text, where the keyword part is slow, it would not. The graph finds 97 to 99% of the same results and
+    also serves slower computers (ADR-0005). It costs about 1 ms per chunk while indexing, beside the embedding.
 
 ### Alternative F: Adopt all rules of gitleaks
 
@@ -596,6 +598,12 @@ Coverage thresholds in CI: `src/core/**` and `src/net/**` ≥ 90% lines, overall
     to be translated from Go's regular expressions and checked for speed on hostile input.
 *   **Reason for rejection:** rules are kept for formats that identify themselves. More can be added
     one by one.
+
+### Alternative G: Two extensions, one for secrets and one for search
+
+*   **Pros:** each is simpler; whoever wants only detection never meets the search model.
+*   **Cons:** the guard, the packaging per platform and the release process would exist twice.
+*   **Reason for rejection:** search costs nothing until it is opened: no model in the package, no worker, no index.
 
 ---
 
@@ -623,6 +631,9 @@ Coverage thresholds in CI: `src/core/**` and `src/net/**` ≥ 90% lines, overall
 
 ## Known limits
 
+*   **The false-alarm goal is about the model.** Strings that match a vendor's format are always reported, also
+    example keys in documentation and tests, and are not part of that number. The comparison with other scanners
+    counts every report.
 *   **The credentials in the training and test data are generated.** The files around them are real. How
     many real leaks Aegis finds is not measured.
 *   **Passwords are the weakest spot.** A short password looks like any other word, so the name it is assigned to
@@ -633,6 +644,8 @@ Coverage thresholds in CI: `src/core/**` and `src/net/**` ≥ 90% lines, overall
 
 ## Future work
 
+*   Evaluate the trees in TypeScript. Detection would not need ONNX Runtime any more, neither in the editor nor in
+    the CLI and the demo; only search would.
 *   Int8 vectors in the search index: a quarter of the memory, and a higher limit.
 *   Per-language stage-2 context features from tree-sitter (string-literal node kinds) instead of
     regex heuristics.
@@ -640,7 +653,6 @@ Coverage thresholds in CI: `src/core/**` and `src/net/**` ≥ 90% lines, overall
 *   Keywords of all files first, vectors afterwards, so that exact names can be found almost at once.
 *   Keep the vectors of functions that did not change when their file does.
 *   Score all values of a file that holds more than 2,000 of them, in batches.
-*   Evaluate the trees in TypeScript. The CLI and the demo would not need ONNX Runtime any more.
 
 ---
 
