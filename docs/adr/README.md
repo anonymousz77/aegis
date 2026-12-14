@@ -6,7 +6,7 @@ supersedes an earlier one with a new record.
 
 | ADR | Title | Status |
 |-----|-------|--------|
-| [0001](0001-two-stage-detection.md) | Two-stage secret detection; rules are never suppressed by the model | Accepted |
+| [0001](0001-two-stage-detection.md) | Two-stage secret detection; vendor rules are never suppressed by the model | Accepted |
 | [0002](0002-single-source-features.md) | Stage-2 features implemented once, in TypeScript | Accepted |
 | [0003](0003-stage2-model-family.md) | Gradient-boosted trees for stage-2; transformer only if it wins within budget | Accepted |
 | [0004](0004-onnx-runtime-per-platform.md) | Native ONNX Runtime per platform, WASM fallback | Accepted |

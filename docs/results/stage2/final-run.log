@@ -1,0 +1,44 @@
+[eval] vendor_identity/hgb [val]: PR-AUC 0.9979, secrets found 0.9889 (model 0.9889, high 0.7739), clean files alarmed per 1k 2.31 (high 0.45, stage-1 341.5), novel 0.9950, tau 0.5000/0.9912, trees 456, 343.9 s
+[eval] vendor_identity/lgbm [val]: PR-AUC 0.9984, secrets found 0.9924 (model 0.9924, high 0.8253), clean files alarmed per 1k 3.30 (high 0.45, stage-1 341.5), novel 0.9950, tau 0.5211/0.9921, trees 608, 61.3 s
+[eval] agnostic/hgb [val]: PR-AUC 0.9976, secrets found 0.9902 (model 0.9899, high 0.7608), clean files alarmed per 1k 3.22 (high 0.49, stage-1 341.5), novel 0.9950, tau 0.5289/0.9902, trees 531, 211.9 s
+[eval] agnostic/lgbm [val]: PR-AUC 0.9981, secrets found 0.9883 (model 0.9882, high 0.8502), clean files alarmed per 1k 3.18 (high 0.54, stage-1 341.5), novel 0.9967, tau 0.6032/0.9871, trees 509, 52.3 s
+[eval] agnostic_novel/hgb [val]: PR-AUC 0.9976, secrets found 0.9898 (model 0.9894, high 0.7450), clean files alarmed per 1k 2.85 (high 0.45, stage-1 341.5), novel 0.9983, tau 0.5000/0.9937, trees 558, 226.2 s
+[eval] agnostic_novel/lgbm [val]: PR-AUC 0.9980, secrets found 0.9894 (model 0.9893, high 0.8238), clean files alarmed per 1k 3.22 (high 0.54, stage-1 341.5), novel 0.9983, tau 0.5914/0.9859, trees 505, 51.7 s
+[lofo] vendor_identity/lgbm -ai [val]: recall ID 1.000 -> LOFO 0.996
+[lofo] vendor_identity/lgbm -aws [val]: recall ID 0.998 -> LOFO 0.831
+[lofo] vendor_identity/lgbm -chat [val]: recall ID 0.998 -> LOFO 0.923
+[lofo] vendor_identity/lgbm -devops [val]: recall ID 0.993 -> LOFO 0.974
+[lofo] vendor_identity/lgbm -generic [val]: recall ID 0.966 -> LOFO 0.430
+[lofo] vendor_identity/lgbm -google [val]: recall ID 1.000 -> LOFO 0.995
+[lofo] vendor_identity/lgbm -messaging [val]: recall ID 0.990 -> LOFO 0.842
+[lofo] vendor_identity/lgbm -payments [val]: recall ID 0.999 -> LOFO 0.988
+[lofo] vendor_identity/lgbm -vcs [val]: recall ID 0.999 -> LOFO 0.985
+[lofo] agnostic/hgb -ai [val]: recall ID 1.000 -> LOFO 0.994
+[lofo] agnostic/hgb -aws [val]: recall ID 0.992 -> LOFO 0.769
+[lofo] agnostic/hgb -chat [val]: recall ID 0.996 -> LOFO 0.906
+[lofo] agnostic/hgb -devops [val]: recall ID 0.992 -> LOFO 0.973
+[lofo] agnostic/hgb -generic [val]: recall ID 0.959 -> LOFO 0.381
+[lofo] agnostic/hgb -google [val]: recall ID 1.000 -> LOFO 0.997
+[lofo] agnostic/hgb -messaging [val]: recall ID 0.985 -> LOFO 0.826
+[lofo] agnostic/hgb -payments [val]: recall ID 0.996 -> LOFO 0.986
+[lofo] agnostic/hgb -vcs [val]: recall ID 0.998 -> LOFO 0.987
+[lofo] agnostic_novel/hgb -ai [val]: recall ID 1.000 -> LOFO 0.998
+[lofo] agnostic_novel/hgb -aws [val]: recall ID 0.990 -> LOFO 0.797
+[lofo] agnostic_novel/hgb -chat [val]: recall ID 0.996 -> LOFO 0.909
+[lofo] agnostic_novel/hgb -devops [val]: recall ID 0.993 -> LOFO 0.972
+[lofo] agnostic_novel/hgb -generic [val]: recall ID 0.958 -> LOFO 0.337
+[lofo] agnostic_novel/hgb -google [val]: recall ID 1.000 -> LOFO 0.990
+[lofo] agnostic_novel/hgb -messaging [val]: recall ID 0.984 -> LOFO 0.843
+[lofo] agnostic_novel/hgb -payments [val]: recall ID 0.994 -> LOFO 0.984
+[lofo] agnostic_novel/hgb -vcs [val]: recall ID 0.997 -> LOFO 0.991
+[lofo] vendor_identity: mean validation recall 0.8850
+[lofo] agnostic: mean validation recall 0.8686
+[lofo] agnostic_novel: mean validation recall 0.8688
+[eval] shipping agnostic_novel/hgb (chosen on validation); now evaluating on test
+[test] vendor_identity/hgb [test]: PR-AUC 0.9989, secrets found 0.9881 (model 0.9881, high 0.7766), clean files alarmed per 1k 3.40 (high 1.01, stage-1 311.2), novel 0.9850, tau 0.5000/0.9912, trees 456
+[test] vendor_identity/lgbm [test]: PR-AUC 0.9991, secrets found 0.9936 (model 0.9936, high 0.8267), clean files alarmed per 1k 4.50 (high 0.83, stage-1 311.2), novel 0.9950, tau 0.5211/0.9921, trees 608
+[test] agnostic/hgb [test]: PR-AUC 0.9986, secrets found 0.9914 (model 0.9911, high 0.7705), clean files alarmed per 1k 3.95 (high 1.01, stage-1 311.2), novel 0.9867, tau 0.5289/0.9902, trees 531
+[test] agnostic/lgbm [test]: PR-AUC 0.9988, secrets found 0.9890 (model 0.9889, high 0.8457), clean files alarmed per 1k 4.14 (high 1.10, stage-1 311.2), novel 0.9917, tau 0.6032/0.9871, trees 509
+[test] agnostic_novel/hgb [test]: PR-AUC 0.9988, secrets found 0.9906 (model 0.9906, high 0.7571), clean files alarmed per 1k 3.95 (high 0.92, stage-1 311.2), novel 1.0000, tau 0.5000/0.9937, trees 558
+[test] agnostic_novel/lgbm [test]: PR-AUC 0.9990, secrets found 0.9910 (model 0.9909, high 0.8147), clean files alarmed per 1k 4.23 (high 0.92, stage-1 311.2), novel 1.0000, tau 0.5914/0.9859, trees 505
+[eval] shipped agnostic_novel/hgb; results in /home/runner/work/aegis/aegis/docs/results/stage2; 5519.5 s

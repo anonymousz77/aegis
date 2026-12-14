@@ -10,7 +10,7 @@ import {
   type Finding,
   type ScanOptions,
 } from './pipeline'
-import type { Severity } from './rules'
+import { isHarmlessUrlPassword, URL_PASSWORD_RULE, type Severity } from './rules'
 
 /**
  * Stage-2 decision logic (ADR-0001), independent of any inference runtime:
@@ -18,6 +18,8 @@ import type { Severity } from './rules'
  *   - vendor-rule hits are always reported; the model only annotates them with
  *     a probability and may lower severity by one step when it is very sure
  *     the hit is benign (p < 0.05) *and* a context signal agrees;
+ *   - a password inside a URL has no format of its own, so that rule only points
+ *     at it and the model decides, as for every other candidate;
  *   - every other candidate is reported only if its calibrated probability is
  *     ≥ τ, as `high` when p ≥ τ_high and `medium` otherwise;
  *   - without a model (disabled, failed to load) the stage-1 entropy gate is used.
@@ -156,6 +158,14 @@ export async function scoreCandidates(text: string, filePath: string, model: Sta
 
 const overlaps = (a0: number, a1: number, b0: number, b1: number): boolean => a0 < b1 && b0 < a1
 
+/** A password in a URL on its way to a real server, and neither a word from a manual nor in a test. */
+function mayBeWeakPassword(text: string, f: Finding): boolean {
+  if (f.signals.includes('is_test_file') || f.signals.includes('known_example_value')) return false
+  const value = text.slice(f.startOffset + 3, f.endOffset - 1)
+  const colon = value.indexOf(':')
+  return !isHarmlessUrlPassword(value.slice(0, colon), value.slice(colon + 1), text.slice(f.endOffset, f.endOffset + 260))
+}
+
 /** Pure ADR-0001 decision function over rule findings and scored candidates. */
 export function decide(
   text: string,
@@ -165,14 +175,28 @@ export function decide(
   meta: Pick<Stage2Meta, 'threshold' | 'threshold_high'>
 ): Finding[] {
   const out: Finding[] = []
+  const unlikely: Finding[] = []
 
   for (const rf of ruleFindings) {
+    // Of `://user:password@` only the password counts; a long user name is a candidate of its own.
+    const from = rf.ruleId === URL_PASSWORD_RULE ? text.indexOf(':', rf.startOffset + 3) + 1 : rf.startOffset
     let p: number | undefined
     for (const c of scored) {
-      if (overlaps(c.start, c.end, rf.startOffset, rf.endOffset)) p = Math.max(p ?? 0, c.probability)
+      if (overlaps(c.start, c.end, from, rf.endOffset)) p = Math.max(p ?? 0, c.probability)
     }
     const finding: Finding = { ...rf, signals: [...rf.signals], source: 'rule' }
-    if (p !== undefined) {
+    if (rf.ruleId === URL_PASSWORD_RULE) {
+      // Not scored: a reference such as `$DB_PASSWORD`, or a file with too many candidates.
+      if (p === undefined ? rf.signals.includes('placeholder_password') : p < meta.threshold) {
+        // `Welcome1` looks like no credential and may be one all the same: listed, but below every warning.
+        if (p !== undefined && mayBeWeakPassword(text, rf)) unlikely.push({ ...finding, severity: 'low', probability: p })
+        continue
+      }
+      if (p !== undefined) {
+        finding.probability = p
+        if (!rf.signals.includes('known_example_value')) finding.severity = p >= meta.threshold_high ? 'high' : 'medium'
+      }
+    } else if (p !== undefined) {
       finding.probability = p
       if (p < RULE_DOWNGRADE_PROBABILITY && rf.signals.some((s) => DOWNGRADE_SIGNALS.has(s))) {
         finding.severity = stepDown(finding.severity)
@@ -182,10 +206,12 @@ export function decide(
     out.push(finding)
   }
 
-  // Generic candidates: not covered by a rule, above τ; keep the most probable of overlapping ones.
+  // Generic candidates: not inside a finding from above, above τ; keep the most probable of overlapping ones.
+  // `https://<token>:x-oauth-basic@host` has its secret where the user name stands.
+  const reported = [...out]
   const flagged = scored
     .filter((c) => c.probability >= meta.threshold)
-    .filter((c) => !ruleFindings.some((rf) => overlaps(c.start, c.end, rf.startOffset, rf.endOffset)))
+    .filter((c) => !reported.some((f) => overlaps(c.start, c.end, f.startOffset, f.endOffset)))
     .sort((a, b) => b.probability - a.probability)
   const kept: ScoredCandidate[] = []
   for (const c of flagged) {
@@ -207,6 +233,7 @@ export function decide(
       probability: c.probability,
     })
   }
+  for (const f of unlikely) if (!out.some((o) => overlaps(f.startOffset, f.endOffset, o.startOffset, o.endOffset))) out.push(f)
   return out.sort((a, b) => a.startOffset - b.startOffset)
 }
 

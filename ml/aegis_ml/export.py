@@ -32,7 +32,6 @@ import numpy as np
 import onnxruntime as ort
 
 from aegis_ml.dataset import load, subset
-from aegis_ml.evaluate import git_sha
 from aegis_ml.featurize_client import OffsetMap, featurize_records, schema
 from aegis_ml.generators import FORMATS
 from aegis_ml.inject import TEMPLATES, render_template
@@ -50,7 +49,7 @@ SHIPPABLE_VARIANTS = ("agnostic", "agnostic_novel")  # never the vendor-identity
 MODEL_KINDS = ("hgb", "lgbm")
 
 
-def load_pickled_model(variant: str, kind: str) -> Calibrated:
+def load_pickled_model(variant: str, kind: str, evaluated_sha256: str) -> Calibrated:
     """Load a model written by `aegis_ml.evaluate` in the local data directory.
 
     Unpickling runs code, so the file must be the one evaluate wrote: the path is
@@ -64,6 +63,8 @@ def load_pickled_model(variant: str, kind: str) -> Calibrated:
     expected = path.with_name(path.name + ".sha256").read_text(encoding="ascii").strip()
     if hashlib.sha256(blob).hexdigest() != expected:
         raise SystemExit(f"{path.name}: SHA-256 does not match the digest written by aegis_ml.evaluate")
+    if expected != evaluated_sha256:
+        raise SystemExit(f"{path.name} is newer than metrics.json: run `python -m aegis_ml.evaluate --final` first")
     model: Calibrated = pickle.loads(blob)  # noqa: S301 - digest-verified local artifact (see docstring)
     return model
 
@@ -76,6 +77,10 @@ def to_onnx(m: Calibrated, n_features: int) -> bytes:
         onx = convert_lightgbm(
             m.model, initial_types=[("input", MLFloat([None, n_features]))], zipmap=False, target_opset=15
         )
+        # The converter declares one label per run, however many rows go in; the runtime
+        # then prints a warning on every batch.
+        for output in onx.graph.output:
+            output.type.tensor_type.shape.dim[0].dim_param = "rows"
     else:
         from skl2onnx import convert_sklearn
         from skl2onnx.common.data_types import FloatTensorType
@@ -131,7 +136,7 @@ def parity_fixture(m: Calibrated, model_bytes: bytes, seed: int = 99) -> dict[st
             by_file.setdefault(r["id"], []).append(r)
     X = np.asarray([r["x"] for f in files for r in by_file.get(f["id"], [])], dtype=np.float32)
     raw = onnx_proba(model_bytes, X)
-    cal = m.iso.predict(raw)
+    cal = m.cal.predict(raw)
     out_files, k = [], 0
     for f in files:
         cands = []
@@ -158,21 +163,21 @@ def main() -> int:
     variant, kind = ship.split("/")
     if variant not in SHIPPABLE_VARIANTS or kind not in MODEL_KINDS:
         raise SystemExit(f"refusing to export {ship!r}: only {SHIPPABLE_VARIANTS} x {MODEL_KINDS} can ship")
-    m = load_pickled_model(variant, kind)
+    m = load_pickled_model(variant, kind, metrics["selection"]["shipped_model_sha256"])
 
     sch = schema()
     data = load()
     model_bytes = to_onnx(m, len(sch["names"]))
 
-    te = subset(data, "test")
-    X = design_matrix(te, data.xcols, variant, None)
+    va = subset(data, "val")
+    X = design_matrix(va, data.xcols, variant, None)
     sample = np.random.default_rng(0).choice(len(X), size=min(20000, len(X)), replace=False)
     py = m.raw(X[sample])
     ox = onnx_proba(model_bytes, X[sample])
     diff = np.abs(py - ox)
-    flips = int(np.sum((m.iso.predict(py) >= m.tau) != (m.iso.predict(ox) >= m.tau)))
+    flips = int(np.sum((m.cal.predict(py) >= m.tau) != (m.cal.predict(ox) >= m.tau)))
     print(
-        f"[export] ONNX vs Python on {len(sample)} test rows: max |dp| = {diff.max():.2e}, decision flips at tau = {flips}"
+        f"[export] ONNX vs Python on {len(sample)} validation rows: max |dp| = {diff.max():.2e}, decision flips at tau = {flips}"
     )
     if diff.max() > 1e-3 or flips > 0:
         raise SystemExit("ONNX output disagrees with the trained model")
@@ -193,8 +198,8 @@ def main() -> int:
         "output": "probabilities",
         "calibration": {
             "method": "isotonic",
-            "x": [float(v) for v in m.iso.X_thresholds_],
-            "y": [float(v) for v in m.iso.y_thresholds_],
+            "x": [float(v) for v in m.cal.x],
+            "y": [float(v) for v in m.cal.y],
         },
         "threshold": m.tau,
         "threshold_high": m.tau_high,
@@ -202,14 +207,14 @@ def main() -> int:
         "bytes": len(model_bytes),
         "metrics": {
             "test_pr_auc": shipped["pr_auc"],
-            "test_candidate_precision": shipped["candidate_level"]["precision"],
-            "test_candidate_recall": shipped["candidate_level"]["recall"],
+            "test_secret_recall": shipped["secret_level"]["recall_end_to_end"],
             "test_secret_recall_model": shipped["secret_level"]["recall_model"],
+            "test_clean_files_with_alarm_per_1k": shipped["clean_files"]["model_at_tau"]["files_with_fp_per_1k"],
             "lofo_mean_recall": metrics["lofo_mean_recall"].get(variant),
         },
         "onnx_parity": {"rows": int(len(sample)), "max_abs_diff": float(diff.max())},
-        "git_sha": git_sha(),
-        "trained_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "evaluated_at_commit": metrics["git_sha"],
+        "exported_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
     (MODEL_DIR / "stage2.meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n")
 

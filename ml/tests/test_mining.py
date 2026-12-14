@@ -66,7 +66,7 @@ def test_inside_rejects_paths_that_escape_the_root(tmp_path: Path) -> None:
     assert not inside(root, root / ".." / "outside.txt")
 
 
-def test_export_refuses_a_tampered_model_pickle(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_export_refuses_a_model_that_was_changed_or_not_evaluated(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     import hashlib
     import pickle
 
@@ -80,10 +80,13 @@ def test_export_refuses_a_tampered_model_pickle(tmp_path: Path, monkeypatch) -> 
     blob = pickle.dumps({"ok": True})
     (models / "agnostic__hgb.pkl").write_bytes(blob)
     (models / "agnostic__hgb.pkl.sha256").write_text(hashlib.sha256(blob).hexdigest(), encoding="ascii")
-    assert load_pickled_model("agnostic", "hgb") == {"ok": True}
+    evaluated = hashlib.sha256(blob).hexdigest()
+    assert load_pickled_model("agnostic", "hgb", evaluated) == {"ok": True}
+    with pytest.raises(SystemExit, match="newer than metrics.json"):
+        load_pickled_model("agnostic", "hgb", "0" * 64)
     (models / "agnostic__hgb.pkl").write_bytes(pickle.dumps({"ok": False}))
     with pytest.raises(SystemExit, match="SHA-256"):
-        load_pickled_model("agnostic", "hgb")
+        load_pickled_model("agnostic", "hgb", evaluated)
 
 
 def test_negative_type_is_linear_time_on_adversarial_tokens() -> None:

@@ -1,4 +1,4 @@
-import { SECRET_RULES, type Severity, isPlaceholderPassword } from './rules'
+import { SECRET_RULES, type Severity, URL_PASSWORD_RULE, isInterpolated, isPlaceholderPassword } from './rules'
 import { extractCandidateTokens, isHighEntropy, classifyCharset, shannonEntropy, type Charset } from './entropy'
 import {
   isTestFilePath,
@@ -51,11 +51,14 @@ function entropyBucketLabel(bits: number, charset: Charset): string {
   return 'low'
 }
 
-function lineOf(text: string, offset: number): string {
-  const lineStart = text.lastIndexOf('\n', offset - 1) + 1
-  const nextNewline = text.indexOf('\n', offset)
-  const lineEnd = nextNewline === -1 ? text.length : nextNewline
-  return text.slice(lineStart, lineEnd)
+/** Farther than this from the start of its line, a value stands in generated text, not in a comment. */
+const COMMENT_REACH = 2000
+
+function inCommentLine(text: string, offset: number): boolean {
+  const before = text.slice(Math.max(0, offset - COMMENT_REACH), offset)
+  const lineStart = before.lastIndexOf('\n') + 1
+  if (lineStart === 0 && offset > COMMENT_REACH) return false
+  return isCommentLine(before.slice(lineStart) + text.slice(offset, offset + 1))
 }
 
 /** Applies the shared identifier/test-file/comment signals to a base severity. */
@@ -85,7 +88,7 @@ export function applyContextualSignals(
     }
   }
 
-  if (isCommentLine(lineOf(text, start))) {
+  if (inCommentLine(text, start)) {
     signals.push('is_comment')
   }
 
@@ -100,6 +103,7 @@ export function scanRules(text: string, opts: ScanOptions): Finding[] {
     rule.regex.lastIndex = 0
     let match: RegExpExecArray | null
     while ((match = rule.regex.exec(text))) {
+      if (rule.id === URL_PASSWORD_RULE && isInterpolated(match[2])) continue // a template, no value
       const token = match[0]
       const start = match.index
       const end = start + token.length
@@ -114,8 +118,8 @@ export function scanRules(text: string, opts: ScanOptions): Finding[] {
       )
 
       let severity = contextSeverity
-      if (rule.id === 'generic-uri-credential') {
-        const password = match[1]
+      if (rule.id === URL_PASSWORD_RULE) {
+        const password = match[2]
         if (password && isPlaceholderPassword(password) && !signals.includes('known_example_value')) {
           severity = 'low'
           signals.push('placeholder_password')
@@ -150,14 +154,12 @@ export function headline(finding: Finding): string {
  */
 export function scan(text: string, opts: ScanOptions): Finding[] {
   const findings = scanRules(text, opts)
-  const coveredSpans: Array<[number, number]> = findings.map((f) => [f.startOffset, f.endOffset])
-
-  const isCovered = (start: number, end: number): boolean =>
-    coveredSpans.some(([coveredStart, coveredEnd]) => start < coveredEnd && end > coveredStart)
+  // One mark per character, so that the cost of a check does not grow with the number of findings.
+  const covered = new Uint8Array(text.length)
+  for (const f of findings) covered.fill(1, f.startOffset, f.endOffset)
 
   for (const candidate of extractCandidateTokens(text)) {
-    if (isCovered(candidate.start, candidate.end)) continue
-    if (!isHighEntropy(candidate.token)) continue
+    if (!isHighEntropy(candidate.token) || covered.subarray(candidate.start, candidate.end).includes(1)) continue
 
     const charset = classifyCharset(candidate.token)
     const bits = shannonEntropy(candidate.token)
@@ -178,7 +180,7 @@ export function scan(text: string, opts: ScanOptions): Finding[] {
       source: 'entropy',
     })
 
-    coveredSpans.push([candidate.start, candidate.end])
+    covered.fill(1, candidate.start, candidate.end)
   }
 
   return findings.sort((a, b) => a.startOffset - b.startOffset)

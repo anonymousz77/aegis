@@ -181,16 +181,17 @@ Each goal has a measurable acceptance criterion; the numbers we actually achieve
  stage-1  ──────────────────────────────────────────────────────────────────────────────┐
    rules (gitleaks/detect-secrets-derived regexes, vendor-specific)    → RuleHit[]       │
    candidate extractor (quoted strings, assignment RHS, URL creds,      → Candidate[]    │
-     key: value, header values; len ≥ 16, token shape; not in rule span)                 │
+     key: value, header values; len ≥ 16 or password-like; not in vendor-rule span)      │
    context signals (identifier hint, test path, comment, known examples, placeholders)   │
    ▼                                                                                     │
- features (core/secrets/features.ts, schema v1, ~45 floats, provider-agnostic)           │
+ features (core/secrets/features.ts, schema v8, 79 floats, provider-agnostic)            │
    ▼                                                                                     │
  stage-2 scorer (GBM ONNX; ORT native in extension, ORT WASM in CLI/web)                 │
    p = calibrate(model(features))                                                        │
    ▼                                                                                     │
  decision                                                                                │
    RuleHit         → always reported; p shown as confidence; severity from rule+context ◀┘
+   URL password    → the rule only points at it; reported iff p ≥ τ, like a candidate
    Candidate       → reported iff p ≥ τ (calibrated threshold); severity: p ≥ τ_high → high, else medium
    suppression     → baseline fingerprints, inline `aegis-allow`, allowlist file
    ▼
@@ -201,7 +202,11 @@ Each goal has a measurable acceptance criterion; the numbers we actually achieve
     charset, sometimes checksums). Letting a learned model suppress a `ghp_…` token would trade a
     rare false positive for a possible missed leak. Stage-2 instead annotates rule hits with a
     probability and can only *lower* severity by one step when its score is very low and context
-    signals agree (test file, example identifier). Rationale in ADR-0001.
+    signals agree (test file, example identifier). The one exception is a password inside a URL, which
+    has no format a rule could check. Rationale in ADR-0001.
+*   **Every step is linear in the size of the file.** A scanned repository may be hostile, so patterns
+    are bounded and line features look at 400 characters on each side of a token.
+    `test/core/hostileInput.test.ts` feeds 1 MB of awkward texts to every step.
 *   **Why stage-2 sees broad candidates, not only entropy hits.** The entropy gate alone drops short or
     low-entropy credentials (e.g. 24-char passwords). Stage-2 is the precision filter, so stage-1 can
     afford to be generous. Candidate count is bounded (≤ 2,000 per file) to bound latency.
@@ -230,7 +235,8 @@ Each goal has a measurable acceptance criterion; the numbers we actually achieve
    dataset/      group-aware splits (by repo for negatives, by template+family for positives);
                  LOFO splits per family; deterministic seeds
    train/        HistGradientBoosting (sklearn) baseline + LightGBM; class weights; early stopping
-   calibrate/    isotonic on a validation split; threshold τ chosen for precision ≥ 0.95 on val
+   calibrate/    isotonic on a validation split; τ and τ_high from a false-alarm budget: at most 5 / 1
+                 of 1,000 clean files, in 9 of 10 random sets of 15 validation repositories
    export/       skl2onnx/onnxmltools → ONNX (zipmap off), + stage2.meta.json {schema_version,
                  feature_names, threshold, calibration table, sha256, metrics}
    evaluate/     ID + LOFO P/R/F1, PR curves (PNG + CSV), reliability diagram, ablations
@@ -340,7 +346,8 @@ ADR-0008.
 *   **CLI** (`aegis-secretscan` on npm, binary `aegis`): `scan [paths…] [--staged | --history [--since]]
     [--format text|json|sarif] [--baseline file] [--no-stage2] [--fail-on low|medium|high]`,
     `baseline create|update`, `hook install|uninstall`, `version`. SARIF 2.1.0 with
-    `partialFingerprints` so code scanning de-duplicates alerts across runs.
+    `partialFingerprints`, and one rule per severity, because GitHub reads an alert's severity from
+    its rule.
 *   **GitHub Action** (`action.yml`, composite): runs the CLI, writes SARIF, uploads via
     `github/codeql-action/upload-sarif`, fails per `fail-on`.
 
@@ -367,14 +374,14 @@ request that changes what they measure and on demand.
 | Budget | Target | Measured by |
 |---|---|---|
 | Extension activation | < 200 ms (activate() wall time) | the installed package in a real VS Code, `test/e2e/suite.cjs` |
-| Scan on save (≤ 500 lines, stage-1 + stage-2) | p95 < 50 ms | `bench/scan.bench.ts` |
-| Stage-1 only, 500-line file | p95 < 25 ms | existing perf test, tightened |
-| Stage-2 inference | p95 < 1 ms per batch of 64 candidates (native) | `bench/stage2.bench.ts` |
+| Scan on save (300 to 500 lines, stage-1 + stage-2) | p95 < 50 ms | `src/tools/scanBench.ts` on microsoft/vscode |
+| Stage-1 only, 300 to 500 lines | p95 < 25 ms | `src/tools/scanBench.ts` |
+| Stage-2 inference | p95 < 1 ms per batch of 64 candidates (native) | `src/tools/scanBench.ts` |
 | Indexing throughput | ≤ 5 min per 10k files on 4 threads. **Missed: 8 to 12 min**, depending on the processor (see below) | `src/tools/searchBench.ts repo` on a pinned OSS repo |
 | Query latency (warm, 100k chunks) | p95 < 150 ms | `src/tools/searchBench.ts scale` |
 | Memory | index RSS delta ≤ 500 MB at 100k chunks; cap `aegis.search.maxChunks` (default 200k) | `src/tools/searchBench.ts scale` (`process.memoryUsage`) |
-| Workspace scan | ≥ 1,000 files/s stage-1, recorded with stage-2 | `bench/workspace.bench.ts` |
-| VSIX size | ≤ 60 MB per platform | release workflow check |
+| Workspace scan | ≥ 1,000 files/s stage-1, recorded with stage-2 | `src/tools/scanBench.ts` |
+| VSIX size | ≤ 60 MB per platform | `scripts/package-vsix.mjs` stops the build |
 
 **The indexing budget is missed.** A pinned repository of 7,330 files gives 105,036 chunks, 14 per file,
 and 200 to 290 chunks per second are embedded on the four threads of a GitHub runner. That is 8 to 12

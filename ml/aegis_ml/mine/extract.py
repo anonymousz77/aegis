@@ -10,8 +10,9 @@ For every repository in `ml/sources.lock.json`:
     otherwise dominate the negatives);
   * run the shipped candidate extractor + feature code on each file through
     `out/ml/featurize.cjs` and keep every candidate as a negative, except those
-    overlapping a stage-1 vendor rule (dropped: documentation example keys
-    would be label noise), recording {repo, commit, license, path, line}.
+    overlapping a vendor rule (dropped: documentation example keys would be
+    label noise; passwords in URLs have no vendor format and stay), recording
+    {repo, commit, license, path, line}.
 
 Outputs (under `$AEGIS_DATA_DIR/datasets/`):
   files.parquet      the sampled file index (also the host pool for injection)

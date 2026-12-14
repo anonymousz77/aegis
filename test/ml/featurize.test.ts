@@ -61,5 +61,7 @@ describe('featurize service', () => {
 
   it('ruleSpans finds vendor rule matches', () => {
     expect(ruleSpans(`x=${FAKE_GITHUB_PAT}`)).toEqual([[2, 2 + FAKE_GITHUB_PAT.length]])
+    // The model decides about these, so they are training data and not a certain finding.
+    expect(ruleSpans(`redis://app:${FAKE_HIGH_ENTROPY_TOKEN}@cache`)).toEqual([])
   })
 })

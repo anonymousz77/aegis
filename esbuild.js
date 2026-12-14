@@ -112,6 +112,11 @@ const bundles = {
     outfile: 'out/tools/download-model.cjs',
     external: [],
   },
+  scanBench: {
+    ...sharedOptions,
+    entryPoints: ['src/tools/scanBench.ts'],
+    outfile: 'out/tools/scan-bench.cjs',
+  },
   // Development only: retrieval quality on CodeSearchNet (docs/results/search).
   searchEval: {
     ...sharedOptions,

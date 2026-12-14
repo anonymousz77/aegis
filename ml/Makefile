@@ -1,12 +1,12 @@
 # Stage-2 pipeline. Every target is reproducible from code + seeds (ADR-0012).
-# Data lands in $(AEGIS_DATA_DIR) (default F:/asus/work/aegis/data), never in the repo.
+# Data lands in $(AEGIS_DATA_DIR) (default ~/.cache/aegis-ml), never in the repo.
 
 UV ?= uv
 RUN = $(UV) run --project . python -m
 
-.PHONY: all features clone negatives positives data evaluate export test lint typecheck clean-data
+.PHONY: all features clone negatives positives data evaluate final export test lint typecheck clean-data
 
-all: data evaluate export
+all: data final export
 
 features:            ## build out/ml/featurize.cjs (the shipped TypeScript feature code)
 	cd .. && npm run build
@@ -22,8 +22,11 @@ positives: features  ## generate and place synthetic credentials
 
 data: clone negatives positives
 
-evaluate:            ## train, calibrate, ID + LOFO evaluation, write docs/results/stage2/
+evaluate:            ## train and compare on validation only; use this while changing things
 	$(RUN) aegis_ml.evaluate
+
+final:               ## the same, then score the test repositories and write docs/results/stage2/
+	$(RUN) aegis_ml.evaluate --final
 
 export:              ## ONNX model + metadata + TypeScript parity fixture
 	$(RUN) aegis_ml.export

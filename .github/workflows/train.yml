@@ -1,0 +1,80 @@
+name: Stage-2 model
+
+# Rebuilds the dataset from the pinned repositories, trains every variant and compares
+# them on validation data. Pushed to a branch train/final-<n>, it also scores the test
+# repositories, which is done once per model, and exports the shipped model.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'train/**'
+
+concurrency:
+  group: train-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      AEGIS_ML_THREADS: '4'
+      FINAL: ${{ startsWith(github.ref, 'refs/heads/train/final-') && github.run_attempt == 1 }}
+    steps:
+      - run: echo "AEGIS_DATA_DIR=$RUNNER_TEMP/aegis-data" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.16.0'
+          cache: 'npm'
+
+      - run: npm ci
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: '3.11'
+          enable-cache: true
+          cache-dependency-glob: ml/uv.lock
+
+      - name: Rebuild the dataset
+        working-directory: ml
+        env:
+          GH_TOKEN: ${{ github.token }} # reads the license of every source repository
+        run: |
+          uv sync --locked
+          make data
+
+      - name: Train and compare on validation
+        if: env.FINAL != 'true'
+        working-directory: ml
+        run: uv run --no-sync python -u -W ignore -m aegis_ml.evaluate
+
+      - name: Train, score the test repositories once, export
+        if: env.FINAL == 'true'
+        working-directory: ml
+        run: |
+          set -o pipefail
+          uv run --no-sync python -u -W ignore -m aegis_ml.evaluate --final | tee "$RUNNER_TEMP/final-run.log"
+          cp "$RUNNER_TEMP/final-run.log" ../docs/results/stage2/final-run.log
+          uv run --no-sync python -u -m aegis_ml.export
+          uv run --no-sync python -u -m aegis_ml.tiny_fixture
+
+      - name: Collect what changed
+        if: always()
+        run: |
+          mkdir -p out-train/repo out-train/models
+          git ls-files -m -o --exclude-standard -- docs models test ml | xargs -r -d '\n' cp --parents -t out-train/repo
+          cp "$AEGIS_DATA_DIR"/models/*.pkl* out-train/models/ || true
+
+      # No part of the dataset: it holds generated credentials (ADR-0012).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: stage2-model
+          path: out-train

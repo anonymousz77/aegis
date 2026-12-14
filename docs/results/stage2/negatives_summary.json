@@ -1,0 +1,3781 @@
+{
+  "feature_schema": {
+    "version": 8,
+    "n_features": 79
+  },
+  "files_per_repo_cap": 600,
+  "lockfiles_per_repo_cap": 4,
+  "files": 115026,
+  "negatives": 1762232,
+  "dropped_rule_overlap": 358,
+  "dropped_rule_overlap_by_repo": {
+    "apache/kafka": 1,
+    "argoproj/argo-cd": 6,
+    "auth0/node-jsonwebtoken": 14,
+    "boto/boto3": 1,
+    "composer/composer": 8,
+    "docker/compose": 3,
+    "fastlane/fastlane": 29,
+    "fluxcd/flux2": 3,
+    "gofiber/fiber": 3,
+    "golang-jwt/jwt": 16,
+    "goreleaser/goreleaser": 4,
+    "istio/istio": 26,
+    "minio/minio-go": 11,
+    "mitmproxy/mitmproxy": 4,
+    "nats-io/nats-server": 5,
+    "nextauthjs/next-auth": 2,
+    "octokit/octokit.js": 1,
+    "omniauth/omniauth": 2,
+    "panva/jose": 47,
+    "pulumi/examples": 2,
+    "rclone/rclone": 2,
+    "request/request": 25,
+    "spring-projects/spring-security": 7,
+    "square/okhttp": 1,
+    "tokio-rs/axum": 1,
+    "twilio/twilio-python": 134
+  },
+  "by_split": {
+    "test": 170604,
+    "train": 1198007,
+    "val": 393621
+  },
+  "by_type": {
+    "identifier": 811796,
+    "url_or_path": 465872,
+    "other": 334076,
+    "integrity": 49550,
+    "base64_blob": 46466,
+    "hex_digest": 42570,
+    "hex_other": 6677,
+    "version": 3012,
+    "uuid": 2177,
+    "jwt_like": 36
+  },
+  "by_repo": {
+    "Alamofire/Alamofire": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "e2b7fd322870326a017e5612c99d66862e4256d2",
+      "negatives": 140670,
+      "by_type": {
+        "identifier": 65449,
+        "url_or_path": 60417,
+        "other": 11524,
+        "base64_blob": 3214,
+        "hex_digest": 56,
+        "hex_other": 9,
+        "uuid": 1
+      }
+    },
+    "App-vNext/Polly": {
+      "split": "train",
+      "license": "BSD-3-Clause",
+      "commit": "c1ef2cfe03998ea6f62747e02d60b1337f2046aa",
+      "negatives": 5559,
+      "by_type": {
+        "identifier": 3892,
+        "url_or_path": 1455,
+        "other": 209,
+        "version": 2,
+        "hex_digest": 1
+      }
+    },
+    "Automattic/mongoose": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "3d0896e3710e343f8abcf7642ceb2195a2d97d04",
+      "negatives": 6621,
+      "by_type": {
+        "identifier": 4124,
+        "url_or_path": 1531,
+        "other": 826,
+        "hex_other": 90,
+        "uuid": 43,
+        "hex_digest": 4,
+        "base64_blob": 2,
+        "version": 1
+      }
+    },
+    "Azure/azure-sdk-for-js": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "05672766142b9f886ca54aa1d120dad70695414d",
+      "negatives": 7796,
+      "by_type": {
+        "identifier": 4950,
+        "url_or_path": 1389,
+        "other": 956,
+        "uuid": 341,
+        "integrity": 131,
+        "hex_other": 17,
+        "base64_blob": 5,
+        "hex_digest": 5,
+        "version": 2
+      }
+    },
+    "BurntSushi/ripgrep": {
+      "split": "train",
+      "license": "Unlicense",
+      "commit": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
+      "negatives": 2441,
+      "by_type": {
+        "url_or_path": 1407,
+        "other": 476,
+        "identifier": 468,
+        "hex_digest": 75,
+        "base64_blob": 8,
+        "hex_other": 7
+      }
+    },
+    "FluentValidation/FluentValidation": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "5903fa65863ec66dabf10646b9c09b33130a03e8",
+      "negatives": 2701,
+      "by_type": {
+        "identifier": 2058,
+        "url_or_path": 501,
+        "other": 136,
+        "hex_other": 6
+      }
+    },
+    "GoogleCloudPlatform/microservices-demo": {
+      "split": "test",
+      "license": "Apache-2.0",
+      "commit": "d2e4dbdd50def1eb3afd8a73e0900628fd95fa53",
+      "negatives": 4370,
+      "by_type": {
+        "identifier": 1348,
+        "url_or_path": 1193,
+        "other": 1162,
+        "base64_blob": 389,
+        "integrity": 239,
+        "hex_digest": 25,
+        "hex_other": 13,
+        "uuid": 1
+      }
+    },
+    "Homebrew/brew": {
+      "split": "train",
+      "license": "BSD-2-Clause",
+      "commit": "386b59f4a673057c7c34b4b6fa139b48d4720ef0",
+      "negatives": 9216,
+      "by_type": {
+        "identifier": 4227,
+        "other": 2235,
+        "url_or_path": 2164,
+        "hex_digest": 557,
+        "base64_blob": 21,
+        "hex_other": 6,
+        "version": 4,
+        "uuid": 2
+      }
+    },
+    "InsertKoinIO/koin": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "3f7ae497c8c614ea6ab57e2d10f03230b27351dc",
+      "negatives": 2287,
+      "by_type": {
+        "identifier": 1559,
+        "url_or_path": 418,
+        "other": 309,
+        "hex_other": 1
+      }
+    },
+    "JamesNK/Newtonsoft.Json": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "52fa3aef1f2cadcd3a3f874251eddc98d3efbbaa",
+      "negatives": 3539,
+      "by_type": {
+        "identifier": 2363,
+        "other": 674,
+        "url_or_path": 397,
+        "hex_other": 61,
+        "version": 21,
+        "uuid": 11,
+        "base64_blob": 9,
+        "hex_digest": 3
+      }
+    },
+    "JetBrains/Exposed": {
+      "split": "test",
+      "license": "Apache-2.0",
+      "commit": "3aa064805fa9c3788009dde50986894b32e093bc",
+      "negatives": 45981,
+      "by_type": {
+        "identifier": 19610,
+        "url_or_path": 14299,
+        "other": 11995,
+        "base64_blob": 71,
+        "uuid": 4,
+        "hex_other": 2
+      }
+    },
+    "Kotlin/kotlinx.coroutines": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "8de702c6c9d4767607f43e6228825c60ae1c6841",
+      "negatives": 4199,
+      "by_type": {
+        "identifier": 3061,
+        "other": 723,
+        "url_or_path": 412,
+        "base64_blob": 2,
+        "hex_digest": 1
+      }
+    },
+    "NLog/NLog": {
+      "split": "train",
+      "license": "BSD-3-Clause",
+      "commit": "fac0b916073a5f6efa199558ca1b170d2f1ebd15",
+      "negatives": 3789,
+      "by_type": {
+        "identifier": 2396,
+        "other": 897,
+        "url_or_path": 486,
+        "hex_other": 4,
+        "uuid": 3,
+        "base64_blob": 2,
+        "hex_digest": 1
+      }
+    },
+    "ReactiveX/RxSwift": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "3e33f90c1bcd3cdea25bdb49bd4a594a50c3ab84",
+      "negatives": 14238,
+      "by_type": {
+        "identifier": 7592,
+        "other": 3072,
+        "url_or_path": 3037,
+        "base64_blob": 535,
+        "uuid": 2
+      }
+    },
+    "Seldaek/monolog": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "daf2f4f652e85687434322173714cb8968c35ef0",
+      "negatives": 1326,
+      "by_type": {
+        "identifier": 708,
+        "url_or_path": 419,
+        "other": 197,
+        "hex_digest": 2
+      }
+    },
+    "Shopify/liquid": {
+      "split": "test",
+      "license": "MIT",
+      "commit": "0de700416f597447da35aab88daed2a9383ae339",
+      "negatives": 865,
+      "by_type": {
+        "identifier": 540,
+        "other": 175,
+        "url_or_path": 146,
+        "version": 3,
+        "hex_other": 1
+      }
+    },
+    "SnapKit/SnapKit": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "250529bec615066185ff328984855101820fcbee",
+      "negatives": 474,
+      "by_type": {
+        "identifier": 364,
+        "other": 57,
+        "url_or_path": 53
+      }
+    },
+    "TanStack/query": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "56db3b870cb63519e3adb17dadbdaeba9bbe2ebb",
+      "negatives": 4688,
+      "by_type": {
+        "identifier": 3637,
+        "url_or_path": 795,
+        "other": 247,
+        "version": 5,
+        "hex_digest": 3,
+        "uuid": 1
+      }
+    },
+    "Textualize/rich": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "3a109ccdffe5b2d0e30684a304fbd388e99ce57b",
+      "negatives": 19112,
+      "by_type": {
+        "identifier": 8234,
+        "hex_digest": 6129,
+        "url_or_path": 3051,
+        "other": 1054,
+        "hex_other": 469,
+        "version": 173,
+        "base64_blob": 1,
+        "uuid": 1
+      }
+    },
+    "TryGhost/Ghost": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "caa7b274e3096b816973099b1e7c4b0d9ad0d0b2",
+      "negatives": 9943,
+      "by_type": {
+        "identifier": 5815,
+        "url_or_path": 2234,
+        "other": 1740,
+        "integrity": 115,
+        "hex_other": 21,
+        "base64_blob": 10,
+        "version": 5,
+        "hex_digest": 2,
+        "uuid": 1
+      }
+    },
+    "abseil/abseil-cpp": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "5d5153b6610dd469c478641a1761d77452873424",
+      "negatives": 7980,
+      "by_type": {
+        "url_or_path": 3691,
+        "identifier": 2556,
+        "other": 1352,
+        "base64_blob": 179,
+        "hex_other": 149,
+        "hex_digest": 35,
+        "version": 18
+      }
+    },
+    "activeadmin/activeadmin": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "b2ea01c63f66aff4aea62300cd9055c3ab78ec80",
+      "negatives": 4752,
+      "by_type": {
+        "identifier": 2471,
+        "url_or_path": 1289,
+        "other": 721,
+        "integrity": 256,
+        "base64_blob": 6,
+        "hex_other": 3,
+        "uuid": 3,
+        "version": 3
+      }
+    },
+    "actix/actix-web": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "8a7a1abf22862022c331d4ae12ebc27c2b9d1b44",
+      "negatives": 4771,
+      "by_type": {
+        "identifier": 1807,
+        "url_or_path": 1454,
+        "other": 1045,
+        "hex_digest": 426,
+        "integrity": 30,
+        "hex_other": 6,
+        "version": 2,
+        "base64_blob": 1
+      }
+    },
+    "aio-libs/aiohttp": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "3af239d35f050b5a778146c118c267af77c07e79",
+      "negatives": 8872,
+      "by_type": {
+        "identifier": 4944,
+        "other": 2790,
+        "url_or_path": 1090,
+        "hex_other": 21,
+        "integrity": 11,
+        "base64_blob": 9,
+        "hex_digest": 7
+      }
+    },
+    "angular/angular": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "5dd2c450a1caaaadb11ccdb9b323b3f152883375",
+      "negatives": 13072,
+      "by_type": {
+        "identifier": 5798,
+        "url_or_path": 3833,
+        "integrity": 1590,
+        "other": 1551,
+        "version": 189,
+        "hex_digest": 54,
+        "hex_other": 47,
+        "base64_blob": 9,
+        "uuid": 1
+      }
+    },
+    "ant-design/ant-design": {
+      "split": "test",
+      "license": "MIT",
+      "commit": "6e20b117f7224a80f306948b6cae9c92a6004803",
+      "negatives": 15480,
+      "by_type": {
+        "identifier": 9454,
+        "other": 4030,
+        "url_or_path": 1826,
+        "version": 115,
+        "base64_blob": 51,
+        "hex_other": 4
+      }
+    },
+    "apache/airflow": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "8d7eed76a97ef2c3e0032503d47933bf7ab31eda",
+      "negatives": 14036,
+      "by_type": {
+        "identifier": 7933,
+        "other": 3422,
+        "url_or_path": 1695,
+        "integrity": 921,
+        "base64_blob": 32,
+        "uuid": 21,
+        "hex_other": 9,
+        "hex_digest": 2,
+        "version": 1
+      }
+    },
+    "apache/commons-lang": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "9642c93f4bc74afbb73284c727eda244e13553b9",
+      "negatives": 7088,
+      "by_type": {
+        "identifier": 3444,
+        "url_or_path": 1758,
+        "other": 975,
+        "version": 751,
+        "hex_other": 125,
+        "base64_blob": 32,
+        "uuid": 2,
+        "hex_digest": 1
+      }
+    },
+    "apache/kafka": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "6219a5befd2c06e6394af93d41496c2ebe0078b0",
+      "negatives": 5137,
+      "by_type": {
+        "identifier": 2590,
+        "other": 1789,
+        "url_or_path": 725,
+        "hex_other": 21,
+        "base64_blob": 10,
+        "hex_digest": 2
+      }
+    },
+    "apollographql/apollo-client": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "21609f562bf6201b9170771263462c659d2bf077",
+      "negatives": 15876,
+      "by_type": {
+        "identifier": 9889,
+        "url_or_path": 2379,
+        "integrity": 1858,
+        "other": 1735,
+        "uuid": 8,
+        "hex_digest": 6,
+        "version": 1
+      }
+    },
+    "apple/swift-argument-parser": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "56a2bc5f22e05cce8d3dfddda6112bd7aca01141",
+      "negatives": 3188,
+      "by_type": {
+        "identifier": 1884,
+        "url_or_path": 810,
+        "other": 486,
+        "hex_other": 7,
+        "uuid": 1
+      }
+    },
+    "apple/swift-nio": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "e2f141b57716e2d6204cbd2348754b39ae156a85",
+      "negatives": 13665,
+      "by_type": {
+        "identifier": 8156,
+        "other": 4062,
+        "url_or_path": 1424,
+        "hex_other": 11,
+        "base64_blob": 8,
+        "hex_digest": 2,
+        "version": 2
+      }
+    },
+    "argoproj/argo-cd": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "d3d3ae7c4ee61c2de91e132a70cd5c431b49321b",
+      "negatives": 13793,
+      "by_type": {
+        "identifier": 4548,
+        "other": 3867,
+        "url_or_path": 2229,
+        "base64_blob": 1677,
+        "integrity": 1264,
+        "uuid": 128,
+        "hex_digest": 63,
+        "hex_other": 16,
+        "version": 1
+      }
+    },
+    "argoproj/argo-workflows": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "84d494489c5124e3a72f721d9cbffad908525169",
+      "negatives": 8642,
+      "by_type": {
+        "identifier": 2722,
+        "url_or_path": 2172,
+        "other": 2011,
+        "base64_blob": 1296,
+        "hex_digest": 434,
+        "uuid": 5,
+        "hex_other": 2
+      }
+    },
+    "astral-sh/ruff": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "91fe6ce3f2c4b0e3a819c0831651e5b279ce93a9",
+      "negatives": 3921,
+      "by_type": {
+        "identifier": 2614,
+        "url_or_path": 655,
+        "other": 610,
+        "version": 15,
+        "uuid": 13,
+        "hex_digest": 9,
+        "hex_other": 5
+      }
+    },
+    "astral-sh/uv": {
+      "split": "test",
+      "license": "Apache-2.0",
+      "commit": "1650d94aaf4f12866cf3e2e70c6ea411bfb20324",
+      "negatives": 12068,
+      "by_type": {
+        "identifier": 4393,
+        "url_or_path": 3710,
+        "other": 3024,
+        "hex_digest": 913,
+        "hex_other": 15,
+        "version": 10,
+        "base64_blob": 3
+      }
+    },
+    "auth0/node-jsonwebtoken": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "b924272f29192e12926b5414546f7c5bfcc9579d",
+      "negatives": 477,
+      "by_type": {
+        "url_or_path": 300,
+        "identifier": 141,
+        "other": 36
+      }
+    },
+    "aws/aws-sam-cli": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "6972d3322e7403504d124922ee24a1caebd1528f",
+      "negatives": 5899,
+      "by_type": {
+        "identifier": 3541,
+        "other": 1509,
+        "url_or_path": 608,
+        "base64_blob": 174,
+        "uuid": 51,
+        "hex_digest": 11,
+        "hex_other": 5
+      }
+    },
+    "axios/axios": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "26fd9fd43a0c8690341a4254abcd60649c27e9c2",
+      "negatives": 10169,
+      "by_type": {
+        "url_or_path": 4385,
+        "identifier": 3989,
+        "other": 958,
+        "integrity": 819,
+        "version": 15,
+        "hex_other": 2,
+        "base64_blob": 1
+      }
+    },
+    "babel/babel": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "017fbdf955113a449136c7be8cc99011675f45e4",
+      "negatives": 2590,
+      "by_type": {
+        "identifier": 1114,
+        "url_or_path": 843,
+        "integrity": 548,
+        "other": 85
+      }
+    },
+    "boto/boto3": {
+      "split": "test",
+      "license": "Apache-2.0",
+      "commit": "08134dd01748fca8856ba0e701b1614b75e4ac80",
+      "negatives": 3288,
+      "by_type": {
+        "identifier": 2418,
+        "other": 666,
+        "url_or_path": 196,
+        "base64_blob": 8
+      }
+    },
+    "briannesbitt/Carbon": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "0d4665fc782d689f157381584c29db630eea8221",
+      "negatives": 716,
+      "by_type": {
+        "identifier": 507,
+        "other": 164,
+        "url_or_path": 44,
+        "hex_other": 1
+      }
+    },
+    "caddyserver/caddy": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "23ef0d17ecbf79da414e48e2918886d4d1356d34",
+      "negatives": 6869,
+      "by_type": {
+        "identifier": 2899,
+        "url_or_path": 2180,
+        "other": 1169,
+        "base64_blob": 592,
+        "version": 17,
+        "hex_other": 9,
+        "hex_digest": 3
+      }
+    },
+    "cakephp/cakephp": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "f2e7ca649c555db2ac5cca20c298c05c3ee47cac",
+      "negatives": 4569,
+      "by_type": {
+        "url_or_path": 1841,
+        "identifier": 1600,
+        "other": 1075,
+        "uuid": 27,
+        "base64_blob": 17,
+        "hex_digest": 9
+      }
+    },
+    "capistrano/capistrano": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "b54b02fa0ecdf18fad97e7ccbacd4b8d4e342c83",
+      "negatives": 1485,
+      "by_type": {
+        "identifier": 856,
+        "other": 369,
+        "url_or_path": 251,
+        "hex_digest": 4,
+        "base64_blob": 3,
+        "hex_other": 1,
+        "uuid": 1
+      }
+    },
+    "chartjs/Chart.js": {
+      "split": "test",
+      "license": "MIT",
+      "commit": "027cc91d6ef936d545bb4eb630aecf298240c02a",
+      "negatives": 5630,
+      "by_type": {
+        "identifier": 2814,
+        "integrity": 1291,
+        "url_or_path": 872,
+        "other": 648,
+        "version": 3,
+        "base64_blob": 2
+      }
+    },
+    "clap-rs/clap": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "275db34ea9ac56b0f07bba784ab77a535bb492cc",
+      "negatives": 3571,
+      "by_type": {
+        "identifier": 1530,
+        "url_or_path": 1154,
+        "hex_digest": 444,
+        "other": 442,
+        "version": 1
+      }
+    },
+    "cli/cli": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "402901daf95f1035868ff9b3ca73ed4e5a9c9e5c",
+      "negatives": 11478,
+      "by_type": {
+        "url_or_path": 5110,
+        "identifier": 3921,
+        "other": 1874,
+        "integrity": 290,
+        "base64_blob": 192,
+        "hex_digest": 69,
+        "hex_other": 18,
+        "uuid": 4
+      }
+    },
+    "cloudposse/terraform-aws-components": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "1f74a966a0b40ce7e5cae5baec690e5356cf46b8",
+      "negatives": 9536,
+      "by_type": {
+        "identifier": 7861,
+        "url_or_path": 1120,
+        "other": 535,
+        "version": 13,
+        "base64_blob": 4,
+        "uuid": 3
+      }
+    },
+    "composer/composer": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "85321667f66ea468c943928cc05b5c7851c437d2",
+      "negatives": 9473,
+      "by_type": {
+        "identifier": 4438,
+        "url_or_path": 3117,
+        "other": 1775,
+        "hex_digest": 108,
+        "version": 30,
+        "base64_blob": 4,
+        "hex_other": 1
+      }
+    },
+    "containerd/containerd": {
+      "split": "test",
+      "license": "Apache-2.0",
+      "commit": "864f18765a74fe4042fa7faf299496c9b4c247e7",
+      "negatives": 5076,
+      "by_type": {
+        "url_or_path": 1824,
+        "identifier": 1555,
+        "other": 1186,
+        "base64_blob": 492,
+        "hex_digest": 12,
+        "hex_other": 7
+      }
+    },
+    "crossplane/crossplane": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "9212a89bbc5b41eaf42427b8fae73ba61081a68d",
+      "negatives": 13747,
+      "by_type": {
+        "identifier": 4947,
+        "other": 4199,
+        "url_or_path": 3098,
+        "base64_blob": 1421,
+        "hex_digest": 45,
+        "uuid": 29,
+        "hex_other": 4,
+        "integrity": 2,
+        "version": 2
+      }
+    },
+    "d3/d3": {
+      "split": "test",
+      "license": "ISC",
+      "commit": "04628441044a8259892ea722146872eb7c58a41e",
+      "negatives": 3123,
+      "by_type": {
+        "url_or_path": 1670,
+        "identifier": 525,
+        "other": 508,
+        "integrity": 371,
+        "version": 49
+      }
+    },
+    "dapr/dapr": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "5d28ef822fca8c2d104d0ee33d8b64c0c4c47bb4",
+      "negatives": 10490,
+      "by_type": {
+        "url_or_path": 4848,
+        "base64_blob": 2190,
+        "identifier": 1724,
+        "other": 1720,
+        "hex_digest": 4,
+        "hex_other": 3,
+        "uuid": 1
+      }
+    },
+    "dbt-labs/dbt": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "be9e9f41d4477285f2f7abc480e56f553cd65042",
+      "negatives": 8871,
+      "by_type": {
+        "identifier": 4439,
+        "other": 2234,
+        "url_or_path": 1016,
+        "integrity": 971,
+        "hex_digest": 202,
+        "hex_other": 3,
+        "uuid": 2,
+        "version": 2,
+        "base64_blob": 1,
+        "jwt_like": 1
+      }
+    },
+    "denoland/deno": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "cce553420133a4c6369cf56a3105df85cf0746a8",
+      "negatives": 4734,
+      "by_type": {
+        "identifier": 2982,
+        "other": 936,
+        "url_or_path": 606,
+        "integrity": 148,
+        "hex_digest": 45,
+        "hex_other": 10,
+        "base64_blob": 6,
+        "version": 1
+      }
+    },
+    "derailed/k9s": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "abdf5a755d45b99df4eaca10cd8257bbea3c0fce",
+      "negatives": 6597,
+      "by_type": {
+        "url_or_path": 3384,
+        "base64_blob": 1966,
+        "identifier": 732,
+        "other": 449,
+        "uuid": 40,
+        "hex_digest": 20,
+        "hex_other": 6
+      }
+    },
+    "devlooped/moq": {
+      "split": "test",
+      "license": "MIT",
+      "commit": "4c9888efed4a79f31e23f5d7ea627aa2b5aabf59",
+      "negatives": 821,
+      "by_type": {
+        "identifier": 552,
+        "other": 187,
+        "url_or_path": 82
+      }
+    },
+    "diesel-rs/diesel": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "951e705cfb840d75b572d7955761deeac56e0ee3",
+      "negatives": 3341,
+      "by_type": {
+        "identifier": 1928,
+        "other": 660,
+        "url_or_path": 573,
+        "hex_digest": 160,
+        "integrity": 16,
+        "version": 3,
+        "base64_blob": 1
+      }
+    },
+    "discordjs/discord.js": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "a48c46c3d7f7b3b8671e6992063b0ec7422f5bdd",
+      "negatives": 7931,
+      "by_type": {
+        "identifier": 3699,
+        "url_or_path": 2219,
+        "other": 1062,
+        "integrity": 889,
+        "hex_other": 46,
+        "base64_blob": 13,
+        "hex_digest": 2,
+        "version": 1
+      }
+    },
+    "django/django": {
+      "split": "train",
+      "license": "BSD-3-Clause",
+      "commit": "f608b2407eb85b6874ba1b80c7fd4967bfef8164",
+      "negatives": 8748,
+      "by_type": {
+        "other": 4495,
+        "identifier": 3760,
+        "url_or_path": 449,
+        "version": 25,
+        "base64_blob": 10,
+        "hex_digest": 6,
+        "hex_other": 3
+      }
+    },
+    "docker-library/official-images": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "4fa1c4ca85151740e81f57537624cfbdab814175",
+      "negatives": 686,
+      "by_type": {
+        "url_or_path": 252,
+        "identifier": 214,
+        "other": 212,
+        "hex_other": 4,
+        "base64_blob": 2,
+        "hex_digest": 2
+      }
+    },
+    "docker/compose": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "0efe34149d01d05f05f33f176de96509a7eb4a3d",
+      "negatives": 3925,
+      "by_type": {
+        "url_or_path": 1568,
+        "identifier": 1341,
+        "other": 642,
+        "base64_blob": 342,
+        "hex_digest": 23,
+        "hex_other": 4,
+        "uuid": 3,
+        "version": 2
+      }
+    },
+    "doctrine/orm": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "2153ccb10d3891fb2d8c25fab5c625b7621717bb",
+      "negatives": 2483,
+      "by_type": {
+        "identifier": 1564,
+        "other": 589,
+        "url_or_path": 329,
+        "version": 1
+      }
+    },
+    "dotnet/efcore": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "c4c74fdb4139b288ee88546fe899b0c926d7162f",
+      "negatives": 7856,
+      "by_type": {
+        "identifier": 4446,
+        "other": 1545,
+        "url_or_path": 970,
+        "uuid": 346,
+        "base64_blob": 336,
+        "integrity": 212,
+        "hex_other": 1
+      }
+    },
+    "electron/electron": {
+      "split": "test",
+      "license": "MIT",
+      "commit": "ef0697109f759a152baff3811df4e5975d733513",
+      "negatives": 10517,
+      "by_type": {
+        "identifier": 4376,
+        "url_or_path": 2921,
+        "other": 2744,
+        "base64_blob": 417,
+        "version": 22,
+        "hex_digest": 14,
+        "integrity": 13,
+        "hex_other": 9,
+        "uuid": 1
+      }
+    },
+    "elixir-ecto/ecto": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "fdf5a7cc3aa72bc67a68aea75268a028ca0eaba3",
+      "negatives": 385,
+      "by_type": {
+        "identifier": 176,
+        "other": 120,
+        "url_or_path": 54,
+        "hex_digest": 35
+      }
+    },
+    "encode/httpx": {
+      "split": "train",
+      "license": "BSD-3-Clause",
+      "commit": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+      "negatives": 1847,
+      "by_type": {
+        "identifier": 738,
+        "url_or_path": 568,
+        "other": 518,
+        "base64_blob": 13,
+        "hex_digest": 8,
+        "hex_other": 2
+      }
+    },
+    "encode/starlette": {
+      "split": "train",
+      "license": "BSD-3-Clause",
+      "commit": "3b1f01ec1e1900837158b08651377a41d25e9817",
+      "negatives": 4989,
+      "by_type": {
+        "identifier": 1885,
+        "url_or_path": 1747,
+        "hex_digest": 898,
+        "other": 454,
+        "uuid": 4,
+        "hex_other": 1
+      }
+    },
+    "eslint/eslint": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "5c3b2244fe6b31bf2be9092f41e6c73666e9046d",
+      "negatives": 6322,
+      "by_type": {
+        "identifier": 4008,
+        "url_or_path": 1408,
+        "other": 878,
+        "version": 24,
+        "hex_other": 4
+      }
+    },
+    "etcd-io/etcd": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "175b34a94ac1af47ca00c2bdac1f81a7bc120b98",
+      "negatives": 7229,
+      "by_type": {
+        "url_or_path": 3681,
+        "identifier": 1789,
+        "other": 1304,
+        "base64_blob": 436,
+        "hex_other": 11,
+        "hex_digest": 6,
+        "uuid": 1,
+        "version": 1
+      }
+    },
+    "explosion/spaCy": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "cb8edd4394654eaa430ad217d5a6beed189e34cd",
+      "negatives": 5993,
+      "by_type": {
+        "identifier": 2664,
+        "url_or_path": 2038,
+        "other": 879,
+        "integrity": 401,
+        "hex_digest": 9,
+        "hex_other": 2
+      }
+    },
+    "expressjs/express": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+      "negatives": 1095,
+      "by_type": {
+        "identifier": 570,
+        "url_or_path": 262,
+        "other": 187,
+        "hex_other": 54,
+        "hex_digest": 21,
+        "base64_blob": 1
+      }
+    },
+    "expressjs/session": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "30e5f8ad74e16dd7edb512cad03d1d92ce394ee0",
+      "negatives": 306,
+      "by_type": {
+        "url_or_path": 121,
+        "other": 104,
+        "identifier": 81
+      }
+    },
+    "facebook/react": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "d1a08db8453db70462bb43f156b2b34203d45ca3",
+      "negatives": 9055,
+      "by_type": {
+        "identifier": 3509,
+        "url_or_path": 2980,
+        "hex_digest": 1965,
+        "other": 598,
+        "hex_other": 2,
+        "version": 1
+      }
+    },
+    "fastapi/fastapi": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "db70c3c1a3369c2a0ae26ceb92239abaf305e17b",
+      "negatives": 7175,
+      "by_type": {
+        "url_or_path": 3019,
+        "identifier": 2153,
+        "hex_digest": 1017,
+        "other": 957,
+        "integrity": 22,
+        "uuid": 4,
+        "base64_blob": 3
+      }
+    },
+    "fastapi/sqlmodel": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "57cbdff132940337de776a489fb79f1791a0ed2d",
+      "negatives": 5034,
+      "by_type": {
+        "url_or_path": 2687,
+        "hex_digest": 953,
+        "identifier": 829,
+        "other": 540,
+        "integrity": 19,
+        "uuid": 4,
+        "version": 2
+      }
+    },
+    "fastapi/typer": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "2af372f774cbd108a2c00a2511701beaa8101325",
+      "negatives": 5291,
+      "by_type": {
+        "url_or_path": 2971,
+        "hex_digest": 957,
+        "identifier": 785,
+        "other": 556,
+        "integrity": 18,
+        "uuid": 4
+      }
+    },
+    "fastify/fastify": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "979444f67fc5fc206d9c738e2ab6a3c65c36d56a",
+      "negatives": 5856,
+      "by_type": {
+        "identifier": 3282,
+        "other": 1275,
+        "url_or_path": 1272,
+        "hex_other": 8,
+        "version": 8,
+        "base64_blob": 6,
+        "uuid": 5
+      }
+    },
+    "fastlane/fastlane": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "829cc2def8c4a52de050a46159e2d7f179c52074",
+      "negatives": 12049,
+      "by_type": {
+        "identifier": 6954,
+        "other": 2813,
+        "url_or_path": 2048,
+        "uuid": 138,
+        "hex_other": 50,
+        "hex_digest": 29,
+        "version": 12,
+        "base64_blob": 5
+      }
+    },
+    "felangel/bloc": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "f21f617694d57c6d9b5c37af9cd376ff61e9c66f",
+      "negatives": 10258,
+      "by_type": {
+        "url_or_path": 4748,
+        "identifier": 4315,
+        "integrity": 647,
+        "other": 437,
+        "hex_digest": 85,
+        "base64_blob": 21,
+        "version": 5
+      }
+    },
+    "filp/whoops": {
+      "split": "test",
+      "license": "MIT",
+      "commit": "02574d08703aa9999b33dd91e847804fd149167a",
+      "negatives": 534,
+      "by_type": {
+        "identifier": 265,
+        "other": 155,
+        "url_or_path": 107,
+        "version": 4,
+        "hex_digest": 2,
+        "base64_blob": 1
+      }
+    },
+    "flutter/packages": {
+      "split": "val",
+      "license": "BSD-3-Clause",
+      "commit": "d97b6c3935087f6073d2944dcbf7039d6280c7b6",
+      "negatives": 12599,
+      "by_type": {
+        "identifier": 8519,
+        "other": 2321,
+        "url_or_path": 1303,
+        "hex_digest": 373,
+        "base64_blob": 48,
+        "version": 33,
+        "hex_other": 2
+      }
+    },
+    "fluxcd/flux2": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "6aedc27d4ce7a3966234b8b9be194245ce41103f",
+      "negatives": 7784,
+      "by_type": {
+        "url_or_path": 2595,
+        "identifier": 2043,
+        "other": 1669,
+        "base64_blob": 1326,
+        "hex_digest": 133,
+        "uuid": 11,
+        "hex_other": 7
+      }
+    },
+    "fmtlib/fmt": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "0da31ba0160b5fc08a0bccb850a33e2542f4b46e",
+      "negatives": 3631,
+      "by_type": {
+        "url_or_path": 2548,
+        "hex_digest": 410,
+        "other": 315,
+        "identifier": 282,
+        "hex_other": 61,
+        "version": 11,
+        "base64_blob": 4
+      }
+    },
+    "getmoto/moto": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "198484ca2a995963ff7cc0f5e3d3d1cac2fdd87b",
+      "negatives": 16501,
+      "by_type": {
+        "identifier": 11042,
+        "other": 4341,
+        "url_or_path": 1012,
+        "version": 55,
+        "uuid": 31,
+        "base64_blob": 9,
+        "hex_other": 8,
+        "hex_digest": 3
+      }
+    },
+    "gin-gonic/gin": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "eb4d4b52e5a0cf794e915ac2a62f0b0e3c631fa8",
+      "negatives": 1777,
+      "by_type": {
+        "url_or_path": 776,
+        "other": 428,
+        "identifier": 424,
+        "base64_blob": 117,
+        "hex_other": 32
+      }
+    },
+    "go-chi/chi": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "7a71d40988a63728d8a700c0667325ed29fd3933",
+      "negatives": 807,
+      "by_type": {
+        "url_or_path": 392,
+        "identifier": 249,
+        "other": 148,
+        "base64_blob": 17,
+        "version": 1
+      }
+    },
+    "go-gitea/gitea": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "c6e1a45dd2c1d8be9100786c38b7d38e002e2a95",
+      "negatives": 11461,
+      "by_type": {
+        "identifier": 3711,
+        "url_or_path": 3507,
+        "other": 2164,
+        "integrity": 898,
+        "base64_blob": 767,
+        "hex_digest": 404,
+        "hex_other": 5,
+        "uuid": 3,
+        "version": 2
+      }
+    },
+    "go-gorm/gorm": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "ead4e04ba7c6a49654649131e587133b1d9f3eca",
+      "negatives": 1682,
+      "by_type": {
+        "identifier": 859,
+        "other": 522,
+        "url_or_path": 284,
+        "base64_blob": 13,
+        "hex_other": 4
+      }
+    },
+    "gofiber/fiber": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "937950a26cdf05669fee8eb4e87d7d8c40de4728",
+      "negatives": 11147,
+      "by_type": {
+        "identifier": 4997,
+        "url_or_path": 3771,
+        "other": 2209,
+        "base64_blob": 109,
+        "hex_other": 24,
+        "uuid": 21,
+        "hex_digest": 16
+      }
+    },
+    "gohugoio/hugo": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "165d80eb578f80f71d88d12393d17895e259a52e",
+      "negatives": 5913,
+      "by_type": {
+        "url_or_path": 2575,
+        "identifier": 1664,
+        "base64_blob": 877,
+        "other": 735,
+        "hex_other": 24,
+        "hex_digest": 22,
+        "version": 14,
+        "integrity": 2
+      }
+    },
+    "golang-jwt/jwt": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "fbcecfe98dc2c57aade2cf21eea0ff1e757ae201",
+      "negatives": 348,
+      "by_type": {
+        "other": 106,
+        "identifier": 102,
+        "url_or_path": 88,
+        "jwt_like": 31,
+        "version": 16,
+        "hex_other": 5
+      }
+    },
+    "google/dagger": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "57d07f7c2d8cd8cc2b389173fd745d5210f9b272",
+      "negatives": 3643,
+      "by_type": {
+        "identifier": 2559,
+        "url_or_path": 657,
+        "other": 427
+      }
+    },
+    "google/googletest": {
+      "split": "train",
+      "license": "BSD-3-Clause",
+      "commit": "fcf5529f043a9f445af921815a8013577a69ed75",
+      "negatives": 2424,
+      "by_type": {
+        "identifier": 1087,
+        "other": 991,
+        "url_or_path": 316,
+        "base64_blob": 18,
+        "hex_digest": 6,
+        "hex_other": 5,
+        "integrity": 1
+      }
+    },
+    "google/gson": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "b222bd63834fe33649c621ecf25b8b1d1f9b0640",
+      "negatives": 1906,
+      "by_type": {
+        "identifier": 887,
+        "url_or_path": 582,
+        "other": 382,
+        "hex_other": 23,
+        "version": 22,
+        "hex_digest": 7,
+        "uuid": 2,
+        "base64_blob": 1
+      }
+    },
+    "google/guava": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "2e8ff114fd8385e5308e5b170bf746b718c9f467",
+      "negatives": 2394,
+      "by_type": {
+        "url_or_path": 1086,
+        "identifier": 827,
+        "other": 461,
+        "hex_digest": 13,
+        "hex_other": 7
+      }
+    },
+    "goreleaser/goreleaser": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "6c40150d9d0b9c01294a51a69abe35f0a865f5f4",
+      "negatives": 10214,
+      "by_type": {
+        "url_or_path": 3782,
+        "identifier": 2475,
+        "other": 2405,
+        "base64_blob": 1218,
+        "hex_digest": 307,
+        "version": 17,
+        "uuid": 8,
+        "hex_other": 2
+      }
+    },
+    "gorilla/mux": {
+      "split": "train",
+      "license": "BSD-3-Clause",
+      "commit": "db9d1d0073d27a0a2d9a8c1bc52aa0af4374d265",
+      "negatives": 345,
+      "by_type": {
+        "other": 150,
+        "url_or_path": 108,
+        "identifier": 86,
+        "base64_blob": 1
+      }
+    },
+    "gorilla/websocket": {
+      "split": "train",
+      "license": "BSD-2-Clause",
+      "commit": "e064f32e3674d9d79a8fd417b5bc06fa5c6cad8f",
+      "negatives": 226,
+      "by_type": {
+        "identifier": 147,
+        "other": 41,
+        "url_or_path": 35,
+        "base64_blob": 3
+      }
+    },
+    "grafana/helm-charts": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "29fb9c2a883bea6526684fdc1a3bb7e385fba790",
+      "negatives": 3432,
+      "by_type": {
+        "identifier": 2293,
+        "other": 609,
+        "url_or_path": 519,
+        "base64_blob": 7,
+        "hex_digest": 3,
+        "hex_other": 1
+      }
+    },
+    "grpc/grpc-go": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "0c9843fb56cb94958651655a7b11db4fd6df5006",
+      "negatives": 19398,
+      "by_type": {
+        "identifier": 5700,
+        "other": 5554,
+        "base64_blob": 4082,
+        "url_or_path": 4051,
+        "uuid": 6,
+        "jwt_like": 4,
+        "hex_other": 1
+      }
+    },
+    "guzzle/guzzle": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "8181754e288256dd21ea4b501ea9b0533e3fd01f",
+      "negatives": 4235,
+      "by_type": {
+        "identifier": 2164,
+        "other": 1393,
+        "url_or_path": 647,
+        "hex_digest": 13,
+        "hex_other": 12,
+        "base64_blob": 6
+      }
+    },
+    "heartcombo/devise": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "05811fb8366edd08874111d0f6fb44543e1c91ef",
+      "negatives": 1996,
+      "by_type": {
+        "identifier": 1403,
+        "url_or_path": 315,
+        "other": 254,
+        "hex_other": 22,
+        "hex_digest": 2
+      }
+    },
+    "helm/helm": {
+      "split": "test",
+      "license": "Apache-2.0",
+      "commit": "3d66be15b64b1b07483b4e3a10a4f0cdbee2cc13",
+      "negatives": 3603,
+      "by_type": {
+        "url_or_path": 1477,
+        "identifier": 1432,
+        "other": 646,
+        "hex_other": 18,
+        "hex_digest": 15,
+        "base64_blob": 14,
+        "version": 1
+      }
+    },
+    "huggingface/datasets": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "ac5c3058c5775ba15877bd5bb4cc5d0381ca831c",
+      "negatives": 5841,
+      "by_type": {
+        "identifier": 3348,
+        "other": 1511,
+        "url_or_path": 890,
+        "version": 67,
+        "hex_digest": 19,
+        "base64_blob": 4,
+        "hex_other": 2
+      }
+    },
+    "hyperium/hyper": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "fca57ce2fd06196bdae7d9911ac058cd9f9f3599",
+      "negatives": 2141,
+      "by_type": {
+        "url_or_path": 1306,
+        "identifier": 546,
+        "other": 284,
+        "hex_other": 5
+      }
+    },
+    "immerjs/immer": {
+      "split": "test",
+      "license": "MIT",
+      "commit": "b80ac34777bbab332d0aa3ded8dc81dc246c1eb9",
+      "negatives": 5857,
+      "by_type": {
+        "url_or_path": 2099,
+        "identifier": 1529,
+        "hex_digest": 1165,
+        "other": 1061,
+        "base64_blob": 1,
+        "hex_other": 1,
+        "uuid": 1
+      }
+    },
+    "influxdata/telegraf": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "cc996e137338316ab5962704f5d21943790c74a7",
+      "negatives": 9594,
+      "by_type": {
+        "identifier": 4079,
+        "base64_blob": 2037,
+        "other": 1665,
+        "url_or_path": 1517,
+        "hex_other": 145,
+        "version": 76,
+        "hex_digest": 52,
+        "uuid": 23
+      }
+    },
+    "istio/istio": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "d49b3cb72a15769247694c1a5f2545ba7933cbc8",
+      "negatives": 11175,
+      "by_type": {
+        "identifier": 4768,
+        "other": 3284,
+        "url_or_path": 2367,
+        "base64_blob": 715,
+        "hex_digest": 36,
+        "version": 3,
+        "hex_other": 1,
+        "uuid": 1
+      }
+    },
+    "jackc/pgx": {
+      "split": "test",
+      "license": "MIT",
+      "commit": "e2af963a22aee973e9c4c407c2037c0fb78b65b3",
+      "negatives": 3813,
+      "by_type": {
+        "identifier": 1320,
+        "other": 1215,
+        "url_or_path": 1157,
+        "hex_other": 49,
+        "base64_blob": 40,
+        "uuid": 13,
+        "version": 10,
+        "hex_digest": 9
+      }
+    },
+    "jaegertracing/jaeger": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "0fe856d791f0ca1d19c6f6c7cd26496f05dd3279",
+      "negatives": 9254,
+      "by_type": {
+        "identifier": 2747,
+        "base64_blob": 2193,
+        "url_or_path": 2181,
+        "other": 1103,
+        "hex_other": 733,
+        "hex_digest": 286,
+        "version": 9,
+        "integrity": 2
+      }
+    },
+    "jaredhanson/passport": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "217018dbc46dcd4118dd6f2c60c8d97010c587f8",
+      "negatives": 574,
+      "by_type": {
+        "url_or_path": 239,
+        "other": 203,
+        "identifier": 132
+      }
+    },
+    "jekyll/jekyll": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "97c3bdc822df9d5bea4c269b29a28de5a5e29d70",
+      "negatives": 2381,
+      "by_type": {
+        "identifier": 929,
+        "url_or_path": 769,
+        "other": 660,
+        "version": 13,
+        "base64_blob": 9,
+        "hex_digest": 1
+      }
+    },
+    "jenkinsci/docker": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "3c4dfb0e7a3b9a620a102c44eec4dd3aa53ac8c4",
+      "negatives": 801,
+      "by_type": {
+        "other": 394,
+        "identifier": 232,
+        "url_or_path": 173,
+        "version": 2
+      }
+    },
+    "jestjs/jest": {
+      "split": "test",
+      "license": "MIT",
+      "commit": "a47fa649a8f20e79f7740d59941e2388cfe89a51",
+      "negatives": 4408,
+      "by_type": {
+        "identifier": 2535,
+        "url_or_path": 1113,
+        "other": 683,
+        "base64_blob": 73,
+        "version": 3,
+        "hex_digest": 1
+      }
+    },
+    "jupyter/notebook": {
+      "split": "train",
+      "license": "BSD-3-Clause",
+      "commit": "1992b5c1f41f00c188bd306ad97a88ad87ee605d",
+      "negatives": 5988,
+      "by_type": {
+        "identifier": 3338,
+        "other": 1719,
+        "hex_digest": 530,
+        "url_or_path": 399,
+        "base64_blob": 1,
+        "uuid": 1
+      }
+    },
+    "keycloak/keycloak": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "8e7f0ca5fe7ff65e724d0ac5ce2cd1a0d2ecefdc",
+      "negatives": 6976,
+      "by_type": {
+        "identifier": 3173,
+        "other": 1609,
+        "integrity": 1002,
+        "url_or_path": 920,
+        "uuid": 125,
+        "base64_blob": 98,
+        "version": 39,
+        "hex_digest": 10
+      }
+    },
+    "knative/serving": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "2d1171e636583644dbc1fa1bc0a0ba7d9d723dd1",
+      "negatives": 7835,
+      "by_type": {
+        "identifier": 2811,
+        "url_or_path": 2735,
+        "other": 1729,
+        "base64_blob": 530,
+        "hex_digest": 27,
+        "hex_other": 3
+      }
+    },
+    "knex/knex": {
+      "split": "test",
+      "license": "MIT",
+      "commit": "e25d54bcb707714a17f5a5744eba5c4246bb4d1d",
+      "negatives": 8406,
+      "by_type": {
+        "url_or_path": 3938,
+        "identifier": 3186,
+        "other": 952,
+        "integrity": 296,
+        "version": 13,
+        "base64_blob": 7,
+        "uuid": 7,
+        "hex_other": 6,
+        "hex_digest": 1
+      }
+    },
+    "koajs/koa": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "0fdc58f62c9d060d62bcc965741811ca018cf12a",
+      "negatives": 2425,
+      "by_type": {
+        "url_or_path": 1020,
+        "identifier": 823,
+        "integrity": 381,
+        "other": 191,
+        "hex_other": 5,
+        "base64_blob": 4,
+        "hex_digest": 1
+      }
+    },
+    "ktorio/ktor": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "7f34281b5777d137ec319a2b73a800ade35a8326",
+      "negatives": 7059,
+      "by_type": {
+        "identifier": 3751,
+        "other": 1375,
+        "url_or_path": 1167,
+        "hex_digest": 748,
+        "hex_other": 11,
+        "base64_blob": 6,
+        "uuid": 1
+      }
+    },
+    "kubernetes-sigs/kind": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "de4f46f52b89c05d2f45f69c9f29fc130d973b7f",
+      "negatives": 4709,
+      "by_type": {
+        "base64_blob": 2114,
+        "url_or_path": 1358,
+        "other": 659,
+        "identifier": 513,
+        "hex_digest": 61,
+        "version": 4
+      }
+    },
+    "kubernetes-sigs/kustomize": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "046e4a1610746b2c8223985b1190463f56c9f2f7",
+      "negatives": 5820,
+      "by_type": {
+        "identifier": 2234,
+        "url_or_path": 1641,
+        "other": 1307,
+        "base64_blob": 604,
+        "hex_other": 17,
+        "hex_digest": 15,
+        "uuid": 2
+      }
+    },
+    "kubernetes/examples": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "22934a040acbb0c0aa103023ccbd871507bf17f6",
+      "negatives": 2005,
+      "by_type": {
+        "identifier": 802,
+        "url_or_path": 602,
+        "other": 578,
+        "hex_digest": 9,
+        "base64_blob": 8,
+        "hex_other": 3,
+        "uuid": 3
+      }
+    },
+    "kubernetes/ingress-nginx": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "dbb11b92ddb77bee9c35e462479129354c84f939",
+      "negatives": 8583,
+      "by_type": {
+        "identifier": 3787,
+        "url_or_path": 2210,
+        "other": 1901,
+        "base64_blob": 518,
+        "hex_digest": 145,
+        "uuid": 17,
+        "hex_other": 5
+      }
+    },
+    "labstack/echo": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "fc23d5b14141bdf68406a824651139ef8875cecb",
+      "negatives": 2756,
+      "by_type": {
+        "url_or_path": 1122,
+        "identifier": 970,
+        "other": 619,
+        "hex_other": 28,
+        "base64_blob": 17
+      }
+    },
+    "langchain-ai/langchain": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "71b1728b25546b36704cfdde23665a2b1019f044",
+      "negatives": 14264,
+      "by_type": {
+        "identifier": 5501,
+        "url_or_path": 3885,
+        "hex_digest": 2894,
+        "other": 1967,
+        "uuid": 12,
+        "base64_blob": 3,
+        "hex_other": 2
+      }
+    },
+    "laravel/framework": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "a88bd96f84806f635c9838da4237c4e5550d6d53",
+      "negatives": 3077,
+      "by_type": {
+        "identifier": 1656,
+        "other": 671,
+        "url_or_path": 659,
+        "integrity": 78,
+        "version": 6,
+        "base64_blob": 4,
+        "uuid": 2,
+        "hex_other": 1
+      }
+    },
+    "launchbadge/sqlx": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "8d44fea7e6dc80c91b4b7811f269bd38818b19e3",
+      "negatives": 4067,
+      "by_type": {
+        "url_or_path": 1975,
+        "identifier": 1281,
+        "other": 736,
+        "uuid": 52,
+        "hex_digest": 13,
+        "hex_other": 4,
+        "base64_blob": 3,
+        "version": 3
+      }
+    },
+    "libuv/libuv": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "476e6b11be4ffbf289d65e4fe499240f45eef110",
+      "negatives": 2251,
+      "by_type": {
+        "other": 1237,
+        "identifier": 603,
+        "url_or_path": 398,
+        "base64_blob": 9,
+        "hex_digest": 2,
+        "hex_other": 2
+      }
+    },
+    "locustio/locust": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "ecaf8a3b39ff2c30e084481f0023897eb85bc82b",
+      "negatives": 8381,
+      "by_type": {
+        "identifier": 2752,
+        "url_or_path": 2519,
+        "other": 1507,
+        "hex_digest": 924,
+        "base64_blob": 668,
+        "version": 10,
+        "uuid": 1
+      }
+    },
+    "lostisland/faraday": {
+      "split": "test",
+      "license": "MIT",
+      "commit": "dcc41e9e61930d94ffb46b873dfc82f6e529e6cc",
+      "negatives": 3638,
+      "by_type": {
+        "identifier": 1657,
+        "url_or_path": 955,
+        "other": 782,
+        "hex_digest": 131,
+        "integrity": 109,
+        "hex_other": 3,
+        "base64_blob": 1
+      }
+    },
+    "mermaid-js/mermaid": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "732e564fa5e802f1e48cc90874e30a63326051ea",
+      "negatives": 17268,
+      "by_type": {
+        "identifier": 8086,
+        "url_or_path": 3680,
+        "hex_other": 2091,
+        "other": 1844,
+        "integrity": 1011,
+        "version": 503,
+        "base64_blob": 46,
+        "hex_digest": 7
+      }
+    },
+    "micronaut-projects/micronaut-core": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "82ab7ac9e180d37a0e4474e8d5697a33b1dcd443",
+      "negatives": 1920,
+      "by_type": {
+        "identifier": 969,
+        "url_or_path": 588,
+        "other": 363
+      }
+    },
+    "microsoft/playwright": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "dcbcc870499b8c4f05da35d9a52cc9c930cc5b7a",
+      "negatives": 11658,
+      "by_type": {
+        "identifier": 6365,
+        "url_or_path": 2978,
+        "other": 1861,
+        "integrity": 430,
+        "version": 11,
+        "hex_digest": 10,
+        "hex_other": 2,
+        "base64_blob": 1
+      }
+    },
+    "minio/minio-go": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "5885fb93074bf0eb711cf36686a744b7d4272f1b",
+      "negatives": 5882,
+      "by_type": {
+        "other": 1940,
+        "identifier": 1725,
+        "base64_blob": 1183,
+        "url_or_path": 968,
+        "hex_digest": 36,
+        "uuid": 19,
+        "hex_other": 11
+      }
+    },
+    "mitmproxy/mitmproxy": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "ea511942c7c154cc50ea567546bc503ecac8684c",
+      "negatives": 10482,
+      "by_type": {
+        "identifier": 3838,
+        "url_or_path": 3202,
+        "other": 1805,
+        "hex_digest": 957,
+        "integrity": 433,
+        "hex_other": 101,
+        "version": 73,
+        "base64_blob": 47,
+        "uuid": 26
+      }
+    },
+    "mkdocs/mkdocs": {
+      "split": "val",
+      "license": "BSD-2-Clause",
+      "commit": "2862536793b3c67d9d83c33e0dd6d50a791928f8",
+      "negatives": 4124,
+      "by_type": {
+        "other": 1755,
+        "identifier": 1581,
+        "url_or_path": 788
+      }
+    },
+    "mobxjs/mobx": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "0872778d60bc6e424fef02fd4f8101a0f0927802",
+      "negatives": 9021,
+      "by_type": {
+        "url_or_path": 3868,
+        "identifier": 3698,
+        "integrity": 942,
+        "other": 408,
+        "hex_digest": 104,
+        "version": 1
+      }
+    },
+    "moby/moby": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "b006e92f1dfd32a3e61dd444c71d451a7ae67d33",
+      "negatives": 7160,
+      "by_type": {
+        "url_or_path": 2988,
+        "identifier": 2145,
+        "other": 1849,
+        "base64_blob": 83,
+        "hex_digest": 74,
+        "hex_other": 21
+      }
+    },
+    "mockito/mockito": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "6cdb55625f65834c8a46d32099f5555235de3277",
+      "negatives": 1142,
+      "by_type": {
+        "identifier": 769,
+        "other": 283,
+        "url_or_path": 89,
+        "base64_blob": 1
+      }
+    },
+    "moment/moment": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "c2a703a4d84aa57ee2722ff8fb4a8016279fb3c4",
+      "negatives": 3885,
+      "by_type": {
+        "identifier": 1650,
+        "url_or_path": 1104,
+        "other": 774,
+        "integrity": 357
+      }
+    },
+    "mozilla/pdf.js": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "7e149043651525051872b6054651c7b8b015bc1c",
+      "negatives": 13826,
+      "by_type": {
+        "identifier": 6550,
+        "other": 3470,
+        "url_or_path": 3283,
+        "integrity": 358,
+        "hex_other": 79,
+        "hex_digest": 49,
+        "base64_blob": 28,
+        "uuid": 6,
+        "version": 3
+      }
+    },
+    "mui/material-ui": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "80a244c2b8961d996240b64d9c846ac48b2a3839",
+      "negatives": 6182,
+      "by_type": {
+        "identifier": 2180,
+        "other": 2168,
+        "integrity": 926,
+        "url_or_path": 863,
+        "version": 38,
+        "base64_blob": 6,
+        "hex_digest": 1
+      }
+    },
+    "mybatis/mybatis-3": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "463d94415cd3dd47dbe9300cc254bf76b619caf0",
+      "negatives": 3452,
+      "by_type": {
+        "identifier": 2131,
+        "url_or_path": 1138,
+        "other": 170,
+        "hex_other": 8,
+        "base64_blob": 5
+      }
+    },
+    "nats-io/nats-server": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "1d46c4915de5fbed38993454baa9f0d9e9cca09d",
+      "negatives": 6721,
+      "by_type": {
+        "url_or_path": 2302,
+        "identifier": 2178,
+        "other": 1945,
+        "base64_blob": 200,
+        "hex_digest": 48,
+        "hex_other": 32,
+        "integrity": 16
+      }
+    },
+    "nestjs/nest": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "f4ec6fd9ff3881a2d8cc724b1c99de6be27048d3",
+      "negatives": 8259,
+      "by_type": {
+        "identifier": 3845,
+        "url_or_path": 2987,
+        "other": 795,
+        "integrity": 620,
+        "uuid": 5,
+        "hex_other": 4,
+        "base64_blob": 2,
+        "version": 1
+      }
+    },
+    "netty/netty": {
+      "split": "test",
+      "license": "Apache-2.0",
+      "commit": "21826d6172131871ee1660d3cc4f35e391417b5b",
+      "negatives": 3150,
+      "by_type": {
+        "other": 1170,
+        "identifier": 996,
+        "url_or_path": 967,
+        "hex_other": 12,
+        "base64_blob": 2,
+        "hex_digest": 2,
+        "version": 1
+      }
+    },
+    "nextauthjs/next-auth": {
+      "split": "test",
+      "license": "ISC",
+      "commit": "a1a16a5a7780488c7449feece410033f445d0b31",
+      "negatives": 8165,
+      "by_type": {
+        "identifier": 2896,
+        "url_or_path": 2186,
+        "other": 1663,
+        "integrity": 1414,
+        "base64_blob": 4,
+        "version": 2
+      }
+    },
+    "nikic/PHP-Parser": {
+      "split": "test",
+      "license": "BSD-3-Clause",
+      "commit": "de4244d3d60edae5f385335541c455da9335fefd",
+      "negatives": 509,
+      "by_type": {
+        "other": 255,
+        "identifier": 212,
+        "url_or_path": 40,
+        "hex_other": 2
+      }
+    },
+    "node-fetch/node-fetch": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "8b3320d2a7c07bce4afc6b2bf6c3bbddda85b01f",
+      "negatives": 481,
+      "by_type": {
+        "identifier": 242,
+        "url_or_path": 152,
+        "other": 86,
+        "base64_blob": 1
+      }
+    },
+    "nodejs/undici": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "2d940c44f65d9a840bb4d58cd57195b08a79df3f",
+      "negatives": 7125,
+      "by_type": {
+        "identifier": 3582,
+        "url_or_path": 1960,
+        "other": 1056,
+        "integrity": 465,
+        "base64_blob": 36,
+        "hex_digest": 17,
+        "uuid": 7,
+        "hex_other": 2
+      }
+    },
+    "nunit/nunit": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "5efa5d1a97c589656a9470401ac3bed53f3f5206",
+      "negatives": 2447,
+      "by_type": {
+        "identifier": 1808,
+        "other": 517,
+        "url_or_path": 111,
+        "hex_other": 7,
+        "hex_digest": 2,
+        "uuid": 1,
+        "version": 1
+      }
+    },
+    "nushell/nushell": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "69af224477eee5b5050290140291dac613fa2140",
+      "negatives": 5029,
+      "by_type": {
+        "identifier": 2319,
+        "url_or_path": 1098,
+        "hex_digest": 801,
+        "other": 772,
+        "hex_other": 32,
+        "base64_blob": 3,
+        "integrity": 2,
+        "version": 2
+      }
+    },
+    "nuxt/nuxt": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "9c79a4cc0e618b1a323a31f2256c70927bc8dbd4",
+      "negatives": 8159,
+      "by_type": {
+        "identifier": 3719,
+        "url_or_path": 2241,
+        "other": 1246,
+        "integrity": 944,
+        "hex_digest": 4,
+        "hex_other": 2,
+        "version": 2,
+        "base64_blob": 1
+      }
+    },
+    "octokit/octokit.js": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "fa21b9e783c2aee32425abdad5eff2b6632f701b",
+      "negatives": 1040,
+      "by_type": {
+        "url_or_path": 390,
+        "identifier": 376,
+        "integrity": 184,
+        "other": 85,
+        "version": 4,
+        "hex_digest": 1
+      }
+    },
+    "omniauth/omniauth": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "a2a77aa6e72f92f4075cb81beb067df489da7129",
+      "negatives": 1321,
+      "by_type": {
+        "url_or_path": 464,
+        "other": 431,
+        "identifier": 423,
+        "hex_other": 3
+      }
+    },
+    "onevcat/Kingfisher": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "899f161f7eaae851b967d328e285fd5740d239e7",
+      "negatives": 4512,
+      "by_type": {
+        "identifier": 2234,
+        "url_or_path": 1279,
+        "other": 958,
+        "base64_blob": 40,
+        "hex_digest": 1
+      }
+    },
+    "openai/openai-python": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "249599d8c6a48288735a5815cbabbd52c03f13de",
+      "negatives": 8585,
+      "by_type": {
+        "identifier": 4048,
+        "other": 1783,
+        "url_or_path": 1771,
+        "hex_digest": 979,
+        "hex_other": 2,
+        "integrity": 2
+      }
+    },
+    "pallets/click": {
+      "split": "train",
+      "license": "BSD-3-Clause",
+      "commit": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+      "negatives": 2645,
+      "by_type": {
+        "identifier": 906,
+        "url_or_path": 794,
+        "hex_digest": 593,
+        "other": 348,
+        "uuid": 4
+      }
+    },
+    "pallets/flask": {
+      "split": "train",
+      "license": "BSD-3-Clause",
+      "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+      "negatives": 3403,
+      "by_type": {
+        "url_or_path": 1147,
+        "hex_digest": 841,
+        "other": 742,
+        "identifier": 672,
+        "uuid": 1
+      }
+    },
+    "pallets/jinja": {
+      "split": "train",
+      "license": "BSD-3-Clause",
+      "commit": "5ef70112a1ff19c05324ff889dd30405b1002044",
+      "negatives": 1977,
+      "by_type": {
+        "url_or_path": 622,
+        "identifier": 594,
+        "hex_digest": 474,
+        "other": 285,
+        "hex_other": 2
+      }
+    },
+    "pallets/werkzeug": {
+      "split": "train",
+      "license": "BSD-3-Clause",
+      "commit": "0f43c6ebd426039e4b99ec22535c2c8a2ec2f69f",
+      "negatives": 4007,
+      "by_type": {
+        "url_or_path": 1280,
+        "identifier": 1116,
+        "hex_digest": 932,
+        "other": 663,
+        "base64_blob": 7,
+        "hex_other": 7,
+        "uuid": 1,
+        "version": 1
+      }
+    },
+    "pandas-dev/pandas": {
+      "split": "val",
+      "license": "BSD-3-Clause",
+      "commit": "22ff13eded5624aa8592b72b16c42be273a3fb93",
+      "negatives": 5701,
+      "by_type": {
+        "identifier": 3223,
+        "other": 1673,
+        "url_or_path": 687,
+        "hex_other": 70,
+        "version": 48
+      }
+    },
+    "panva/jose": {
+      "split": "test",
+      "license": "MIT",
+      "commit": "58bb92ae61193d83eb6cb7dc4a538b435d9eb822",
+      "negatives": 5412,
+      "by_type": {
+        "url_or_path": 2538,
+        "other": 1206,
+        "identifier": 1128,
+        "integrity": 280,
+        "base64_blob": 186,
+        "hex_digest": 31,
+        "uuid": 31,
+        "hex_other": 12
+      }
+    },
+    "payloadcms/payload": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "c1ae07a08e97dbc63b44ecb0ab542cda72a2b924",
+      "negatives": 11267,
+      "by_type": {
+        "identifier": 5809,
+        "integrity": 2651,
+        "other": 1702,
+        "url_or_path": 1081,
+        "base64_blob": 11,
+        "hex_other": 9,
+        "hex_digest": 2,
+        "uuid": 1,
+        "version": 1
+      }
+    },
+    "phoenixframework/phoenix": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "b962e71f36a160fc6312781a15db541bbaf43e83",
+      "negatives": 4372,
+      "by_type": {
+        "identifier": 1568,
+        "url_or_path": 1387,
+        "other": 766,
+        "integrity": 451,
+        "hex_digest": 193,
+        "base64_blob": 3,
+        "version": 3,
+        "uuid": 1
+      }
+    },
+    "pinojs/pino": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "8faeddc588a19343ddd4e901c99de6809d5d4dab",
+      "negatives": 1146,
+      "by_type": {
+        "identifier": 675,
+        "url_or_path": 289,
+        "other": 181,
+        "hex_other": 1
+      }
+    },
+    "playframework/playframework": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "63f5a2f0919a9ce58439c555c1ecc21daa48adcb",
+      "negatives": 4011,
+      "by_type": {
+        "identifier": 2552,
+        "other": 1009,
+        "url_or_path": 398,
+        "base64_blob": 22,
+        "hex_other": 19,
+        "hex_digest": 9,
+        "uuid": 2
+      }
+    },
+    "pmndrs/zustand": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "e76346b36c1e29e4de747996748fda3b22cda6d9",
+      "negatives": 1598,
+      "by_type": {
+        "identifier": 694,
+        "integrity": 558,
+        "other": 240,
+        "url_or_path": 104,
+        "base64_blob": 1,
+        "version": 1
+      }
+    },
+    "pointfreeco/swift-composable-architecture": {
+      "split": "test",
+      "license": "MIT",
+      "commit": "bf66bd83f3165fe4f5fdb9a6c99249276505723e",
+      "negatives": 1800,
+      "by_type": {
+        "identifier": 1132,
+        "other": 387,
+        "url_or_path": 257,
+        "hex_other": 11,
+        "uuid": 8,
+        "base64_blob": 5
+      }
+    },
+    "prettier/prettier": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "acd7b3e2aaa6b66a7326d57c57f3f2057ab027b4",
+      "negatives": 6287,
+      "by_type": {
+        "identifier": 2447,
+        "other": 2110,
+        "url_or_path": 1281,
+        "base64_blob": 436,
+        "hex_other": 13
+      }
+    },
+    "prisma/orm": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "b157b8791eaa4e47522a6b47451fbdd5284cfe61",
+      "negatives": 14907,
+      "by_type": {
+        "identifier": 8509,
+        "url_or_path": 3934,
+        "other": 1903,
+        "hex_other": 387,
+        "hex_digest": 166,
+        "version": 6,
+        "uuid": 2
+      }
+    },
+    "prometheus-community/helm-charts": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "4c9930f1fff0306f86931e84f40c8c4a7d984f2c",
+      "negatives": 6777,
+      "by_type": {
+        "identifier": 4325,
+        "other": 1327,
+        "url_or_path": 1077,
+        "hex_digest": 24,
+        "base64_blob": 18,
+        "hex_other": 4,
+        "version": 2
+      }
+    },
+    "prometheus/alertmanager": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "e8a62d4ce977e215a7a27d989b0d8fa1fdc7d4b3",
+      "negatives": 10000,
+      "by_type": {
+        "url_or_path": 3625,
+        "identifier": 2908,
+        "other": 1729,
+        "base64_blob": 1144,
+        "integrity": 529,
+        "hex_digest": 50,
+        "hex_other": 6,
+        "uuid": 6,
+        "version": 3
+      }
+    },
+    "prometheus/prometheus": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "d1b193ef81573662daefb7d03f52f08eb9f25d11",
+      "negatives": 16899,
+      "by_type": {
+        "identifier": 6673,
+        "other": 4395,
+        "url_or_path": 2580,
+        "integrity": 2114,
+        "base64_blob": 794,
+        "uuid": 140,
+        "hex_digest": 106,
+        "version": 83,
+        "hex_other": 14
+      }
+    },
+    "psf/black": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "6afc958c2591bde57e9ff1c10896e8e2ff5b0dd1",
+      "negatives": 4767,
+      "by_type": {
+        "identifier": 3353,
+        "other": 846,
+        "url_or_path": 464,
+        "hex_other": 68,
+        "hex_digest": 24,
+        "base64_blob": 10,
+        "version": 2
+      }
+    },
+    "psf/requests": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+      "negatives": 1221,
+      "by_type": {
+        "identifier": 537,
+        "url_or_path": 425,
+        "other": 244,
+        "hex_digest": 12,
+        "uuid": 2,
+        "base64_blob": 1
+      }
+    },
+    "pulumi/examples": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "671f8c67fb3ae59ec2da594eaa4118391c0490f2",
+      "negatives": 5721,
+      "by_type": {
+        "identifier": 1575,
+        "other": 1318,
+        "base64_blob": 1080,
+        "hex_digest": 880,
+        "url_or_path": 857,
+        "uuid": 7,
+        "integrity": 4
+      }
+    },
+    "puma/puma": {
+      "split": "train",
+      "license": "BSD-3-Clause",
+      "commit": "c9deb3fa3df6f015f61e65f27d6bd5f05ca16210",
+      "negatives": 3636,
+      "by_type": {
+        "identifier": 1820,
+        "other": 967,
+        "url_or_path": 819,
+        "hex_other": 18,
+        "hex_digest": 10,
+        "uuid": 2
+      }
+    },
+    "pydantic/pydantic": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "fbe42e12864312cf95ffb1592f943d1778306e4d",
+      "negatives": 5743,
+      "by_type": {
+        "url_or_path": 1908,
+        "identifier": 1738,
+        "hex_digest": 1490,
+        "other": 594,
+        "integrity": 9,
+        "hex_other": 3,
+        "version": 1
+      }
+    },
+    "pypa/pip": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "5faa1930be81ae0f7fd4f77cbdd957bea13fb143",
+      "negatives": 8713,
+      "by_type": {
+        "identifier": 4341,
+        "other": 3266,
+        "url_or_path": 989,
+        "hex_digest": 65,
+        "hex_other": 22,
+        "uuid": 15,
+        "base64_blob": 14,
+        "version": 1
+      }
+    },
+    "pytest-dev/pytest": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "31c93e405dc606df16555c12e75f86052e58a2ec",
+      "negatives": 7458,
+      "by_type": {
+        "identifier": 3351,
+        "other": 2332,
+        "url_or_path": 1297,
+        "hex_digest": 450,
+        "hex_other": 25,
+        "version": 2,
+        "uuid": 1
+      }
+    },
+    "python-attrs/attrs": {
+      "split": "test",
+      "license": "MIT",
+      "commit": "d58e3a2c63cb392ffae9503ba49f547a3033a403",
+      "negatives": 3561,
+      "by_type": {
+        "url_or_path": 1530,
+        "hex_digest": 895,
+        "identifier": 709,
+        "other": 406,
+        "integrity": 21
+      }
+    },
+    "python-poetry/poetry": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "3e3f1827b91d1c9b11be8fe6a8bcdb59732d2bfe",
+      "negatives": 6576,
+      "by_type": {
+        "identifier": 3125,
+        "other": 1368,
+        "url_or_path": 1258,
+        "hex_digest": 818,
+        "base64_blob": 5,
+        "integrity": 2
+      }
+    },
+    "quarkusio/quarkus": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "7e751fec46691544af777d8635752061d77c96b2",
+      "negatives": 1587,
+      "by_type": {
+        "identifier": 972,
+        "other": 301,
+        "url_or_path": 284,
+        "version": 25,
+        "hex_other": 3,
+        "hex_digest": 2
+      }
+    },
+    "rails/rails": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "66c520b09665b4f6c176c2908e3d578fb1e206ff",
+      "negatives": 11665,
+      "by_type": {
+        "identifier": 6965,
+        "url_or_path": 2416,
+        "other": 1493,
+        "hex_digest": 726,
+        "version": 35,
+        "hex_other": 16,
+        "uuid": 10,
+        "base64_blob": 4
+      }
+    },
+    "rclone/rclone": {
+      "split": "test",
+      "license": "MIT",
+      "commit": "ef60470c51e7256375de14f0cf7276f2b32e230a",
+      "negatives": 7852,
+      "by_type": {
+        "identifier": 2482,
+        "url_or_path": 2367,
+        "other": 1937,
+        "base64_blob": 924,
+        "hex_digest": 98,
+        "hex_other": 40,
+        "uuid": 3,
+        "version": 1
+      }
+    },
+    "react-hook-form/react-hook-form": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "920629e9bdd6122858b03cdae44073ba266d39a3",
+      "negatives": 4608,
+      "by_type": {
+        "identifier": 1850,
+        "other": 1023,
+        "integrity": 961,
+        "url_or_path": 735,
+        "uuid": 39
+      }
+    },
+    "realm/SwiftLint": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "24491f8d3795dc57a60a3883adf22988a773f1d4",
+      "negatives": 5081,
+      "by_type": {
+        "identifier": 4064,
+        "other": 739,
+        "url_or_path": 267,
+        "hex_digest": 11
+      }
+    },
+    "redis/go-redis": {
+      "split": "train",
+      "license": "BSD-2-Clause",
+      "commit": "b38d5a0084be8dc5e007a5942205778db40e8170",
+      "negatives": 7138,
+      "by_type": {
+        "identifier": 4124,
+        "other": 1718,
+        "url_or_path": 1121,
+        "base64_blob": 125,
+        "hex_other": 30,
+        "hex_digest": 15,
+        "version": 5
+      }
+    },
+    "redis/ioredis": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "5225e55742a091ac1325ad8916cc18cc360bc48d",
+      "negatives": 13408,
+      "by_type": {
+        "identifier": 6661,
+        "url_or_path": 4886,
+        "other": 1023,
+        "integrity": 827,
+        "hex_other": 6,
+        "version": 4,
+        "hex_digest": 1
+      }
+    },
+    "reduxjs/redux-toolkit": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "53d701b699b402b5baf1bae740f7c5c82a48f171",
+      "negatives": 10819,
+      "by_type": {
+        "identifier": 5560,
+        "integrity": 2994,
+        "url_or_path": 1299,
+        "other": 959,
+        "hex_digest": 7
+      }
+    },
+    "remix-run/react-router": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "954972db6b9c329b705e49d0f178470383a45cdf",
+      "negatives": 14673,
+      "by_type": {
+        "identifier": 6173,
+        "url_or_path": 4687,
+        "other": 2653,
+        "integrity": 1024,
+        "hex_digest": 125,
+        "hex_other": 10,
+        "version": 1
+      }
+    },
+    "request/request": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "3c0cddc7c8eb60b470e9519da85896ed7ee0081e",
+      "negatives": 1493,
+      "by_type": {
+        "url_or_path": 786,
+        "identifier": 420,
+        "other": 180,
+        "base64_blob": 79,
+        "hex_other": 21,
+        "hex_digest": 7
+      }
+    },
+    "resilience4j/resilience4j": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "2671d78c7b9852f9947199a932b26e050c0c6d65",
+      "negatives": 2330,
+      "by_type": {
+        "identifier": 1128,
+        "other": 764,
+        "url_or_path": 438
+      }
+    },
+    "restsharp/RestSharp": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "6da3160c6a201af4ae4189ef865ca063cb66aa68",
+      "negatives": 3492,
+      "by_type": {
+        "identifier": 2340,
+        "url_or_path": 580,
+        "other": 498,
+        "base64_blob": 43,
+        "hex_other": 16,
+        "uuid": 14,
+        "version": 1
+      }
+    },
+    "rubocop/rubocop": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "46475fff060856c93469cb9e5bbc3694f013e461",
+      "negatives": 8729,
+      "by_type": {
+        "identifier": 4626,
+        "url_or_path": 3565,
+        "other": 534,
+        "hex_other": 4
+      }
+    },
+    "ruby-grape/grape": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "eb99d42a762205682639431917b2e944481ae1bb",
+      "negatives": 3591,
+      "by_type": {
+        "identifier": 2264,
+        "url_or_path": 793,
+        "other": 531,
+        "uuid": 2,
+        "base64_blob": 1
+      }
+    },
+    "saltstack/salt": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "e25996f4fcc9b9639e6f518d04921b687a4d336e",
+      "negatives": 11471,
+      "by_type": {
+        "identifier": 5726,
+        "other": 2920,
+        "url_or_path": 2607,
+        "hex_other": 105,
+        "hex_digest": 44,
+        "uuid": 25,
+        "version": 25,
+        "base64_blob": 19
+      }
+    },
+    "samuelcolvin/watchfiles": {
+      "split": "test",
+      "license": "MIT",
+      "commit": "ebd3184788d87c801370a4fcb84303d5e033c138",
+      "negatives": 2379,
+      "by_type": {
+        "url_or_path": 1118,
+        "hex_digest": 952,
+        "identifier": 228,
+        "other": 81
+      }
+    },
+    "scikit-learn/scikit-learn": {
+      "split": "train",
+      "license": "BSD-3-Clause",
+      "commit": "e528db232aea4aa91194f5bd02245fb7c09447d5",
+      "negatives": 14772,
+      "by_type": {
+        "identifier": 8412,
+        "other": 4371,
+        "url_or_path": 1595,
+        "hex_digest": 366,
+        "integrity": 22,
+        "version": 5,
+        "base64_blob": 1
+      }
+    },
+    "scrapy/scrapy": {
+      "split": "train",
+      "license": "BSD-3-Clause",
+      "commit": "d890731bd74d2da560df5d1e77e7004400fc1e82",
+      "negatives": 13652,
+      "by_type": {
+        "identifier": 5828,
+        "other": 5050,
+        "url_or_path": 2740,
+        "hex_digest": 12,
+        "hex_other": 11,
+        "base64_blob": 8,
+        "version": 3
+      }
+    },
+    "seanmonstar/reqwest": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "2d987b7920fd2b1bb8bc2e03888a8d5614e476e8",
+      "negatives": 2398,
+      "by_type": {
+        "url_or_path": 869,
+        "identifier": 675,
+        "integrity": 621,
+        "other": 233
+      }
+    },
+    "sebastianbergmann/phpunit": {
+      "split": "val",
+      "license": "BSD-3-Clause",
+      "commit": "c91b6378660020d5549f8ae0935a60be9f07a7ed",
+      "negatives": 5544,
+      "by_type": {
+        "url_or_path": 2543,
+        "identifier": 2304,
+        "other": 691,
+        "hex_digest": 4,
+        "hex_other": 2
+      }
+    },
+    "sendgrid/sendgrid-nodejs": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "498e2329e87d804d83f4a7b519d33fa09198d0ca",
+      "negatives": 1581,
+      "by_type": {
+        "url_or_path": 864,
+        "other": 344,
+        "identifier": 341,
+        "base64_blob": 25,
+        "uuid": 4,
+        "hex_other": 2,
+        "hex_digest": 1
+      }
+    },
+    "sequelize/sequelize": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "6f4cca6a74639b5d057f3823359489b52902191e",
+      "negatives": 12321,
+      "by_type": {
+        "identifier": 5952,
+        "other": 4264,
+        "url_or_path": 1487,
+        "base64_blob": 572,
+        "hex_other": 25,
+        "hex_digest": 12,
+        "version": 7,
+        "uuid": 2
+      }
+    },
+    "serde-rs/serde": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "0233d417233589e5429d6235cacdb93d738d543a",
+      "negatives": 2098,
+      "by_type": {
+        "other": 1156,
+        "identifier": 761,
+        "url_or_path": 164,
+        "hex_other": 16,
+        "hex_digest": 1
+      }
+    },
+    "serilog/serilog": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "bd6460085c07fabf76d233a18691084c493888ce",
+      "negatives": 3748,
+      "by_type": {
+        "identifier": 2560,
+        "other": 568,
+        "url_or_path": 457,
+        "base64_blob": 111,
+        "hex_other": 43,
+        "hex_digest": 6,
+        "version": 3
+      }
+    },
+    "sharkdp/bat": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "696d60bf7920ee35a99b5dff685abbbbcfa24e86",
+      "negatives": 2357,
+      "by_type": {
+        "url_or_path": 978,
+        "other": 534,
+        "identifier": 531,
+        "hex_digest": 305,
+        "base64_blob": 6,
+        "hex_other": 1,
+        "integrity": 1,
+        "version": 1
+      }
+    },
+    "sinatra/sinatra": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "2e3f79139154b8bfdaad7ad516f35dcb0e70446a",
+      "negatives": 1512,
+      "by_type": {
+        "identifier": 677,
+        "url_or_path": 565,
+        "other": 268,
+        "hex_digest": 1,
+        "hex_other": 1
+      }
+    },
+    "sindresorhus/got": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "25cb4bfae8cee947865f508cf66bc3fd8ab86569",
+      "negatives": 4130,
+      "by_type": {
+        "identifier": 2294,
+        "url_or_path": 1166,
+        "other": 664,
+        "hex_digest": 4,
+        "base64_blob": 2
+      }
+    },
+    "sirupsen/logrus": {
+      "split": "test",
+      "license": "MIT",
+      "commit": "954b418844d9dd2b6321f3fa09f8aad97e3015de",
+      "negatives": 298,
+      "by_type": {
+        "url_or_path": 154,
+        "identifier": 106,
+        "other": 31,
+        "base64_blob": 6,
+        "hex_digest": 1
+      }
+    },
+    "slackapi/bolt-js": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "79a8236ecff2e2b662e9d988568288dd97b9700b",
+      "negatives": 5449,
+      "by_type": {
+        "identifier": 3073,
+        "url_or_path": 1450,
+        "other": 548,
+        "integrity": 367,
+        "version": 6,
+        "base64_blob": 3,
+        "hex_digest": 1,
+        "hex_other": 1
+      }
+    },
+    "slimphp/Slim": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "a5deedcc6f62536ea7d0e4a0eca4311e3065091d",
+      "negatives": 1005,
+      "by_type": {
+        "url_or_path": 571,
+        "identifier": 320,
+        "other": 113,
+        "base64_blob": 1
+      }
+    },
+    "socketio/socket.io": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "afb901fbb9a0300b0175acc3484ef430f01018c1",
+      "negatives": 8758,
+      "by_type": {
+        "url_or_path": 4170,
+        "identifier": 3018,
+        "integrity": 771,
+        "other": 769,
+        "uuid": 14,
+        "base64_blob": 8,
+        "hex_digest": 5,
+        "hex_other": 3
+      }
+    },
+    "spatie/laravel-permission": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "9eb6bfe487c31c761c00953c85489a694c81645c",
+      "negatives": 1433,
+      "by_type": {
+        "identifier": 778,
+        "url_or_path": 512,
+        "other": 130,
+        "uuid": 11,
+        "base64_blob": 2
+      }
+    },
+    "spf13/cobra": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "adbc8813901bba65827259daa8e22ff94ec1f30e",
+      "negatives": 826,
+      "by_type": {
+        "identifier": 451,
+        "url_or_path": 207,
+        "other": 156,
+        "base64_blob": 12
+      }
+    },
+    "spf13/viper": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "e4b6dba70383c830df1845d05e5b3b24303cd227",
+      "negatives": 734,
+      "by_type": {
+        "base64_blob": 423,
+        "url_or_path": 181,
+        "identifier": 69,
+        "other": 47,
+        "integrity": 12,
+        "hex_other": 2
+      }
+    },
+    "spring-projects/spring-boot": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "b74f37dd28c8916764d16fb024d4eb8344d2a075",
+      "negatives": 3121,
+      "by_type": {
+        "identifier": 1665,
+        "url_or_path": 586,
+        "other": 580,
+        "integrity": 282,
+        "hex_digest": 5,
+        "base64_blob": 2,
+        "hex_other": 1
+      }
+    },
+    "spring-projects/spring-petclinic": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "1a87d2987d2cb7bd4247859db286b068cad1c40c",
+      "negatives": 418,
+      "by_type": {
+        "identifier": 193,
+        "url_or_path": 162,
+        "other": 55,
+        "hex_digest": 8
+      }
+    },
+    "spring-projects/spring-security": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "2d74e6b24b7fd0423faf2fd76afa28cf160ab8a6",
+      "negatives": 5328,
+      "by_type": {
+        "identifier": 1971,
+        "url_or_path": 1861,
+        "other": 863,
+        "integrity": 512,
+        "base64_blob": 117,
+        "hex_other": 3,
+        "version": 1
+      }
+    },
+    "sqlalchemy/sqlalchemy": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "9a038afe71595aa9904de946baec8d10ff50a0a6",
+      "negatives": 25037,
+      "by_type": {
+        "identifier": 13655,
+        "other": 10793,
+        "url_or_path": 549,
+        "version": 24,
+        "hex_other": 10,
+        "uuid": 6
+      }
+    },
+    "square/leakcanary": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "7534888044a4acff60a220f5ab951df7b77ca769",
+      "negatives": 7241,
+      "by_type": {
+        "identifier": 5020,
+        "url_or_path": 1139,
+        "other": 1049,
+        "base64_blob": 11,
+        "integrity": 10,
+        "hex_digest": 6,
+        "hex_other": 5,
+        "uuid": 1
+      }
+    },
+    "square/okhttp": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "86886b5856552ad9f2a1276521b39ca8d767da8a",
+      "negatives": 7607,
+      "by_type": {
+        "identifier": 3491,
+        "other": 1885,
+        "url_or_path": 1568,
+        "hex_digest": 308,
+        "base64_blob": 219,
+        "hex_other": 133,
+        "version": 3
+      }
+    },
+    "starship/starship": {
+      "split": "val",
+      "license": "ISC",
+      "commit": "ebcaaecd7431a014c6075414dc3c5c585a8b79ea",
+      "negatives": 8111,
+      "by_type": {
+        "url_or_path": 4408,
+        "identifier": 2184,
+        "other": 893,
+        "hex_digest": 431,
+        "integrity": 173,
+        "hex_other": 9,
+        "version": 7,
+        "uuid": 6
+      }
+    },
+    "stretchr/testify": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "87a7b9d57689f6579db2da795ab8deeab29cb724",
+      "negatives": 481,
+      "by_type": {
+        "identifier": 327,
+        "url_or_path": 93,
+        "other": 50,
+        "hex_other": 7,
+        "base64_blob": 4
+      }
+    },
+    "stripe/stripe-node": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "0383f754625a499a6500d9086830b7aca619a997",
+      "negatives": 16375,
+      "by_type": {
+        "identifier": 11845,
+        "url_or_path": 2852,
+        "other": 1049,
+        "hex_digest": 432,
+        "base64_blob": 100,
+        "integrity": 93,
+        "uuid": 4
+      }
+    },
+    "stripe/stripe-python": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "ea6ebd2a9e177805a7bfd01a45cc488baea02ba6",
+      "negatives": 10504,
+      "by_type": {
+        "identifier": 6949,
+        "url_or_path": 1703,
+        "other": 1536,
+        "base64_blob": 300,
+        "version": 8,
+        "hex_other": 7,
+        "hex_digest": 1
+      }
+    },
+    "sveltejs/svelte": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "76c69a4dc7b6a68c2a24b1a31bcbc0e7f087376c",
+      "negatives": 1507,
+      "by_type": {
+        "identifier": 668,
+        "integrity": 450,
+        "other": 220,
+        "url_or_path": 166,
+        "version": 2,
+        "base64_blob": 1
+      }
+    },
+    "symfony/console": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "47783db7f9aec2409459147eca4a47758dc94691",
+      "negatives": 2193,
+      "by_type": {
+        "identifier": 1068,
+        "other": 913,
+        "url_or_path": 184,
+        "uuid": 18,
+        "hex_other": 6,
+        "base64_blob": 4
+      }
+    },
+    "symfony/symfony": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "53336f9d72d3bc4a960d0d7b28d24de4474885ae",
+      "negatives": 3107,
+      "by_type": {
+        "identifier": 1882,
+        "other": 881,
+        "url_or_path": 293,
+        "uuid": 27,
+        "hex_other": 14,
+        "base64_blob": 8,
+        "hex_digest": 1,
+        "version": 1
+      }
+    },
+    "tailwindlabs/tailwindcss": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "4a74dde2ee972de7f58548ac6f8b626ffc19f002",
+      "negatives": 10019,
+      "by_type": {
+        "identifier": 4240,
+        "url_or_path": 2868,
+        "other": 2121,
+        "integrity": 568,
+        "hex_digest": 176,
+        "uuid": 42,
+        "version": 3,
+        "base64_blob": 1
+      }
+    },
+    "tauri-apps/tauri": {
+      "split": "val",
+      "license": "Apache-2.0",
+      "commit": "f5702eddfb05dd99207091e3e2ff562f322f93d7",
+      "negatives": 15614,
+      "by_type": {
+        "url_or_path": 6796,
+        "identifier": 4970,
+        "other": 2029,
+        "integrity": 937,
+        "hex_digest": 848,
+        "hex_other": 26,
+        "version": 5,
+        "base64_blob": 3
+      }
+    },
+    "terraform-aws-modules/terraform-aws-eks": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "aa6f440f915f8788e3f7ebdfa6a04ac163760b90",
+      "negatives": 6941,
+      "by_type": {
+        "identifier": 4553,
+        "url_or_path": 1790,
+        "other": 579,
+        "base64_blob": 17,
+        "uuid": 2
+      }
+    },
+    "terraform-aws-modules/terraform-aws-vpc": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "de96717ffa9ef9315ea14687055c0d53f85db5c6",
+      "negatives": 5777,
+      "by_type": {
+        "identifier": 4147,
+        "url_or_path": 984,
+        "other": 646
+      }
+    },
+    "thephpleague/flysystem": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "53fd5d4aa1946d00b12406ad21743146b952aa79",
+      "negatives": 1051,
+      "by_type": {
+        "identifier": 446,
+        "other": 346,
+        "url_or_path": 249,
+        "hex_digest": 10
+      }
+    },
+    "tokio-rs/axum": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "7b4c83c96fd596f61ca787d0b64cc79b542b5b59",
+      "negatives": 4517,
+      "by_type": {
+        "identifier": 1672,
+        "url_or_path": 1642,
+        "hex_digest": 696,
+        "other": 502,
+        "hex_other": 4,
+        "version": 1
+      }
+    },
+    "tokio-rs/tokio": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "8c208b1a2bd9bb811ac89419a44b5aedeb556941",
+      "negatives": 3795,
+      "by_type": {
+        "url_or_path": 2082,
+        "identifier": 1462,
+        "other": 249,
+        "hex_other": 2
+      }
+    },
+    "tornadoweb/tornado": {
+      "split": "train",
+      "license": "Apache-2.0",
+      "commit": "3e051be75c64f2cb4610d9cb20a06f10609a3446",
+      "negatives": 4264,
+      "by_type": {
+        "identifier": 1909,
+        "other": 1773,
+        "url_or_path": 559,
+        "base64_blob": 13,
+        "hex_other": 8,
+        "hex_digest": 1,
+        "version": 1
+      }
+    },
+    "traefik/traefik": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "6b49c6ccf77487cdbf05b3ff225d0b0721797d50",
+      "negatives": 11449,
+      "by_type": {
+        "identifier": 4273,
+        "base64_blob": 2986,
+        "other": 2771,
+        "url_or_path": 1384,
+        "hex_other": 19,
+        "uuid": 11,
+        "integrity": 4,
+        "version": 1
+      }
+    },
+    "trpc/trpc": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "a226cdbe8c8bdff2618c27453e0593ed54df3597",
+      "negatives": 7951,
+      "by_type": {
+        "identifier": 3215,
+        "other": 2068,
+        "url_or_path": 1825,
+        "integrity": 790,
+        "hex_digest": 27,
+        "version": 16,
+        "base64_blob": 9,
+        "uuid": 1
+      }
+    },
+    "twbs/bootstrap": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "3afaea9d371c1604f59d94bcb18d900362adcdcb",
+      "negatives": 10639,
+      "by_type": {
+        "identifier": 5119,
+        "other": 2591,
+        "url_or_path": 2522,
+        "integrity": 399,
+        "base64_blob": 4,
+        "version": 4
+      }
+    },
+    "twilio/twilio-python": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "249b365dd7c0d4a8b9796c5e7314c2ec013f840d",
+      "negatives": 37416,
+      "by_type": {
+        "identifier": 25850,
+        "other": 7535,
+        "url_or_path": 3951,
+        "base64_blob": 74,
+        "hex_digest": 4,
+        "hex_other": 2
+      }
+    },
+    "typeorm/typeorm": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "a68efbacdfceca3f2b76ffcbdf7de7c1ab8b09a5",
+      "negatives": 4787,
+      "by_type": {
+        "identifier": 1699,
+        "url_or_path": 1378,
+        "integrity": 1343,
+        "other": 315,
+        "uuid": 40,
+        "hex_digest": 7,
+        "hex_other": 3,
+        "base64_blob": 1,
+        "version": 1
+      }
+    },
+    "uber-go/zap": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "4892335e05f14bce8a98a69a577fcf3844a42623",
+      "negatives": 1135,
+      "by_type": {
+        "url_or_path": 462,
+        "identifier": 433,
+        "base64_blob": 134,
+        "other": 99,
+        "hex_other": 4,
+        "version": 3
+      }
+    },
+    "urfave/cli": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "c2d92e1f78b96afa5401a429b059acbdfc7d0ed7",
+      "negatives": 1366,
+      "by_type": {
+        "url_or_path": 522,
+        "identifier": 462,
+        "other": 372,
+        "base64_blob": 10
+      }
+    },
+    "urllib3/urllib3": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "90afd7d87cb348c16094cc24493971324be928a0",
+      "negatives": 4748,
+      "by_type": {
+        "url_or_path": 1533,
+        "identifier": 1192,
+        "other": 1131,
+        "hex_digest": 889,
+        "hex_other": 3
+      }
+    },
+    "valyala/fasthttp": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "cb96d4de4795d5109bc41176a46b6d404ca6b38a",
+      "negatives": 2261,
+      "by_type": {
+        "identifier": 1117,
+        "other": 575,
+        "url_or_path": 505,
+        "hex_other": 38,
+        "base64_blob": 21,
+        "version": 4,
+        "uuid": 1
+      }
+    },
+    "vapor/vapor": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "cb6d169f982291fd970f5200a88b858563c889aa",
+      "negatives": 2405,
+      "by_type": {
+        "identifier": 1434,
+        "other": 765,
+        "url_or_path": 184,
+        "base64_blob": 20,
+        "hex_other": 2
+      }
+    },
+    "vercel/examples": {
+      "split": "val",
+      "license": "MIT",
+      "commit": "687afb4fba21d554e5fd93fac549555722d3d56f",
+      "negatives": 7542,
+      "by_type": {
+        "identifier": 3055,
+        "integrity": 2942,
+        "other": 842,
+        "url_or_path": 695,
+        "version": 3,
+        "base64_blob": 2,
+        "hex_digest": 2,
+        "uuid": 1
+      }
+    },
+    "vitejs/vite": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "b021d811b97b565993924d8711a1162926ad4d52",
+      "negatives": 5336,
+      "by_type": {
+        "identifier": 2366,
+        "url_or_path": 1558,
+        "other": 882,
+        "integrity": 502,
+        "base64_blob": 16,
+        "hex_digest": 9,
+        "version": 3
+      }
+    },
+    "vitest-dev/vitest": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "6b747fc286a25ffdabb799b0f977783cc29865b9",
+      "negatives": 6062,
+      "by_type": {
+        "identifier": 2740,
+        "url_or_path": 1398,
+        "integrity": 925,
+        "other": 815,
+        "hex_other": 152,
+        "base64_blob": 19,
+        "hex_digest": 10,
+        "version": 2,
+        "uuid": 1
+      }
+    },
+    "vuejs/core": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "c38f697f17840716c2ce6cdaba26ed7853b1c1e3",
+      "negatives": 15158,
+      "by_type": {
+        "url_or_path": 7732,
+        "identifier": 3586,
+        "other": 3204,
+        "integrity": 627,
+        "hex_other": 7,
+        "base64_blob": 1,
+        "version": 1
+      }
+    },
+    "webpack/webpack": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "3bcf1b121397d61323889111d8b7c9634e78bc51",
+      "negatives": 2599,
+      "by_type": {
+        "identifier": 1293,
+        "url_or_path": 799,
+        "integrity": 387,
+        "other": 120
+      }
+    },
+    "websockets/ws": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "f1d8e06827b23343956aa001998c3037a1e86020",
+      "negatives": 838,
+      "by_type": {
+        "identifier": 513,
+        "other": 210,
+        "url_or_path": 106,
+        "hex_other": 6,
+        "version": 2,
+        "base64_blob": 1
+      }
+    },
+    "winstonjs/winston": {
+      "split": "train",
+      "license": "MIT",
+      "commit": "ff0b79de8562bb322c390fbc82fe71c11f373428",
+      "negatives": 2911,
+      "by_type": {
+        "identifier": 1184,
+        "url_or_path": 1163,
+        "integrity": 422,
+        "other": 142
+      }
+    },
+    "yiisoft/yii2": {
+      "split": "train",
+      "license": "BSD-3-Clause",
+      "commit": "546c270d9f45da9717ca3fd68b7e138200f3b272",
+      "negatives": 8764,
+      "by_type": {
+        "identifier": 4201,
+        "url_or_path": 3061,
+        "other": 1422,
+        "hex_digest": 41,
+        "hex_other": 38,
+        "base64_blob": 1
+      }
+    }
+  },
+  "stage1_flags_on_negatives": 311042
+}
