@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -55,6 +56,17 @@ describe('pre-commit hook installer', () => {
     expect(uninstallHook(dir)).toBe('deleted')
     expect(fs.existsSync(hook)).toBe(false)
     expect(uninstallHook(dir)).toBe('absent')
+  })
+
+  it.skipIf(process.platform === 'win32')('never runs a program from the repository, which a branch could bring along', () => {
+    installHook(dir, { failOn: 'high' })
+    const bin = path.join(dir, 'node_modules', '.bin')
+    fs.mkdirSync(bin, { recursive: true })
+    fs.writeFileSync(path.join(bin, 'aegis'), '#!/bin/sh\ntouch planted-ran\n', { mode: 0o755 })
+    const run = spawnSync('/bin/sh', [hook], { cwd: dir, env: { PATH: '/nonexistent' }, encoding: 'utf8' })
+    expect(fs.existsSync(path.join(dir, 'planted-ran'))).toBe(false)
+    expect(run.status).toBe(0)
+    expect(run.stderr).toContain('CLI not found')
   })
 
   it('refuses to edit a hook with an unbalanced marker', () => {

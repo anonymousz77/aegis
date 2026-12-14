@@ -21,8 +21,10 @@ Fixes go into the latest release.
     last two characters, and nothing of a value under 16. Of a URL with a password, only the password counts. The baseline file holds salted fingerprints, not values.
 *   **What looks like a credential is blanked before code is indexed** for search: every match of a rule, every
     random-looking value from 20 characters on, and every literal assigned to a name such as `password` (in program
-    code only quoted ones, since the others are expressions; in prose the first word after the name). `.env`,
-    key files and files such as `.npmrc` are never read into the index.
+    code only quoted ones, since the others are expressions; in prose the first word after the name). Assignments are
+    recognised in the usual notations of the supported languages, of settings files, command lines and XML. A short password
+    written in another way can stay in the index, which lies on your disk like the file itself. `.env`, key files and
+    files such as `.npmrc` are never read into the index.
 *   **Folders you have not trusted** in VS Code are scanned for credentials, but nothing in them is run: no
     git command and no search index until you trust the folder.
 

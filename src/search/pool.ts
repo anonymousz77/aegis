@@ -11,7 +11,7 @@ export interface PoolOptions {
   workerData: WorkerStartupData
   size: number
   batchSize?: number
-  /** Crashes in a row, without one finished batch, that are tolerated before the pool gives up. */
+  /** Requests in a row that stopped a worker, without one finished batch, before the pool gives up. */
   maxCrashes?: number
   onWarning?: (message: string) => void
 }
@@ -21,6 +21,8 @@ export class PoisonedTextError extends Error {}
 
 /** The batches of one `embed` call. */
 interface Request {
+  /** Its batches run on several workers at once and may stop them all; that counts as one crash. */
+  crashed: boolean
   failed: Error | null
 }
 
@@ -42,8 +44,8 @@ interface Slot {
 /** Texts per message. A typed query waits for at most one batch, so it stays small. */
 const BATCH = 8
 const MAX_ATTEMPTS = 2
-/** Several files in a row may stop their workers (twice each); a broken runtime fails every time. */
-const MAX_CRASHES = 12
+/** Several files in a row may stop their workers; a broken runtime fails every time. */
+const MAX_CRASHES = 8
 
 export class EmbedPool {
   private readonly slots = new Set<Slot>()
@@ -74,7 +76,7 @@ export class EmbedPool {
   async embed(texts: readonly string[], signal?: AbortSignal, urgent = false): Promise<Float32Array[]> {
     if (texts.length === 0) return []
     const size = this.options.batchSize ?? BATCH
-    const request: Request = { failed: null }
+    const request: Request = { crashed: false, failed: null }
     const batches: Promise<Float32Array[]>[] = []
     for (let i = 0; i < texts.length; i += size) {
       const part = texts.slice(i, i + size)
@@ -146,9 +148,10 @@ export class EmbedPool {
   private onExit(slot: Slot, why: string): void {
     this.slots.delete(slot)
     if (this.closed || this.failure) return
-    this.crashes++
     const { job } = slot
+    if (!job?.request.crashed) this.crashes++
     if (job) {
+      job.request.crashed = true
       if (job.attempts < MAX_ATTEMPTS) this.queue.unshift(job)
       else job.reject((job.request.failed = new PoisonedTextError(`embedding failed twice: ${why}`)))
     }

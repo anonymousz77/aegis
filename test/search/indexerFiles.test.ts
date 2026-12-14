@@ -291,6 +291,41 @@ describe('a file that brings the workers down', () => {
     expect(await indexer.build()).toMatchObject({ chunks: 2, updated: 0, skipped: 0 }) // not tried again
     expect(warnings.filter((w) => w.includes('bad.txt'))).toHaveLength(1)
   })
+
+  it('blames no file when the runtime is broken: all are tried again later', async () => {
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    for (const name of ['a', 'b']) write(`${name}.txt`, `the ${name} file has enough words to be indexed\n`)
+    const { index } = SearchIndex.open(path.join(root, '.index'), 'm', 2)
+    let broken = true
+    const embed = async (texts: readonly string[]): Promise<Float32Array[]> => {
+      if (broken) throw new PoisonedTextError('embedding failed twice: exit code 1')
+      return texts.map((): Float32Array => Float32Array.from([1, 0]))
+    }
+    const include = (f: string): boolean => !f.startsWith('.index/')
+    const indexer = new Indexer({ root, index, parser: plainParser, embed, include })
+    await expect(indexer.build()).rejects.toThrow('embedding failed')
+    broken = false
+    expect(await indexer.build()).toMatchObject({ chunks: 2, updated: 2 })
+  })
+
+  it('goes on when the index cannot be saved half-way', async () => {
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    for (const name of ['a', 'b']) write(`${name}.txt`, `the ${name} file has enough words to be indexed\n`)
+    const { index } = SearchIndex.open(path.join(root, '.index'), 'm', 2)
+    const save = index.save.bind(index)
+    let calls = 0
+    index.save = (): void => {
+      if (++calls === 1) throw new Error('EPERM: locked')
+      save()
+    }
+    const warnings: string[] = []
+    const embed = async (texts: readonly string[]): Promise<Float32Array[]> => texts.map((): Float32Array => Float32Array.from([1, 0]))
+    const include = (f: string): boolean => !f.startsWith('.index/')
+    const indexer = new Indexer({ root, index, parser: plainParser, embed, include, saveStepMs: 0, onWarning: (m): void => void warnings.push(m) })
+    expect(await indexer.build()).toMatchObject({ updated: 2 })
+    expect(warnings.join()).toContain('EPERM')
+    expect(index.needsSave).toBe(false)
+  })
 })
 
 describe('an index at its limit', () => {

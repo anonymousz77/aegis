@@ -285,7 +285,7 @@ the ONNX model, metrics JSON, PR-curve CSV/PNG, and the findings of every scanne
  git file list + FileSystemWatcher (ignore rules, exclude globs, ≤ 1 MB, text only; no files made for credentials)
    │  content hash (SHA-1 of bytes) vs manifest → changed / added / deleted files
    ▼
- what a vendor rule or the entropy gate reports is blanked, and so is every literal assigned to a name
+ what a vendor rule or the entropy gate reports is blanked, and so is a literal assigned to a name
    such as `password` (in prose its first word); line numbers stay the same
    ▼
  chunker (web-tree-sitter WASM, grammars from @vscode/tree-sitter-wasm)
@@ -506,7 +506,7 @@ Assets: source code, secrets found in it, the user's trust that nothing leaves t
 | **Elevation — opening an untrusted folder** | A repository's git settings (`include.path` can even name a network share) | In a folder that is not trusted in VS Code, Aegis runs no git command and builds no index. The CLI has no such question; SECURITY.md says so. |
 | **Tampering — suppressions in a pull request** | The change that adds a secret also adds its `aegis-allow` comment, baseline or allowlist entry | The check passes: Aegis cannot know who may allow what. The suppression is visible in the diff, and the summary counts suppressed findings. Teams should require an owner's review for `.aegis-baseline.json` and `.aegis/` (CODEOWNERS). |
 | **Denial of service** | Huge or adversarial files | Size limits, candidate cap, cancellable scans, worker restarts bounded. |
-| **Information disclosure — secrets in the search index** | Index files under the editor's storage folder | What a vendor rule or the entropy gate reports, and every literal assigned to a credential name, is blanked before chunking (in prose only the first word after the name). `.env`, key files and files such as `.npmrc` are never read, files are written with mode 0600. |
+| **Information disclosure — secrets in the search index** | Index files under the editor's storage folder | What a vendor rule or the entropy gate reports, and a literal assigned to a credential name in the usual notations, is blanked before chunking (in prose only the first word after the name). `.env`, key files and files such as `.npmrc` are never read, files are written with mode 0600. |
 | **Spoofing — webview** | Script injection via file contents in search results | Webview CSP `default-src 'none'`, nonce scripts, results rendered with `textContent` only. |
 | **Information disclosure — demo page leaks pasted code** | Bug or injected script sends text | CSP `connect-src 'none'`, `form-action 'none'`, no third-party scripts; a second policy blocks every load before *Scan* is enabled; enforced by test. A navigation is not covered by any policy. |
 

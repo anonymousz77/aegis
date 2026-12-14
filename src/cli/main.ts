@@ -261,8 +261,9 @@ function loadFingerprintFile(full: string, given?: string): Baseline | null {
   let json: unknown
   try {
     json = JSON.parse(fs.readFileSync(full, 'utf8'))
-  } catch (err) {
-    throw new BaselineError(`${file} is not valid JSON (${(err as Error).message})`)
+  } catch {
+    // The parser's message quotes the file, which may be a link to anything.
+    throw new BaselineError(`${file} is not valid JSON`)
   }
   try {
     return parseBaseline(json)
