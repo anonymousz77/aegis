@@ -31,7 +31,7 @@ import * as readline from 'node:readline'
 import { extractCandidates } from '../core/secrets/candidates'
 import { featurize, FEATURE_NAMES, FEATURE_SCHEMA_VERSION } from '../core/secrets/features'
 import { scan, SEVERITY_RANK } from '../core/secrets/pipeline'
-import { SECRET_RULES } from '../core/secrets/rules'
+import { SECRET_RULES, URL_PASSWORD_RULE } from '../core/secrets/rules'
 
 interface Positive {
   start: number
@@ -52,9 +52,11 @@ export interface ProcessOptions {
   keep?: 'all' | 'negatives' | 'positives'
 }
 
+/** Spans that are reported whatever the model says. Passwords in URLs are not among them (ADR-0001). */
 export function ruleSpans(text: string): Array<[number, number]> {
   const spans: Array<[number, number]> = []
   for (const rule of SECRET_RULES) {
+    if (rule.id === URL_PASSWORD_RULE) continue
     const re = new RegExp(rule.regex.source, rule.regex.flags)
     let m: RegExpExecArray | null
     while ((m = re.exec(text))) {
@@ -103,7 +105,7 @@ export function processRecord(rec: FileRecord, opts: ProcessOptions = {}): strin
       rule: ruleAt(c.start, c.end),
       s1: stage1At(c.start, c.end),
       pfx: c.token.slice(0, 4),
-      x: vectors[i].map((v) => Math.round(v * 1e6) / 1e6),
+      x: vectors[i],
     }
     if (opts.tokens) row.tok = c.token
     out.push(JSON.stringify(row))

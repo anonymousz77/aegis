@@ -45,6 +45,7 @@ describe('Hnsw', () => {
     let hit = 0
     for (const q of queries) {
       const truth = new Set(exact(data, q, 10))
+      expect(new Set(ix.exact(q, 10).map((r) => r.id))).toEqual(truth)
       hit += ix.search(q, 10).filter((r) => truth.has(r.id)).length
     }
     expect(hit / (queries.length * 10)).toBeGreaterThanOrEqual(0.95)
@@ -82,7 +83,10 @@ describe('Hnsw', () => {
       return hit / 500
     }
     expect(check(ix)).toBeGreaterThanOrEqual(0.9)
-    const compact = ix.compacted()
+    const steps = ix.compaction()
+    let step = steps.next()
+    while (!step.done) step = steps.next()
+    const compact = step.value
     expect(compact.deletedRatio).toBe(0)
     expect(check(compact)).toBeGreaterThanOrEqual(0.9)
   }, 60_000)

@@ -1,0 +1,23 @@
+{
+  "workers": 4,
+  "files": 434,
+  "skipped": 3,
+  "chunks": 8380,
+  "index_seconds": 25.5,
+  "chunks_per_second": 328.5,
+  "minutes_per_10k_files": 9.79,
+  "rebuild_without_changes_seconds": 0.01,
+  "end_to_end_query_ms": {
+    "p50": 1.67,
+    "p95": 2.02,
+    "p99": 2.87
+  },
+  "process_memory_mb": 538,
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) 6973P-C",
+    "threads": 4,
+    "node": "v22.16.0",
+    "os": "linux"
+  },
+  "commit": "b24992b"
+}

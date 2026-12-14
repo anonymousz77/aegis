@@ -17,6 +17,7 @@ from aegis_ml.inject import (
     choose_ident_kind,
     host_path_is_test,
     insert_into_file,
+    make_identifier,
     render_template,
     snippet,
 )
@@ -84,6 +85,13 @@ def test_identifier_mix_matches_the_design() -> None:
         assert abs(counts[kind] / 20000 - p) < 0.015
 
 
+def test_urls_get_the_names_that_urls_have() -> None:
+    url = FORMATS_BY_NAME["database_url_password"]
+    names = {make_identifier(random.Random(i), url, "credential", "upper_snake") for i in range(300)}
+    assert {"DATABASE_URL", "REDIS_URL"} <= names
+    assert not any("PASSWORD" in n for n in names)
+
+
 def test_case_conversion() -> None:
     assert _words_to_case(["stripe", "api_key"], "upper_snake") == "STRIPE_API_KEY"
     assert _words_to_case(["stripe", "api_key"], "camel") == "stripeApiKey"
@@ -99,3 +107,24 @@ def test_host_test_paths() -> None:
     assert host_path_is_test("tests/test_api.py")
     assert not host_path_is_test("lib/contest.go")
     assert not host_path_is_test("src/attestation.ts")
+
+
+def test_siblings_add_same_format_secrets_without_moving_the_labelled_one() -> None:
+    from aegis_ml.inject import add_siblings
+
+    rng = random.Random(3)
+    text = "a = 1\nkey_one = 'AAAA1111BBBB'\nz = 2\n"
+    start = text.index("AAAA")
+    out, s, e = add_siblings(rng, text, start, start + 12, lambda r: f"{r.randrange(16**12):012x}", 2)
+    assert out[s:e] == "AAAA1111BBBB"
+    lines = out.split("\n")
+    assert len(lines) == 6
+    assert sum(ln.startswith("key_one = '") for ln in lines) == 3
+    assert out.startswith("a = 1\n") and out.endswith("z = 2\n")
+
+
+def test_siblings_leave_multi_line_secrets_alone() -> None:
+    from aegis_ml.inject import add_siblings
+
+    text = "k = '''AB\nCD'''\n"
+    assert add_siblings(random.Random(1), text, 7, 12, lambda r: "x", 2) == (text, 7, 12)

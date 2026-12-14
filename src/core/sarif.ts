@@ -1,10 +1,10 @@
 /**
  * SARIF 2.1.0 writer for the CLI and the GitHub Action.
  *
- * Results carry `partialFingerprints["aegisSecretHash/v1"]` (the ADR-0009 HMAC)
- * so GitHub code scanning de-duplicates alerts across runs. Only masked
- * previews are written — never the raw value. Validated against the official
- * OASIS schema in test/core/sarif.test.ts.
+ * Results carry `partialFingerprints["aegisSecretHash/v1"]` (the ADR-0009 HMAC),
+ * which identifies a credential across runs; GitHub itself goes by the line hash
+ * its upload action adds. Only masked previews are written — never the raw value.
+ * Validated against the official OASIS schema in test/core/sarif.test.ts.
  */
 import { FINGERPRINT_RULE_GENERIC } from './baseline'
 import type { FindingSource } from './secrets/pipeline'
@@ -70,6 +70,7 @@ export interface SarifLog {
   runs: {
     tool: { driver: { name: string; semanticVersion: string; informationUri: string; rules: SarifRule[] } }
     columnKind: 'utf16CodeUnits'
+    invocations: { executionSuccessful: true; toolExecutionNotifications: { level: Level; message: { text: string } }[] }[]
     results: SarifResult[]
   }[]
 }
@@ -103,9 +104,28 @@ function rules(): SarifRule[] {
   return out
 }
 
-export function toSarif(results: readonly SarifResultInput[], opts: { toolVersion: string }): SarifLog {
+/** `notes` say what the scan did not look at. */
+export function toSarif(results: readonly SarifResultInput[], opts: { toolVersion: string; notes?: readonly string[] }): SarifLog {
   const ruleList = rules()
   const index = new Map(ruleList.map((r, i) => [r.id, i]))
+  /** The rule of a finding. GitHub takes the severity of an alert from the rule, so one that differs gets its own. */
+  const ruleFor = (id: string, severity: Severity): string => {
+    const base = ruleList[index.get(id) as number]
+    if (base.properties['security-severity'] === SECURITY_SEVERITY[severity]) return id
+    const variant = `${id}/${severity}`
+    if (!index.has(variant)) {
+      index.set(variant, ruleList.length)
+      ruleList.push({
+        ...base,
+        id: variant,
+        name: base.name + pascal(severity),
+        shortDescription: { text: `${base.shortDescription.text} (${severity})` },
+        defaultConfiguration: { level: LEVEL[severity] },
+        properties: { ...base.properties, 'security-severity': SECURITY_SEVERITY[severity] },
+      })
+    }
+    return variant
+  }
   return {
     $schema: SARIF_SCHEMA,
     version: '2.1.0',
@@ -115,8 +135,11 @@ export function toSarif(results: readonly SarifResultInput[], opts: { toolVersio
           driver: { name: 'Aegis', semanticVersion: opts.toolVersion, informationUri: INFORMATION_URI, rules: ruleList },
         },
         columnKind: 'utf16CodeUnits',
+        invocations: [
+          { executionSuccessful: true, toolExecutionNotifications: (opts.notes ?? []).map((text) => ({ level: 'note', message: { text } })) },
+        ],
         results: results.map((r) => {
-          const ruleId = r.ruleId !== null && index.has(r.ruleId) ? r.ruleId : GENERIC_RULE_ID
+          const ruleId = ruleFor(r.ruleId !== null && index.has(r.ruleId) ? r.ruleId : GENERIC_RULE_ID, r.severity)
           const properties: Record<string, unknown> = { severity: r.severity }
           if (r.source) properties.source = r.source
           if (r.probability !== undefined) properties.probability = r.probability

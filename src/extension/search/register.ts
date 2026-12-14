@@ -41,6 +41,7 @@ export function registerSearch(
     folders: () =>
       (vscode.workspace.workspaceFolders ?? []).filter((f) => f.uri.scheme === 'file').map((f) => ({ name: f.name, path: f.uri.fsPath })),
     settings: () => config.get().search,
+    trusted: () => vscode.workspace.isTrusted,
     model: {
       id: model.id,
       dim: EMBEDDING_DIM,
@@ -65,6 +66,8 @@ export function registerSearch(
     controller,
     {
       openFolder: (): Thenable<unknown> => vscode.commands.executeCommand('workbench.action.files.openFolder'),
+      installFromFolder: (): Thenable<unknown> => vscode.commands.executeCommand('aegis.installModelFromFolder'),
+      trust: (): Thenable<unknown> => vscode.commands.executeCommand('workbench.trust.manage'),
       enable: (): Thenable<void> => vscode.workspace.getConfiguration('aegis').update('search.enabled', true, vscode.ConfigurationTarget.Workspace),
     },
     log
@@ -85,6 +88,9 @@ export function registerSearch(
       if (next === settings) return
       settings = next
       if (controller.active || controller.state.kind === 'disabled') restart()
+    }),
+    vscode.workspace.onDidGrantWorkspaceTrust(() => {
+      if (controller.state.kind === 'untrusted') restart()
     }),
     vscode.workspace.onDidChangeWorkspaceFolders(() => {
       if (controller.active || controller.state.kind === 'noFolder') restart()

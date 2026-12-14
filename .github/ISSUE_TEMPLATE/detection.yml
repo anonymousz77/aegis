@@ -1,0 +1,34 @@
+name: Missed secret or false alarm
+description: Aegis overlooked a credential, or reported something harmless
+labels: [detection]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please **never paste a real credential**, not even a revoked one. Replace its characters and keep length, prefix, and the mix of letters, digits and symbols.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [Missed secret, False alarm]
+    validations:
+      required: true
+  - type: textarea
+    id: line
+    attributes:
+      label: The line and two lines around it, with a made-up value
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: file
+    attributes:
+      label: Kind of file
+      placeholder: docker-compose.yml, src/settings.py, …
+    validations:
+      required: true
+  - type: input
+    id: format
+    attributes:
+      label: Public description of the credential format, if there is one
+      placeholder: https://…

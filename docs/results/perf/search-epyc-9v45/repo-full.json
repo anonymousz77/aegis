@@ -1,0 +1,23 @@
+{
+  "workers": 3,
+  "files": 7330,
+  "skipped": 194,
+  "chunks": 105265,
+  "index_seconds": 367.4,
+  "chunks_per_second": 286.5,
+  "minutes_per_10k_files": 8.35,
+  "rebuild_without_changes_seconds": 0.37,
+  "end_to_end_query_ms": {
+    "p50": 11.31,
+    "p95": 17.86,
+    "p99": 25.27
+  },
+  "process_memory_mb": 1270.6,
+  "machine": {
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "threads": 4,
+    "node": "v22.16.0",
+    "os": "linux"
+  },
+  "commit": "73ce44a"
+}

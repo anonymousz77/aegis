@@ -1,5 +1,5 @@
 /**
- * Thin wrappers over the git CLI, hardened for scanning untrusted repositories:
+ * Thin wrappers over the git CLI, hardened for scanning repositories of unknown origin:
  *
  * - git is run by absolute path, resolved from absolute PATH entries outside the
  *   scanned tree, so a `git.exe` planted in a repository is never executed
@@ -13,6 +13,10 @@
  * - Repository config cannot run commands or hide content: fsmonitor, commit
  *   signature verification and lazy fetches are disabled, the root commit is
  *   always shown, and paths are literal (no pathspec magic).
+ *
+ * What remains: git reads the repository's config before any override applies, and
+ * `include.path` may name a network share. The extension therefore never runs git
+ * in a folder the user has not trusted; on the command line that is the user's call.
  */
 import { execFile, spawn } from 'node:child_process'
 import * as fs from 'node:fs'

@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
 
-from aegis_ml.dataset import Data, assemble, check_no_leakage, subset
+from aegis_ml.dataset import Data, assemble, check_no_leakage, read_compact, subset
 from aegis_ml.models import design_matrix, vendor_identity_columns
 
 
@@ -140,7 +142,7 @@ def _frames(with_rule: bool) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
             "x0": [0.9, None],
         }
     )
-    files = pd.DataFrame({"split": ["train"], "bytes": [100]})
+    files = pd.DataFrame({"repo": "o/r", "split": ["train"], "bytes": [100]})
     return neg, pos, files
 
 
@@ -155,3 +157,76 @@ def test_assemble_rejects_candidates_with_missing_model_inputs() -> None:
     # for NaN-aware learners and a wrong `rule` flag in the end-to-end metrics.
     with pytest.raises(ValueError, match="rule"):
         assemble(*_frames(with_rule=False), names=["f0"])
+
+
+def test_compact_loading_gives_the_same_candidates(tmp_path: Path) -> None:
+    n = 40
+    rng = np.random.default_rng(1)
+    neg = pd.DataFrame(
+        {
+            "id": [f"n{i}" for i in range(n)],
+            "repo": [f"r{i % 3}" for i in range(n)],
+            "commit": "c",
+            "license": "MIT",
+            "split": ["train", "val"] * (n // 2),
+            "path": [f"p{i % 7}" for i in range(n)],
+            "line": range(n),
+            "origin": "keyword",
+            "rule": 0,
+            "s1": 1,
+            "pfx": "abcd",
+            "tok": [f"t{i}" for i in range(n)],
+            "ntype": "hex",
+            "x0": rng.random(n).astype(np.float32),
+        }
+    )
+    pos = pd.DataFrame(
+        {
+            "id": ["s1", "s2", "s3"],
+            "kind": ["cand", "cand", "miss"],
+            "split": ["train", "val", "val"],
+            "set": "provider",
+            "family": ["aws", "stripe", "aws"],
+            "format": "f",
+            "mode": "line",
+            "template": "t",
+            "host_repo": ["r0", None, "r1"],
+            "ident_kind": "named",
+            "origin": ["keyword", "rule", "rule"],
+            "rule": [0, 1, 1],
+            "s1": [1, 2, 2],
+            "pfx": ["AKIA", "sk_l", None],
+            "tok": ["a", "b", None],
+            "x0": np.float32([0.1, 0.2, 0.3]),
+        }
+    )
+    files = pd.DataFrame({"repo": "r", "split": ["train", "val"], "path": ["a", "b"], "bytes": [10, 20]})
+    for name, frame in {"neg": neg, "pos": pos, "files": files}.items():
+        frame.to_parquet(tmp_path / f"{name}.parquet")
+    plain = assemble(*(pd.read_parquet(tmp_path / f"{f}.parquet") for f in ("neg", "pos", "files")), names=["a"])
+    compact = assemble(*(read_compact(tmp_path / f"{f}.parquet") for f in ("neg", "pos", "files")), names=["a"])
+    assert "license" not in read_compact(tmp_path / "neg.parquet")
+    assert list(plain.cands.columns) == list(compact.cands.columns)
+    for col in plain.cands.columns:
+        a, b = plain.cands[col].astype(object), compact.cands[col].astype(object)
+        assert a.where(a.notna(), None).tolist() == b.where(b.notna(), None).tolist(), col
+    assert plain.misses["id"].tolist() == compact.misses["id"].tolist()
+    assert plain.n_files == compact.n_files
+
+
+def test_design_matrix_on_disk_equals_the_one_in_memory(tmp_path: Path) -> None:
+    df = pd.DataFrame(
+        {
+            "x0": np.float32([0.1, 2.5, -1]),
+            "x1": np.float32([1, 0, 7]),
+            "rule": [0, 1, 0],
+            "pfx": ["AKIA", "none", "sk_l"],
+        }
+    )
+    expected = [[0.1, 1, 0, 0, 1], [2.5, 0, 1, 0, 0], [-1, 7, 0, 1, 0]]
+    memory = design_matrix(df, ["x0", "x1"], "vendor_identity", ["sk_l", "AKIA"])
+    disk = design_matrix(df, ["x0", "x1"], "vendor_identity", ["sk_l", "AKIA"], dtype=np.float64, file=tmp_path / "x.f")
+    assert memory.dtype == np.float32 and disk.dtype == np.float64
+    np.testing.assert_array_equal(memory, np.float32(expected))
+    np.testing.assert_array_equal(np.asarray(disk), memory.astype(np.float64))
+    assert design_matrix(df, ["x0", "x1"], "agnostic").shape == (3, 2)

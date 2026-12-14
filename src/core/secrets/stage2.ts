@@ -10,7 +10,7 @@ import {
   type Finding,
   type ScanOptions,
 } from './pipeline'
-import type { Severity } from './rules'
+import { URL_PASSWORD_RULE, type Severity } from './rules'
 
 /**
  * Stage-2 decision logic (ADR-0001), independent of any inference runtime:
@@ -18,9 +18,13 @@ import type { Severity } from './rules'
  *   - vendor-rule hits are always reported; the model only annotates them with
  *     a probability and may lower severity by one step when it is very sure
  *     the hit is benign (p < 0.05) *and* a context signal agrees;
+ *   - a password inside a URL has no format of its own, so that rule only points
+ *     at it and the model decides, as for every other candidate;
  *   - every other candidate is reported only if its calibrated probability is
  *     ≥ τ, as `high` when p ≥ τ_high and `medium` otherwise;
- *   - without a model (disabled, failed to load) the stage-1 entropy gate is used.
+ *   - with the model switched off, the stage-1 entropy gate decides instead of it;
+ *   - when the model should be there and is not, or the text is very large, only the
+ *     vendor rules are used: the entropy gate would raise dozens of times more false alarms.
  */
 
 export interface IsotonicTable {
@@ -61,7 +65,7 @@ export class Stage2MetaError extends Error {
 /** Below this probability a rule hit with an agreeing context signal is stepped down (ADR-0001). */
 export const RULE_DOWNGRADE_PROBABILITY = 0.05
 const DOWNGRADE_SIGNALS = new Set(['is_test_file', 'identifier_hint', 'known_example_value', 'placeholder_password'])
-export const MODEL_VENDOR = 'Likely secret (no vendor rule)'
+export const MODEL_VENDOR = 'Credential of an unknown vendor'
 
 const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
@@ -140,9 +144,14 @@ export interface ScoredCandidate extends Candidate {
   probability: number
 }
 
-/** Extracts, featurizes and scores every candidate of one file. */
-export async function scoreCandidates(text: string, filePath: string, model: Stage2Model): Promise<ScoredCandidate[]> {
-  const candidates = extractCandidates(text)
+/** Extracts, featurizes and scores the candidates of one file. `onDropped` receives how many were over the limit. */
+export async function scoreCandidates(
+  text: string,
+  filePath: string,
+  model: Stage2Model,
+  onDropped?: (count: number) => void
+): Promise<ScoredCandidate[]> {
+  const candidates = extractCandidates(text, onDropped)
   if (candidates.length === 0) return []
   const vectors = featurize(text, filePath, candidates)
   const flat = new Float32Array(candidates.length * FEATURE_COUNT)
@@ -167,12 +176,21 @@ export function decide(
   const out: Finding[] = []
 
   for (const rf of ruleFindings) {
+    // Of `://user:password@` only the password counts; a long user name is a candidate of its own.
+    const from = rf.ruleId === URL_PASSWORD_RULE ? text.indexOf(':', rf.startOffset + 3) + 1 : rf.startOffset
     let p: number | undefined
     for (const c of scored) {
-      if (overlaps(c.start, c.end, rf.startOffset, rf.endOffset)) p = Math.max(p ?? 0, c.probability)
+      if (overlaps(c.start, c.end, from, rf.endOffset)) p = Math.max(p ?? 0, c.probability)
     }
     const finding: Finding = { ...rf, signals: [...rf.signals], source: 'rule' }
-    if (p !== undefined) {
+    if (rf.ruleId === URL_PASSWORD_RULE) {
+      // Not scored: a reference such as `$DB_PASSWORD`, or a file with too many candidates.
+      if (p === undefined ? rf.signals.includes('placeholder_password') : p < meta.threshold) continue
+      if (p !== undefined) {
+        finding.probability = p
+        if (!rf.signals.includes('known_example_value')) finding.severity = p >= meta.threshold_high ? 'high' : 'medium'
+      }
+    } else if (p !== undefined) {
       finding.probability = p
       if (p < RULE_DOWNGRADE_PROBABILITY && rf.signals.some((s) => DOWNGRADE_SIGNALS.has(s))) {
         finding.severity = stepDown(finding.severity)
@@ -182,10 +200,12 @@ export function decide(
     out.push(finding)
   }
 
-  // Generic candidates: not covered by a rule, above τ; keep the most probable of overlapping ones.
+  // Generic candidates: not inside a finding from above, above τ; keep the most probable of overlapping ones.
+  // `https://<token>:x-oauth-basic@host` has its secret where the user name stands.
+  const reported = [...out]
   const flagged = scored
     .filter((c) => c.probability >= meta.threshold)
-    .filter((c) => !ruleFindings.some((rf) => overlaps(c.start, c.end, rf.startOffset, rf.endOffset)))
+    .filter((c) => !reported.some((f) => overlaps(c.start, c.end, f.startOffset, f.endOffset)))
     .sort((a, b) => b.probability - a.probability)
   const kept: ScoredCandidate[] = []
   for (const c of flagged) {
@@ -210,13 +230,24 @@ export function decide(
   return out.sort((a, b) => a.startOffset - b.startOffset)
 }
 
-/**
- * Full secret scan. With a model: rules + stage-2 (ADR-0001). Without one, or
- * with `model === null`: the stage-1 pipeline (rules + entropy gate).
- */
-export async function scanWithStage2(text: string, opts: ScanOptions, model: Stage2Model | null): Promise<Finding[]> {
-  if (!model) return scan(text, opts)
+/** What decides about values no vendor rule knows: the model, nothing (`'rules'`), or the entropy gate (`null`). */
+export type Decider = Stage2Model | 'rules' | null
+
+/** Vendor rules alone. Nothing is scored, so passwords in URLs are reported unless they are placeholders. */
+export function scanRulesOnly(text: string, opts: ScanOptions): Finding[] {
+  return decide(text, opts, scanRules(text, opts), [], { threshold: 1, threshold_high: 1 })
+}
+
+/** Full secret scan (ADR-0001). `onDropped` receives the number of candidates the model did not see. */
+export async function scanWithStage2(
+  text: string,
+  opts: ScanOptions,
+  decider: Decider,
+  onDropped?: (count: number) => void
+): Promise<Finding[]> {
+  if (decider === null) return scan(text, opts)
+  if (decider === 'rules') return scanRulesOnly(text, opts)
   const rules = scanRules(text, opts)
-  const scored = await scoreCandidates(text, opts.filePath, model)
-  return decide(text, opts, rules, scored, model.meta)
+  const scored = await scoreCandidates(text, opts.filePath, decider, onDropped)
+  return decide(text, opts, rules, scored, decider.meta)
 }

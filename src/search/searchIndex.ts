@@ -13,9 +13,21 @@ import { reciprocalRankFusion } from '../core/search/rrf'
 import { writeFileAtomic } from '../runtime/fsutil'
 
 /** Bump when the chunker, the document text, the tokens or a file format changes. */
-export const INDEX_VERSION = 1
+export const INDEX_VERSION = 2
 const MANIFEST = 'manifest.json'
 const CANDIDATES = 50
+/**
+ * How the two rankings are merged, chosen on the validation questions of the
+ * CodeSearchNet evaluation (ADR-0006). A small constant trusts the top of each
+ * list; words weigh a little more than meaning.
+ */
+export const FUSION = { k: 5, weights: [0.85, 1] } as const
+/**
+ * Chunks less similar to the question than this are not results. On validation
+ * the best hit lies above it for more than 99 % of the questions, and below it
+ * for most questions that have nothing to do with the code.
+ */
+export const MIN_SIMILARITY = 0.3
 const COMPACT_ABOVE = 0.2
 
 export type SearchMode = 'hybrid' | 'vector' | 'keyword'
@@ -54,7 +66,7 @@ interface Manifest {
 
 export class SearchIndex {
   private vectors: Hnsw
-  private readonly keywords: Bm25Index
+  private keywords: Bm25Index
   private readonly chunks = new Map<number, ChunkRef>()
   private readonly files = new Map<string, FileRecord>()
   private nextId = 1
@@ -131,13 +143,49 @@ export class SearchIndex {
     return true
   }
 
+  /** Forgets every file. */
+  clear(): void {
+    this.vectors = new Hnsw(this.dim)
+    this.keywords = new Bm25Index()
+    this.chunks.clear()
+    this.files.clear()
+    this.dirty = true
+  }
+
+  /** True when removed chunks make up enough of the graph to slow queries down. */
+  get wantsCompaction(): boolean {
+    return this.vectors.deletedRatio > COMPACT_ABOVE
+  }
+
+  /**
+   * Rebuilds the graph without the removed chunks. Minutes of work for a large index,
+   * so it stops every `sliceMs` for `pause`, where queries get their turn; the index
+   * must not be changed until it is done. Gives up when `signal` is aborted.
+   */
+  async compact(pause: () => Promise<void>, sliceMs = 20, signal?: AbortSignal): Promise<void> {
+    const steps = this.vectors.compaction()
+    for (let started = performance.now(); ; ) {
+      const step = steps.next()
+      if (step.done) {
+        this.vectors = step.value
+        this.dirty = true
+        return
+      }
+      if (performance.now() - started < sliceMs) continue
+      await pause()
+      if (signal?.aborted) return
+      started = performance.now()
+    }
+  }
+
   search(query: string, vector: Float32Array | null, limit: number, mode: SearchMode = 'hybrid'): SearchHit[] {
-    const near = mode === 'keyword' || !vector ? [] : this.vectors.search(vector, Math.max(CANDIDATES, limit))
+    const near =
+      mode === 'keyword' || !vector ? [] : this.vectors.search(vector, Math.max(CANDIDATES, limit)).filter((r) => r.score >= MIN_SIMILARITY)
     const words = mode === 'vector' ? [] : this.keywords.search(query, Math.max(CANDIDATES, limit))
     const similarity = new Map(near.map((r) => [r.id, r.score]))
     const ranked =
       mode === 'hybrid'
-        ? reciprocalRankFusion([near.map((r) => r.id), words.map((r) => r.id)])
+        ? reciprocalRankFusion([near.map((r) => r.id), words.map((r) => r.id)], FUSION.k, FUSION.weights)
         : mode === 'vector'
           ? near
           : words
@@ -149,6 +197,21 @@ export class SearchIndex {
     })
   }
 
+  /** The nearest chunks by comparing with all of them, for the benchmark. */
+  exactVectors(question: Float32Array, k: number): number {
+    return this.vectors.exact(question, k).length
+  }
+
+  /** Share of the truly nearest chunks that the graph finds, for the evaluation. */
+  vectorRecall(questions: readonly Float32Array[], k: number): number {
+    let found = 0
+    for (const q of questions) {
+      const truth = new Set(this.vectors.exact(q, k).map((r) => r.id))
+      found += this.vectors.search(q, Math.max(CANDIDATES, k)).slice(0, k).filter((r) => truth.has(r.id)).length
+    }
+    return found / (questions.length * k)
+  }
+
   // --------------------------------------------------------------------------- persistence
 
   private static names(generation: number): { vectors: string; keywords: string } {
@@ -157,7 +220,6 @@ export class SearchIndex {
 
   save(): void {
     if (!this.dirty && this.generation > 0) return
-    if (this.vectors.deletedRatio > COMPACT_ABOVE) this.vectors = this.vectors.compacted()
     const generation = this.generation + 1
     const names = SearchIndex.names(generation)
     fs.mkdirSync(this.dir, { recursive: true })

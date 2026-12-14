@@ -54,17 +54,17 @@ describe('Stage2Service', () => {
     await svc.dispose()
   })
 
-  it('returns null and reports failure when the model cannot be verified', async () => {
+  it('leaves only the vendor rules and reports failure when the model cannot be verified', async () => {
     const log = logger()
     const svc = new Stage2Service({ modelDir: dir, expectedSha256: 'f'.repeat(64) }, log, () => true)
-    expect(await svc.model()).toBeNull()
+    expect(await svc.model()).toBe('rules')
     expect(svc.state.kind).toBe('failed')
-    expect(log.error.mock.calls[0][0]).toMatch(/using stage-1 decisions/)
+    expect(log.error.mock.calls[0][0]).toMatch(/using the vendor rules only/)
   })
 
   it('refuses to load any model when the build was made without one', async () => {
     const svc = new Stage2Service({ modelDir: dir }, logger(), () => true)
-    expect(await svc.model()).toBeNull()
+    expect(await svc.model()).toBe('rules')
     expect(svc.state).toMatchObject({ kind: 'failed', reason: expect.stringMatching(/made without a stage-2 model/) })
   })
 

@@ -3,7 +3,7 @@ import { createMockTextDocument, resetMockConfig } from '../__mocks__/vscode'
 import { ConfigService } from '../../src/extension/config'
 import { SecretsDiagnosticProvider } from '../../src/extension/diagnostics/provider'
 import { SecretsHoverProvider, renderFindingMarkdown } from '../../src/extension/diagnostics/hover'
-import type { Finding } from '../../src/core/secrets/pipeline'
+import { headline, type Finding } from '../../src/core/secrets/pipeline'
 import { FAKE_AWS_KEY } from '../helpers/fakeSecrets'
 
 describe('SecretsHoverProvider', () => {
@@ -65,10 +65,21 @@ describe('renderFindingMarkdown (redaction)', () => {
   })
 })
 
+describe('headline', () => {
+  const finding = { severity: 'high', startOffset: 0, endOffset: 10, maskedPreview: 'ab', signals: [] } as const
+
+  it('reads as a sentence for a rule, for the model and for the entropy check', () => {
+    const say = (f: Pick<Finding, 'ruleId' | 'vendor' | 'source'>): string => headline({ ...finding, signals: [], ...f })
+    expect(say({ ruleId: 'github-pat', vendor: 'GitHub Personal Access Token', source: 'rule' })).toBe('Possible GitHub Personal Access Token')
+    expect(say({ ruleId: null, vendor: 'Credential of an unknown vendor', source: 'model' })).toBe('Possible credential of an unknown vendor')
+    expect(say({ ruleId: null, vendor: 'Random-looking hex string', source: 'entropy' })).toBe('Possible credential: random-looking hex string')
+  })
+})
+
 describe('renderFindingMarkdown decision source', () => {
   const base: Finding = {
     ruleId: null,
-    vendor: 'Likely secret (no vendor rule)',
+    vendor: 'Credential of an unknown vendor',
     severity: 'high',
     startOffset: 0,
     endOffset: 10,

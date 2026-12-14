@@ -240,6 +240,34 @@ export async function ensureModel(
   return out
 }
 
+/**
+ * Installs a model from files that are already on this computer, for machines
+ * without internet access. They are found under the names in the manifest, with
+ * or without its folders, and pass the same check as a download. Nothing is
+ * replaced unless every file passes.
+ */
+export async function installModel(model: ModelManifest, from: string, dir: string): Promise<void> {
+  const copies: Array<{ part: string; dest: string }> = []
+  try {
+    for (const file of model.files) {
+      const candidates = [resolveInside(from, file.path), path.join(from, path.posix.basename(file.path))]
+      const source = candidates.find((f) => fs.existsSync(f))
+      if (!source) throw new Error(`${path.posix.basename(file.path)} is not in ${from}`)
+      // Checked before copying, so that a wrong file of any size is never copied, and again afterwards.
+      const dest = resolveInside(dir, file.path)
+      const part = `${dest}.${process.pid}.copy`
+      copies.push({ part, dest })
+      if (!(await fileMatches(source, file))) throw new IntegrityError(`${source} is not the file this version of Aegis expects`)
+      await fs.promises.mkdir(path.dirname(dest), { recursive: true })
+      await fs.promises.copyFile(source, part)
+      if (!(await fileMatches(part, file))) throw new IntegrityError(`${source} changed while it was copied`)
+    }
+    for (const { part, dest } of copies) await withFileLock(`${dest}.lock`, () => fs.promises.rename(part, dest))
+  } finally {
+    for (const { part } of copies) await fs.promises.rm(part, { force: true })
+  }
+}
+
 export interface FileStatus {
   path: string
   status: 'ok' | 'missing' | 'corrupt'

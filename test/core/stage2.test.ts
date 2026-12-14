@@ -125,6 +125,36 @@ describe('decide (ADR-0001)', () => {
     expect(sure.signals).not.toContain('stage2_low_probability')
   })
 
+  it('lets the model decide about a password in a URL, which has no format of its own', () => {
+    const password = ['Sunset', '42', 'river'].join('')
+    const text = `DATABASE_URL=postgres://app:${password}@db.acme.io/app`
+    const rules = scanRules(text, opts)
+    expect(rules.map((f) => f.ruleId)).toEqual(['generic-uri-credential'])
+    const at = (p: number): unknown[] =>
+      decide(text, opts, rules, [cand(password, text.indexOf(password), p)], meta).map((f) => [f.ruleId, f.severity, f.probability])
+    expect(at(0.95)).toEqual([['generic-uri-credential', 'high', 0.95]])
+    expect(at(0.6)).toEqual([['generic-uri-credential', 'medium', 0.6]])
+    expect(at(0.4)).toEqual([])
+    const userToken = FAKE_HIGH_ENTROPY_TOKEN
+    const other = `https://${userToken}:x-oauth-basic@git.acme.io`
+    const both = (user: number, pw: number): ScoredCandidate[] => [
+      cand(userToken, 8, user),
+      cand('x-oauth-basic', other.indexOf('x-oauth'), pw),
+    ]
+    const found = (user: number, pw: number): unknown[] =>
+      decide(other, opts, scanRules(other, opts), both(user, pw), meta).map((f) => [f.source, f.probability])
+    expect(found(0.2, 0.1)).toEqual([])
+    expect(found(0.99, 0.1)).toEqual([['model', 0.99]])
+    expect(found(0.99, 0.95)).toEqual([['rule', 0.95]])
+    // Not scored, because it is longer than any candidate, such as the tokens of some package registries: the rule stands.
+    const long = `https://aws:${FAKE_HIGH_ENTROPY_TOKEN.repeat(40)}@registry.acme.io/simple/`
+    expect(decide(long, opts, scanRules(long, opts), [], meta)).toHaveLength(1)
+    // Not scored, because the file had too many candidates: the rule stands.
+    expect(decide(text, opts, rules, [], meta)).toHaveLength(1)
+    const reference = 'DATABASE_URL=postgres://app:$DB_PASSWORD@db.acme.io/app'
+    expect(decide(reference, opts, scanRules(reference, opts), [], meta)).toEqual([])
+  })
+
   it('reports generic candidates only at or above the threshold, with severity from τ_high', () => {
     const text = `a = "${FAKE_HIGH_ENTROPY_TOKEN}"\nb = "${FAKE_HIGH_ENTROPY_TOKEN}x"\nc = "${FAKE_HIGH_ENTROPY_TOKEN}yy"`
     const s = (k: number): number => text.indexOf(FAKE_HIGH_ENTROPY_TOKEN, k)

@@ -8,7 +8,9 @@ import { installHook } from '../../src/cli/hook'
 import { isPemBodyLine } from '../../src/cli/history'
 import { main, type CliIo } from '../../src/cli/main'
 import { fingerprintSalt, normalizeRemote } from '../../src/cli/salt'
+import { loadCliStage2 } from '../../src/cli/stage2'
 import { newSalt, parseBaseline } from '../../src/core/baseline'
+import { fullCoverage, MAX_SCAN_BYTES, type Coverage } from '../../src/core/coverage'
 import { writeFileAtomic } from '../../src/runtime/fsutil'
 
 /** Behaviour that a code review of the first CLI version found broken. */
@@ -98,23 +100,49 @@ describe('history scan', () => {
     expect(lines).toContain(43)
   }, 30_000)
 
-  it('skips binary and oversized additions like every other mode', async () => {
+  it('treats binary and large additions like every other mode', async () => {
     write('i.png', Buffer.from(`\u0000\u0001\n"${PAT}"\n`))
-    write('big.txt', `${'x'.repeat(3000)}\n"${PAT2}"\n`)
-    commit('binary and big')
-    expect((await run('scan', '--history', '--max-file-size', '1024')).code).toBe(0)
+    commit('binary')
+    expect((await run('scan', '--history')).code).toBe(0)
+    write('big.txt', `${'x'.repeat(3000)}\n"${PAT}"\n`)
+    commit('big')
+    expect((await run('scan', '--history', '--max-file-size', '1024')).code).toBe(1)
   }, 30_000)
 })
 
 describe('nothing is skipped silently', () => {
-  it('counts skipped files in the summary', async () => {
+  it('states which files were skipped or checked less closely, and finds vendor formats in large ones', async () => {
     write('i.png', Buffer.from([0, 1, 2]))
-    write('big.txt', 'x '.repeat(2000))
-    const r = await run('scan', '--max-file-size', '1024')
-    expect(r.out).toContain('2 skipped (binary or over 1024 bytes)')
+    write('big.txt', `${'x '.repeat(2000)}\n"${PAT}"\n`)
+    const r = await run('scan', '--max-file-size', '1024', '--verbose')
+    expect(r.code).toBe(1)
+    expect(r.out).toContain('1 binary file skipped · 1 file over 1 KB checked with the vendor rules only')
+    expect(r.err).toContain('skipped i.png: binary')
+    expect(r.err).toContain('checked big.txt with the vendor rules only')
+    git('add', '-A')
+    expect((await run('scan', '--staged', '--max-file-size', '1024')).out).toContain('1 file over 1 KB checked with the vendor rules only')
     commit('both')
     const h = await run('scan', '--history', '--max-file-size', '1024', '--format', 'json')
-    expect((JSON.parse(h.out) as { stats: { skipped: number } }).stats.skipped).toBe(2)
+    const { stats } = JSON.parse(h.out) as { stats: { coverage: Coverage } }
+    expect(stats.coverage).toEqual({ ...fullCoverage(), binary: 1, rulesOnly: 1 })
+  }, 30_000)
+
+  it('names a file that is too large to read, in the summary and with --verbose', async () => {
+    write('a.ts', 'const a = 1\n')
+    fs.closeSync(fs.openSync(path.join(repo, 'dump.sql'), 'w'))
+    fs.truncateSync(path.join(repo, 'dump.sql'), MAX_SCAN_BYTES + 1)
+    const r = await run('scan', '--verbose')
+    expect(r.out).toContain('1 file over 16 MB NOT scanned')
+    expect(r.err).toContain(`NOT scanned dump.sql: ${MAX_SCAN_BYTES + 1} bytes`)
+  }, 30_000)
+
+  it('fails instead of deciding without a damaged model', async () => {
+    write('a.ts', 'const a = 1\n')
+    const loadStage2 = (): Promise<null> => loadCliStage2(path.join(repo, 'no-such-folder'), 'f'.repeat(64)) as Promise<null>
+    const r = await runIn(repo, ['scan'], { loadStage2 })
+    expect(r.code).toBe(2)
+    expect(r.err).toMatch(/^aegis: the stage-2 model cannot be used: .*--no-stage2/)
+    expect((await runIn(repo, ['scan', '--no-stage2'], { loadStage2 })).code).toBe(0)
   }, 30_000)
 
   it('scans a text file whose late NUL byte does not make it binary', async () => {

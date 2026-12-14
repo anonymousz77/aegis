@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import random
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
@@ -106,6 +107,21 @@ NEUTRAL_IDENTS = [
     "field",
     "constant",
 ]
+# A URL that carries a password is called a URL; few names say that it holds a credential.
+URL_SUFFIX = ["url", "uri", "dsn", "connection_string", "conn_str", "endpoint", "connection"]
+URL_WORDS = [
+    "database",
+    "db",
+    "redis",
+    "broker",
+    "mongo",
+    "postgres",
+    "mysql",
+    "amqp",
+    "cache",
+    "celery_broker",
+    "proxy",
+]
 PASSWORD_SUFFIX = ["password", "passwd", "pwd", "pass", "secret", "passphrase", "db_password", "admin_password"]
 
 
@@ -141,6 +157,8 @@ def make_identifier(rng: random.Random, fmt: Format, kind: str, style: str) -> s
         if rng.random() < 0.3:
             base = f"{base}{rng.randint(1, 9)}"
         return _words_to_case([base], style) if base != "DEFAULT" else base
+    if fmt.kind == "url":
+        return _words_to_case([rng.choice(URL_WORDS), rng.choice(URL_SUFFIX)], style)
     family = fmt.family if fmt.family in VENDOR_WORD else "novel"
     suffix = rng.choice(PASSWORD_SUFFIX if fmt.kind == "password" else CREDENTIAL_SUFFIX)
     words = [suffix] if rng.random() < 0.25 else [rng.choice(VENDOR_WORD[family]), suffix]
@@ -526,3 +544,24 @@ def host_path_is_test(path: str) -> bool:
     return bool(
         parts & {"test", "tests", "__tests__", "spec", "specs", "testdata", "fixtures", "__fixtures__"}
     ) or bool(re.search(r"(^|[._-])(test|spec)s?([._-]|$)", p.name))
+
+
+def add_siblings(
+    rng: random.Random, text: str, start: int, end: int, gen: Callable[[random.Random], str], count: int
+) -> tuple[str, int, int]:
+    """Repeat the line holding text[start:end] `count` times with fresh values.
+
+    Real configs often hold several keys of one kind. Without such files the
+    look-alike features would teach the model that a token with twins is never
+    a secret. Returns the new text and the (possibly shifted) original span."""
+    if "\n" in text[start:end]:
+        return text, start, end
+    ls = text.rfind("\n", 0, start) + 1
+    le = text.find("\n", end)
+    le = len(text) if le == -1 else le
+    line, col = text[ls:le], start - ls
+    clones = [line[:col] + gen(rng) + line[col + end - start :] for _ in range(count)]
+    before = rng.randint(0, count)
+    head = "".join(c + "\n" for c in clones[:before])
+    tail = "".join("\n" + c for c in clones[before:])
+    return text[:ls] + head + line + tail + text[le:], start + len(head), end + len(head)

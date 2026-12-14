@@ -1,14 +1,14 @@
 import * as vscode from 'vscode'
 
 export interface AegisConfig {
-  offlineOnly: boolean
+  askBeforeDownload: boolean
   secretsSeverityThreshold: 'high' | 'medium' | 'low'
   stage2Enabled: boolean
   search: { enabled: boolean; exclude: string[]; maxChunks: number }
 }
 
 const DEFAULTS: AegisConfig = {
-  offlineOnly: true,
+  askBeforeDownload: true,
   secretsSeverityThreshold: 'medium',
   stage2Enabled: true,
   search: {
@@ -28,7 +28,7 @@ export class ConfigService {
   get(): AegisConfig {
     const cfg = vscode.workspace.getConfiguration('aegis')
     return {
-      offlineOnly: cfg.get<boolean>('offlineOnly') ?? DEFAULTS.offlineOnly,
+      askBeforeDownload: cfg.get<boolean>('search.askBeforeDownload') ?? DEFAULTS.askBeforeDownload,
       secretsSeverityThreshold:
         cfg.get<AegisConfig['secretsSeverityThreshold']>('secretsSeverityThreshold') ??
         DEFAULTS.secretsSeverityThreshold,

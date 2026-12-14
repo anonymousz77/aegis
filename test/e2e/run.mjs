@@ -1,7 +1,9 @@
 /**
  * Installs a packaged VSIX into a clean VS Code and runs suite.cjs in it.
  *
- *   node test/e2e/run.mjs dist/aegis-linux-x64-1.0.0.vsix [--vscode 1.85.0]
+ *   node test/e2e/run.mjs [dist/aegis-linux-x64-1.0.0.vsix] [--vscode 1.85.0]
+ *
+ * Without a file it takes the one `npm run package` wrote for this computer.
  */
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -16,8 +18,9 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: { vscode: { type: 'string', default: 'stable' }, cache: { type: 'string', default: path.resolve('.vscode-test') } },
 })
-if (!positionals[0]) throw new Error('usage: node test/e2e/run.mjs <file.vsix> [--vscode 1.85.0]')
-const vsix = path.resolve(positionals[0])
+const { version } = JSON.parse(fs.readFileSync(path.join(here, '../../package.json'), 'utf8'))
+const vsix = path.resolve(positionals[0] ?? path.join(here, '../../dist', `aegis-${process.platform}-${process.arch}-${version}.vsix`))
+if (!fs.existsSync(vsix)) throw new Error(`${vsix} does not exist; \`npm run package\` builds it`)
 
 // A short path: VS Code puts a socket into the user data folder on macOS and Linux.
 const temp = fs.mkdtempSync(path.join(process.platform === 'win32' ? os.tmpdir() : '/tmp', 'aegis-'))
@@ -36,7 +39,7 @@ execFileSync('git', ['init', '-q'], { cwd: workspace })
 fs.mkdirSync(path.join(userData, 'User'), { recursive: true })
 fs.writeFileSync(
   path.join(userData, 'User', 'settings.json'),
-  JSON.stringify({ 'aegis.offlineOnly': false, 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'security.workspace.trust.enabled': false, 'extensions.autoUpdate': false })
+  JSON.stringify({ 'aegis.search.askBeforeDownload': false, 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'security.workspace.trust.enabled': false, 'extensions.autoUpdate': false })
 )
 
 const dirs = [`--user-data-dir=${userData}`, `--extensions-dir=${extensions}`]

@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach, vi } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import * as vscode from 'vscode'
+import { FULL_SCAN_BYTES, MAX_SCAN_BYTES } from '../../src/core/coverage'
 import { createMockTextDocument, resetMockConfig, setMockConfig } from '../__mocks__/vscode'
 import { ConfigService } from '../../src/extension/config'
 import { SecretsDiagnosticProvider } from '../../src/extension/diagnostics/provider'
@@ -49,14 +50,28 @@ describe('SecretsDiagnosticProvider', () => {
     expect(provider.findingsFor(doc.uri)).toHaveLength(0)
   })
 
-  it('skips documents over the 1MB size cap', async () => {
+  it('checks a large document with the vendor rules only, and a huge one not at all', async () => {
+    const random = 'kX9vQ2mZ7pL4wR8tY3nB6cF1'
+    const text = `const awsAccessKeyId = "${FAKE_AWS_KEY}"\nconst x = "${random}"\n`
     const provider = new SecretsDiagnosticProvider(new ConfigService())
-    const hugeText = `const awsAccessKeyId = "${FAKE_AWS_KEY}"` + ' '.repeat(1_000_001)
-    const doc = createMockTextDocument(hugeText, '/repo/src/huge.ts')
+    const scan = async (size: number): Promise<Array<string | null>> => {
+      const doc = createMockTextDocument(text.padEnd(size), `/repo/src/${size}.ts`)
+      await provider.scanDocument(doc)
+      return provider.findingsFor(doc.uri).map((f) => f.ruleId)
+    }
+    expect(await scan(0)).toEqual(['aws-access-token', null])
+    expect(await scan(FULL_SCAN_BYTES + 1)).toEqual(['aws-access-token'])
+    expect(await scan(MAX_SCAN_BYTES + 1)).toEqual([])
+  })
 
+  it('keeps the vendor rules when the model fails', async () => {
+    const onError = vi.fn()
+    const broken = { meta: {} as never, scorer: { scoreRaw: async (): Promise<Float32Array> => Promise.reject(new Error('boom')) } }
+    const provider = new SecretsDiagnosticProvider(new ConfigService(), async () => broken, onError)
+    const doc = createMockTextDocument(`const awsAccessKeyId = "${FAKE_AWS_KEY}"`, '/repo/src/a.ts')
     await provider.scanDocument(doc)
-
-    expect(provider.findingsFor(doc.uri)).toHaveLength(0)
+    expect(provider.findingsFor(doc.uri)).toHaveLength(1)
+    expect(onError).toHaveBeenCalledOnce()
   })
 
   it('skips non-file-scheme documents', async () => {
@@ -131,8 +146,8 @@ describe('SecretsDiagnosticProvider', () => {
   it('scans text that is not open in an editor (workspace scan), computing positions itself', async () => {
     const provider = new SecretsDiagnosticProvider(new ConfigService())
     const uri = vscode.Uri.file('/repo/src/disk.ts')
-    const count = await provider.scanText(uri, `\n\nconst awsAccessKeyId = "${FAKE_AWS_KEY}"`)
-    expect(count).toBe(1)
+    const { findings } = await provider.scanText(uri, `\n\nconst awsAccessKeyId = "${FAKE_AWS_KEY}"`)
+    expect(findings).toBe(1)
     const [d] = latestCollection().get(uri)!
     expect(d.range.start).toEqual(new vscode.Position(2, 24))
   })
@@ -163,7 +178,7 @@ describe('SecretsDiagnosticProvider with stage-2', () => {
     await provider.scanDocument(doc)
     const d = latestCollection().get(doc.uri)!
     expect(d).toHaveLength(1)
-    expect(d[0].message).toContain('Likely secret (no vendor rule) (ML confidence 95%)')
+    expect(d[0].message).toContain('Possible credential of an unknown vendor (ML confidence 95%)')
     expect(d[0].severity).toBe(vscode.DiagnosticSeverity.Error)
   })
 
@@ -210,7 +225,7 @@ describe('SecretsDiagnosticProvider with stage-2', () => {
   it('drops an in-flight result once the document grows past the size cap', async () => {
     const { provider, release } = gatedProvider()
     const first = createMockTextDocument(`const awsAccessKeyId = "${FAKE_AWS_KEY}"`, '/repo/src/big.ts', 1)
-    const huge = createMockTextDocument('x'.repeat(1_000_001), '/repo/src/big.ts', 2)
+    const huge = createMockTextDocument('x'.repeat(MAX_SCAN_BYTES + 1), '/repo/src/big.ts', 2)
     const p1 = provider.scanDocument(first)
     await provider.scanDocument(huge)
     release()

@@ -9,10 +9,14 @@ secret-level recall.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import gc
+from dataclasses import dataclass, field
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 
 from aegis_ml.featurize_client import schema
 from aegis_ml.paths import data_dir
@@ -28,6 +32,7 @@ class Data:
     misses: pd.DataFrame  # positives the extractor did not propose
     n_files: dict[str, int]  # negative-source files per split (for FP-per-file rates)
     bytes_by_split: dict[str, int]
+    files_per_repo: dict[str, pd.Series] = field(default_factory=dict)  # the same per repository
 
     @property
     def xcols(self) -> list[str]:
@@ -38,14 +43,33 @@ class Data:
         return out
 
 
+# Provenance that training and evaluation never read.
+UNUSED_COLUMNS = {"commit", "license", "host_repo", "host_path"}
+
+
+def read_compact(path: Path, columns: list[str] | None = None) -> pd.DataFrame:
+    """A Parquet file as a DataFrame whose text columns share one copy of every
+    distinct value. Plain object columns need several times the memory."""
+    names = [c for c in pq.read_schema(path).names if c not in UNUSED_COLUMNS and (columns is None or c in columns)]
+    table = pq.read_table(path, columns=names)
+    for i, column in enumerate(table.schema):
+        if pa.types.is_string(column.type) or pa.types.is_large_string(column.type):
+            table = table.set_column(i, column.name, table.column(i).dictionary_encode())
+    frame: pd.DataFrame = table.to_pandas(split_blocks=True, self_destruct=True)
+    return frame
+
+
 def load() -> Data:
     ds = data_dir() / "datasets"
-    return assemble(
-        pd.read_parquet(ds / "negatives.parquet"),
-        pd.read_parquet(ds / "positives.parquet"),
-        pd.read_parquet(ds / "files.parquet"),
+    data = assemble(
+        read_compact(ds / "negatives.parquet"),
+        read_compact(ds / "positives.parquet"),
+        read_compact(ds / "files.parquet", ["repo", "split", "bytes"]),
         names=schema()["names"],
     )
+    gc.collect()
+    pa.default_memory_pool().release_unused()
+    return data
 
 
 def assemble(neg: pd.DataFrame, pos: pd.DataFrame, files: pd.DataFrame, *, names: list[str]) -> Data:
@@ -72,7 +96,8 @@ def assemble(neg: pd.DataFrame, pos: pd.DataFrame, files: pd.DataFrame, *, names
 
     n_files = {s: int((files["split"] == s).sum()) for s in SPLITS}
     bytes_by_split = {s: int(files.loc[files["split"] == s, "bytes"].sum()) for s in SPLITS}
-    return Data(names, cands, misses, n_files, bytes_by_split)
+    files_per_repo = {s: files.loc[files["split"] == s, "repo"].astype(str).value_counts() for s in SPLITS}
+    return Data(names, cands, misses, n_files, bytes_by_split, files_per_repo)
 
 
 def check_no_leakage(data: Data, pos_hosts: pd.DataFrame | None = None) -> None:

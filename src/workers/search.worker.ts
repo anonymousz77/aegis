@@ -8,6 +8,7 @@ import { globMatcher } from '../core/search/glob'
 import { queryTerms, type Preview } from '../core/search/preview'
 import { Indexer, type IndexProgress, type IndexSummary } from '../search/indexer'
 import { withPreviews } from '../search/previews'
+import { keepAlive } from '../runtime/keepAlive'
 import { CodeParser } from '../search/parser'
 import { EmbedPool } from '../search/pool'
 import { SearchIndex, type SearchHit, type SearchMode } from '../search/searchIndex'
@@ -71,6 +72,7 @@ async function main(): Promise<void> {
     embed: (texts, signal): Promise<Float32Array[]> => pool.embed(texts, signal),
     include: (rel): boolean => !exclude.some((matches) => matches(rel)),
     maxChunks: d.maxChunks,
+    onWarning: warn,
   })
   let building: AbortController | null = null
 
@@ -120,7 +122,7 @@ async function main(): Promise<void> {
 }
 
 if (!isMainThread) {
-  main().catch((err: unknown) => {
+  keepAlive(main).catch((err: unknown) => {
     parentPort?.postMessage({ type: 'fatal', message: (err as Error).message } satisfies SearchResponse)
   })
 }

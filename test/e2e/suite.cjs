@@ -11,12 +11,12 @@ const vscode = require('vscode')
 const EXTENSION = 'aegis-dev.aegis'
 const ACTIVATION_BUDGET_MS = 200
 
-async function until(what, probe, ms = 60_000) {
+async function until(what, probe, ms = 60_000, state = () => '') {
   const end = Date.now() + ms
   for (;;) {
     const value = await probe()
     if (value) return value
-    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`)
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what} ${state()}`)
     await new Promise((r) => setTimeout(r, 200))
   }
 }
@@ -67,7 +67,7 @@ exports.run = async () => {
   // Opening the view indexes the folder; the index holds the code and not the credential.
   await vscode.commands.executeCommand('aegis.semanticSearch')
   const storage = path.join(userData, 'User', 'workspaceStorage')
-  const manifest = await until('the search index', () => find(storage, 'manifest.json'), 120_000)
+  const manifest = await until('the search index', () => find(storage, 'manifest.json'), 120_000, () => JSON.stringify(api.search.state))
   const index = JSON.parse(fs.readFileSync(manifest, 'utf8'))
   assert.ok('src/retry.ts' in index.files, `indexed: ${Object.keys(index.files).join(', ')}`)
   assert.ok(index.files['src/retry.ts'][3].some((row) => row[3] === 'retryWithBackoff'), 'the parser did not find the function')
@@ -76,18 +76,31 @@ exports.run = async () => {
   }
   step(`indexed ${Object.keys(index.files).length} files`)
 
-  // A saved change reaches the index by itself.
+  // A question finds the function that is named differently.
+  const best = async (query) => (await api.search.search(query))[0]
+  assert.equal((await best('try a request again when it fails'))?.file, 'src/retry.ts')
+
+  // A saved change is found without a rebuild. The index on disk follows minutes later.
   fs.writeFileSync(path.join(folder, 'src', 'added.ts'), 'export function parseInvoice(text: string) {\n  return JSON.parse(text)\n}\n')
-  await until('the new file in the index', () => {
-    const now = find(storage, 'manifest.json')
-    return now && 'src/added.ts' in JSON.parse(fs.readFileSync(now, 'utf8')).files
-  })
+  await until('the new file in the search results', async () => (await best('parse an invoice'))?.file === 'src/added.ts')
+  step('a new file is found')
   assert.equal(api.guard.stats().allowed, requests, 'indexing made a network request')
   assert.equal(api.guard.stats().blocked, 0)
 
   const log = fs.readFileSync(find(path.join(userData, 'logs'), 'Aegis.log'), 'utf8')
   assert.ok(!log.includes(secret), 'the log contains the secret')
   assert.equal(/WebAssembly/.test(log), !expectNative, `wrong ONNX Runtime backend for this platform:\n${log}`)
-  assert.ok(!/\[error\]/.test(log), `errors in the log:\n${log}`)
+  // A build from a checkout without the trained model says so once and keeps the stage-1
+  // decisions. Releases always have it: scripts/check-version.mjs refuses a tag without one.
+  const hasModel = fs.existsSync(path.join(extension.extensionPath, 'models', 'stage2.onnx'))
+  const errors = log.split(/\r?\n/).filter((l) => l.includes('[error]'))
+  if (hasModel) {
+    assert.deepEqual(errors, [])
+    assert.match(log, /stage-2 model ready/)
+  } else {
+    assert.equal(errors.length, 1, `errors in the log:\n${log}`)
+    assert.match(errors[0], /this build was made without a stage-2 model$/)
+  }
+  step(hasModel ? 'the stage-2 model decided' : 'no stage-2 model in this package')
   step('done')
 }

@@ -72,17 +72,20 @@ function scale(chunks: number, dir: string): Record<string, unknown> {
     insertMs += performance.now() - started
   }
   const memory = settle() - before
-  const measure = (): Record<string, number> => {
+  const measure = (search = (q: string, v: Float32Array): unknown => index.search(q, v, 20), questions = 1000): Record<string, number> => {
     const times: number[] = []
-    for (let i = 0; i < 1000; i++) {
+    for (let i = 0; i < questions; i++) {
       const [q, v] = [text(6), vector()]
       const started = performance.now()
-      index.search(q, v, 20)
+      search(q, v)
       times.push(performance.now() - started)
     }
     return spread(times)
   }
   const query = measure()
+  const keywords = measure((q) => index.search(q, null, 50, 'keyword'))
+  const graph = measure((_q, v) => index.search('', v, 50, 'vector'))
+  const exact = measure((_q, v) => index.exactVectors(v, 50), 200)
   let started = performance.now()
   index.save()
   const saveMs = performance.now() - started
@@ -95,6 +98,9 @@ function scale(chunks: number, dir: string): Record<string, unknown> {
     chunks,
     insert_ms_per_chunk: round(insertMs / chunks, 3),
     hybrid_query_ms: query,
+    keyword_part_ms: keywords,
+    vector_part_ms: graph,
+    vector_part_by_exact_search_ms: exact,
     hybrid_query_ms_after_reopen: measure(),
     index_memory_mb: megabytes(memory),
     disk_mb: megabytes(disk),
@@ -118,12 +124,16 @@ async function repo(root: string, workers: number, dir: string): Promise<Record<
   const unchanged = await indexer.build()
   const questions = ['retry a failed request', 'read settings from a file', 'check whether a user is allowed', 'parse command line arguments']
   const times: number[] = []
+  const exact: number[] = []
   for (let i = 0; i < 200; i++) {
     const q = questions[i % questions.length]
-    const started = performance.now()
+    let started = performance.now()
     const [v] = await pool.embed([q], undefined, true)
     index.search(q, v, 20)
     times.push(performance.now() - started)
+    started = performance.now()
+    index.exactVectors(v, 50)
+    exact.push(performance.now() - started)
   }
   await pool.close()
   parser.dispose()
@@ -137,6 +147,7 @@ async function repo(root: string, workers: number, dir: string): Promise<Record<
     minutes_per_10k_files: round(((built.durationMs / 60_000) * 10_000) / built.files, 2),
     rebuild_without_changes_seconds: round(unchanged.durationMs / 1000, 2),
     end_to_end_query_ms: spread(times),
+    exact_vector_search_ms: spread(exact),
     process_memory_mb: megabytes(peak),
   }
 }

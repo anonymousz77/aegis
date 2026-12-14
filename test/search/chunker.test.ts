@@ -74,6 +74,17 @@ describe('code chunks', () => {
     ])
   })
 
+  it('indexes every line of a text with long lines', async () => {
+    const paragraphs = Array.from({ length: 90 }, (_, i) => `Paragraph ${i}: ${'many words of prose '.repeat(20)}end${i}.`)
+    const chunks = await parser.chunk('guide.md', paragraphs.join('\n'))
+    const text = chunks.map((c) => c.text).join('\n')
+    for (const p of paragraphs) expect(text).toContain(p)
+    for (const c of chunks) {
+      expect(c.text.length).toBeLessThanOrEqual(6000)
+      expect(c.text).toBe(paragraphs.slice(c.startLine - 1, c.endLine).join('\n'))
+    }
+  })
+
   it('still indexes files with syntax errors', async () => {
     const chunks = await parser.chunk('broken.ts', 'function ok() { return 1 }\n\nfunction broken( { {{{\n const leftover = computeSomething()\n')
     expect(symbols(chunks)).toContain('function:ok')
