@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: anonymousz77/aegis@v1.0.2
+      - uses: anonymousz77/aegis@v1.0.3
 ```
 
 The job fails on findings of medium or high severity, and all findings appear under Security → Code scanning. In a private repository that needs GitHub Code Security; without it, set `upload-sarif` to `false`. The action runs only a release file whose signed build statement names this repository.

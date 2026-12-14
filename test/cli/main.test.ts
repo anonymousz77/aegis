@@ -195,6 +195,48 @@ describe('aegis scan', () => {
     expect(fs.readFileSync(path.join(repo, '.aegis-baseline.json'), 'utf8')).not.toContain('build/a/b/c.js')
   })
 
+  it('never passes a folder typed in other letter case as clean', async () => {
+    write('src/deep/key.js', `const t = "${PAT2}"\n`)
+    const r = await run('scan', 'SRC/Deep')
+    // Found where the disk ignores case, no such folder where it does not.
+    expect(r.code).toBe(fs.existsSync(path.join(repo, 'SRC')) ? 1 : 2)
+    if (r.code === 1) expect(r.out).toContain('src/deep/key.js:1')
+  })
+
+  it.skipIf(!['win32', 'darwin'].includes(process.platform))('finds files that git remembers in another letter case than the disk', async () => {
+    write('Lib/key.js', `const t = "${PAT2}"\n`)
+    execFileSync('git', ['add', 'Lib/key.js'], { cwd: repo })
+    fs.renameSync(path.join(repo, 'Lib'), path.join(repo, 'tmp'))
+    fs.renameSync(path.join(repo, 'tmp'), path.join(repo, 'lib'))
+    for (const args of [['lib'], ['Lib'], ['lib/key.js'], ['Lib/key.js'], ['--staged', 'lib'], ['--staged', 'Lib/key.js']]) {
+      const r = await run('scan', '--format', 'json', ...args)
+      expect({ args, code: r.code, findings: JSON.parse(r.out).findings.length }).toEqual({ args, code: 1, findings: 1 })
+    }
+  })
+
+  it.skipIf(!['win32', 'darwin'].includes(process.platform))('finds old commits under the letter case that was typed', async () => {
+    const git = (...args: string[]): unknown => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo, stdio: 'ignore' })
+    write('Lib/key.js', `const t = "${PAT2}"\n`)
+    git('add', 'Lib/key.js')
+    git('commit', '-m', 'add')
+    write('Lib/key.js', 'x\n')
+    git('commit', '-am', 'remove')
+    git('mv', 'Lib', 'tmp')
+    git('mv', 'tmp', 'lib')
+    git('commit', '-m', 'rename')
+    const r = await run('scan', '--history', '--format', 'json', 'Lib')
+    expect(JSON.parse(r.out).findings.map((f: { file: string }) => f.file)).toEqual(['Lib/key.js'])
+  })
+
+  it('refuses a hook it cannot extend without a stack trace', async () => {
+    fs.mkdirSync(path.join(repo, '.git', 'hooks'), { recursive: true })
+    fs.writeFileSync(path.join(repo, '.git', 'hooks', 'pre-commit'), '#!/usr/bin/env python3\nprint(1)\n')
+    const r = await run('hook', 'install')
+    expect(r.code).toBe(2)
+    expect(r.err).toMatch(/^aegis: /)
+    expect(r.err).not.toContain('    at ')
+  })
+
   it('counts a folder in which git ignores every file once', async () => {
     write('.gitignore', '*.log\n')
     write('only/a.log', 'x\n')

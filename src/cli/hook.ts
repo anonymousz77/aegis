@@ -10,7 +10,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import type { FailOn } from './engine'
 import { CLI_INSTALL } from './install'
-import { assertResolvesInside, isSymlink } from '../runtime/fsutil'
+import { assertResolvesInside, isSymlink, RefusedError } from '../runtime/fsutil'
 
 export const BEGIN = '# >>> aegis pre-commit >>>'
 export const END = '# <<< aegis pre-commit <<<'
@@ -36,7 +36,7 @@ function split(body: string): { before: string; after: string } | null {
   const e = body.indexOf(END)
   if (b === -1 && e === -1) return null
   if (b === -1 || e === -1 || e < b || body.indexOf(BEGIN, b + 1) !== -1) {
-    throw new Error('pre-commit hook has an unbalanced aegis marker; fix it by hand before re-running')
+    throw new RefusedError('pre-commit hook has an unbalanced aegis marker; fix it by hand before re-running')
   }
   const tail = body.slice(e + END.length).replace(/^\r?\n/, '')
   return { before: body.slice(0, b), after: tail }
@@ -44,7 +44,7 @@ function split(body: string): { before: string; after: string } | null {
 
 /** A hook path inside the repository (husky's `.husky/`) could be a link to any file. */
 function refuseSymlink(file: string): void {
-  if (isSymlink(file)) throw new Error(`${file} is a symbolic link; refusing to edit it`)
+  if (isSymlink(file)) throw new RefusedError(`${file} is a symbolic link; refusing to edit it`)
 }
 
 const SHELL_SHEBANG = /^#!\s*(?:\S*\/)?(?:env\s+(?:-S\s+)?)?(?:\S*\/)?(?:sh|bash|dash|ash|zsh|ksh)(?:\s|$)/
@@ -70,7 +70,7 @@ export function installHook(dir: string, opts: { failOn: FailOn; confineTo?: rea
       const nl = existing.indexOf('\n')
       const hasShebang = existing.startsWith('#!')
       if (hasShebang && !SHELL_SHEBANG.test(existing.split(/\r?\n/, 1)[0])) {
-        throw new Error(
+        throw new RefusedError(
           `the existing pre-commit hook is not a shell script (${existing.split(/\r?\n/, 1)[0]}); run "aegis scan --staged --fail-on ${opts.failOn}" from it instead`
         )
       }
