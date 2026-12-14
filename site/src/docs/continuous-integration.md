@@ -27,6 +27,7 @@ The job fails on findings of high severity, and all findings appear under Securi
 | `path` | `.` | Paths to scan |
 | `mode` | `files` | `history` scans every line ever added; check out with `fetch-depth: 0` |
 | `since` | | With `history`: only commits after this date |
+| `max-file-size` | 1 MB | Larger files are checked with the rules only |
 | `fail-on` | `high` | Severity that fails the job |
 | `baseline` | `.aegis-baseline.json` | Accepted findings |
 | `upload-sarif` | `true` | Send the report to code scanning |

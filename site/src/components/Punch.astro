@@ -3,4 +3,4 @@ interface Props { behind: string; open: number }
 const { behind, open } = Astro.props
 ---
 
-<div class="punch" data-behind={behind} aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <i class:list={[{ open: i === open }]} />)}</div>
+<div class="punch" data-behind={behind} aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((i) => <i class:list={[{ open: i === open }]} />)}</div>

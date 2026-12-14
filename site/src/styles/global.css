@@ -52,7 +52,7 @@ code { font-size: 1.02em; }
 .skip { position: absolute; left: var(--gutter); top: -4rem; z-index: 9; padding: 0.6rem 1rem; background: var(--ink); color: var(--green); }
 .skip:focus { top: 0.75rem; }
 
-/* A section is one card of the deck. Its top edge is punched at the five places the
+/* A section is one card of the deck. Its top edge is punched at the six places the
    navigation names, and notched open at its own. */
 .sheet { --field: var(--green); position: relative; background: var(--field); padding: 0 var(--gutter) clamp(4rem, 9vw, 8rem); }
 .sheet[data-stock='canary'] { --field: var(--canary); }
@@ -60,11 +60,12 @@ code { font-size: 1.02em; }
 .sheet[data-stock='blue'] { --field: var(--blue); }
 .sheet[data-stock='pale'] { --field: var(--green-pale); }
 .sheet[data-stock='ink'] { --field: var(--ink); color: var(--green-pale); }
-.punch { display: grid; grid-template-columns: repeat(5, 1fr); height: 3.5rem; margin-bottom: clamp(2.5rem, 6vw, 5rem); }
+.punch { display: grid; grid-template-columns: repeat(6, 1fr); height: 3.5rem; margin-bottom: clamp(2.5rem, 6vw, 5rem); }
 .punch i { justify-self: center; margin-top: 0.9rem; width: 1.15rem; height: 1.15rem; border-radius: 50%; background: var(--behind); }
 .punch i.open { margin-top: 0; height: 2.05rem; border-radius: 0 0 0.6rem 0.6rem; }
 
 .top { display: grid; grid-template-columns: repeat(5, 1fr); align-items: start; padding-top: 0.9rem; margin-bottom: clamp(1.5rem, 4vw, 3rem); }
+.top.start { grid-template-columns: repeat(6, 1fr); }
 .top a { display: grid; justify-items: center; gap: 0.45rem; padding-bottom: 0.5rem; text-decoration: none; font-weight: 600; font-size: clamp(0.8125rem, 1.6vw, 1rem); }
 .top a::before { content: ''; width: 1.15rem; height: 1.15rem; border-radius: 50%; background: var(--ink); }
 .top a:hover, .top a[aria-current='page'] { text-decoration: underline; text-decoration-thickness: 0.12em; }
@@ -111,6 +112,7 @@ code { font-size: 1.02em; }
 .punch[data-behind='green'] { --behind: var(--green); }
 .punch[data-behind='ink'] { --behind: var(--ink); }
 .punch[data-behind='canary'] { --behind: var(--canary); }
+.punch[data-behind='blue'] { --behind: var(--blue); }
 .punch[data-behind='salmon'] { --behind: var(--salmon); }
 .punch[data-behind='pale'] { --behind: var(--green-pale); }
 
@@ -142,6 +144,22 @@ h2 + .lead { margin-top: 1.1rem; }
 .coding figcaption { overflow-wrap: anywhere; padding: 0 0 1.1rem 3.4rem; }
 .coding .result { padding: 1.25rem 0 0 3.4rem; font: 400 2.25rem/1 var(--display); }
 @media (min-width: 52rem) { .coding { grid-template-columns: 1fr 1fr; } }
+
+/* One card per scanner, one hole per clean file. */
+.thousands { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1.25rem; margin-top: clamp(2rem, 4vw, 3rem); }
+.thousand { display: grid; gap: 1.1rem; align-content: start; padding: 1.5rem 1.25rem 1.4rem; background: var(--green-pale); clip-path: polygon(0 0, calc(100% - var(--corner)) 0, 100% var(--corner), 100% 100%, 0 100%); }
+.thousand.ours { background: var(--canary); }
+.thousand svg { display: block; width: calc(100% - 1.25rem); height: auto; }
+.thousand .hole { fill: var(--field); }
+.thousand .alarm { fill: var(--ink); }
+.thousand .version { font-weight: 400; }
+.thousand dl { display: grid; gap: 0.35rem; margin-top: 0.6rem; font-size: 0.9375rem; line-height: 1.35; }
+.thousand dl div { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 1rem; }
+.thousand dd { font: 400 2rem/1 var(--display); font-variant-numeric: tabular-nums; }
+
+.editor { display: grid; gap: 1.1rem; margin-top: clamp(1.5rem, 3vw, 2.5rem); }
+.editor img { display: block; width: 100%; height: auto; max-width: 80rem; }
+.editor figcaption { max-width: 66ch; text-wrap: pretty; }
 
 .refusals { margin-top: 1.5rem; display: grid; gap: 0.75rem; font-family: var(--type); max-width: 80ch; overflow-wrap: anywhere; }
 .refusals:empty { display: none; }

@@ -20,8 +20,12 @@ aegis scan --history --since 2026-01-01
 | `--fail-on low\|medium\|high\|never` | Severity that makes the command fail, `medium` by default |
 | `--baseline <file>`, `--no-baseline` | Which accepted findings to leave out |
 | `--no-stage2` | Rules and entropy only |
+| `--max-file-size <bytes>` | Check larger files with the rules only, 1 MB by default |
+| `--verbose` | Name the files that were not checked in full |
 
-The exit code is 0 when nothing was found at or above `--fail-on`, 1 when something was, and 2 after an error.
+The exit code is 0 when nothing was found at or above `--fail-on`, 1 when something was, and 2 after an error. A damaged model is an error: the scan stops instead of continuing with weaker checks.
+
+Files over 16 MB and binary files are not read. The summary says how many there were, so a clean result never hides a file nobody looked at.
 
 ## Start with a repository that already has findings
 

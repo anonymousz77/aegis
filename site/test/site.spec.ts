@@ -35,6 +35,31 @@ test('the scanner runs in the page and the pasted text goes nowhere', async ({ p
   expect(requests).toEqual([])
 })
 
+test('once the scanner is here the page cannot load anything, not even its own pictures', async ({ page, request }) => {
+  await page.goto('/')
+  const attempt = (url: string) =>
+    page.evaluate(
+      (src) =>
+        new Promise<string>((done) => {
+          document.addEventListener('securitypolicyviolation', (e) => done(`refused by ${e.effectiveDirective}`), { once: true })
+          const img = new Image()
+          img.onload = () => done('loaded')
+          img.src = src
+        }),
+      url
+    )
+  expect((await request.get('/favicon.svg')).status()).toBe(200)
+  expect(await attempt('/favicon.svg?before')).toBe('loaded')
+  await page.getByRole('button', { name: 'Sort the strings' }).click()
+  await expect(page.getByRole('status')).toContainText('like a key', { timeout: 45_000 })
+  expect(await attempt('/favicon.svg?text')).toBe('refused by img-src')
+  expect(await attempt('https://example.com/a.png?text')).toBe('refused by img-src')
+  // The picture further down, which loads late, is still there.
+  expect(await page.locator('.editor img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
+  await page.getByRole('button', { name: 'Try to send a message' }).click()
+  await expect(page.locator('#refusals li')).toHaveText([/another site: refused by the browser/, /this site: refused by the browser/])
+})
+
 test('the browser refuses to send to this site and to others', async ({ page }) => {
   const requests: string[] = []
   await page.goto('/')

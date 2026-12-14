@@ -18,8 +18,12 @@ Run **Aegis: Verify Offline Mode**. It shows how many requests were allowed and 
 
 ## What is stored
 
-The search index is kept in VS Code's storage folder for the workspace. It holds pieces of your code and their vectors, with credentials blanked. **Aegis: Rebuild Search Index** throws it away and starts again. Aegis has no telemetry.
+The search index is kept in VS Code's storage folder for the workspace. It holds the words of your code, where they occur, and a vector for every function. The code itself is not copied, and credentials are blanked first. **Aegis: Rebuild Search Index** throws it away and starts again. Aegis has no telemetry.
 
 ## This website
 
-The site is served with `connect-src 'none'`. Your browser blocks every request a page could make with your text, also to this site. The scanner arrives as a script, so it needs no connection either.
+The site is served with `connect-src 'none'`: your browser refuses every connection the page tries to open, also to this site. The scanner arrives as a script, so it needs none.
+
+A picture or a script can also carry text, in its address. So when the scanner has arrived, and before it reads your text, the page adds a second rule, `default-src 'none'`. From then on your browser loads nothing more for it.
+
+No rule of a browser covers a page that sends you to another address. This page contains no code that does.

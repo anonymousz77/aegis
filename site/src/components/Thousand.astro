@@ -1,0 +1,33 @@
+---
+/**
+ * A card with 1,000 holes, one for every clean file. A filled hole is a file in
+ * which the scanner reported something.
+ */
+interface Props { name: string; version: string; alarms: number; found: number; ours?: boolean }
+const { name, version, alarms, found, ours = false } = Astro.props
+
+const COLUMNS = 40
+const ROWS = 25
+// Spread evenly by the golden ratio: the place of a filled hole carries no meaning.
+const filled = new Set<number>()
+for (let k = 0.5; filled.size < Math.round(alarms); k++) filled.add(Math.floor(((k * 0.6180339887) % 1) * COLUMNS * ROWS))
+const cells = [...filled].map((i) => ({ x: (i % COLUMNS) * 10 + 5, y: Math.floor(i / COLUMNS) * 10 + 5 }))
+const files = alarms < 10 ? alarms.toFixed(1) : Math.round(alarms).toLocaleString('en')
+---
+
+<figure class:list={['thousand', { ours }]}>
+  <svg viewBox={`0 0 ${COLUMNS * 10} ${ROWS * 10}`} role="img" aria-label={`${files} of 1,000 clean files with a false alarm`}>
+    <defs>
+      <pattern id={`holes-${name}`} width="10" height="10" patternUnits="userSpaceOnUse"><circle class="hole" cx="5" cy="5" r="2.6"></circle></pattern>
+    </defs>
+    <rect width={COLUMNS * 10} height={ROWS * 10} fill={`url(#holes-${name})`}></rect>
+    {cells.map(({ x, y }) => <circle class="alarm" cx={x} cy={y} r="4.2" />)}
+  </svg>
+  <figcaption>
+    <h3>{name} <span class="version">{version}</span></h3>
+    <dl>
+      <div><dt>Credentials found</dt><dd>{found.toFixed(found > 99 || found < 10 ? 1 : 0)}%</dd></div>
+      <div><dt>False alarms in 1,000 clean files</dt><dd>{files}</dd></div>
+    </dl>
+  </figcaption>
+</figure>

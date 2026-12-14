@@ -8,7 +8,9 @@ Open the Aegis view, or press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Alt</kbd>+<k
 
 ## The first time
 
-Search needs a 23 MB model. Aegis asks, downloads it from one fixed address and checks its fingerprint. Then it indexes the folder. You can search while that runs.
+Search needs a 23 MB model. Aegis asks, downloads it from one fixed address and checks its fingerprint. Then it indexes the folder, starting with the files you changed last. You can search while that runs.
+
+Without internet access, download `aegis-search-model.tgz` from the [release page](https://github.com/anonymousz77/aegis/releases/latest) on another computer, unpack it and choose **Install from Folder** in the Aegis view. The fingerprint is checked in the same way.
 
 ## What is indexed
 
@@ -22,4 +24,4 @@ Files that git ignores, dependency folders, lockfiles, `.env` files and key file
 |---|---|---|
 | `aegis.search.enabled` | `true` | Turn search off entirely |
 | `aegis.search.exclude` | build folders | More patterns to leave out |
-| `aegis.search.maxChunks` | `200000` | Upper limit of indexed pieces, about 2 KB of memory each |
+| `aegis.search.maxChunks` | `200000` | Upper limit of indexed pieces, about 4 KB of memory each |

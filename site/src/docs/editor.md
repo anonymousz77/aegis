@@ -19,7 +19,7 @@ Moving a key out of the code does not make it secret again. If it was ever pushe
 
 ## Look further back
 
-**Aegis: Scan Workspace for Secrets** checks every file. **Aegis: Scan Git History for Secrets** checks every line that was ever added, also in deleted files.
+**Aegis: Scan Workspace for Secrets** checks every file, and says how many it could not read in full. **Aegis: Scan Git History for Secrets** checks every line that was ever added, also in deleted files.
 
 ## Settings
 
@@ -27,4 +27,4 @@ Moving a key out of the code does not make it secret again. If it was ever pushe
 |---|---|---|
 | `aegis.secretsSeverityThreshold` | `medium` | Lowest severity that is reported |
 | `aegis.stage2.enabled` | `true` | Let the model decide; off means rules and an entropy check |
-| `aegis.offlineOnly` | `true` | Ask before the one download that search needs |
+| `aegis.search.askBeforeDownload` | `true` | Ask before the one download that search needs |

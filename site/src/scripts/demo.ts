@@ -1,4 +1,5 @@
 import type { Card, Sorted } from '../engine/sort'
+import { seal } from './seal'
 import { verdict } from './words'
 
 const form = document.querySelector<HTMLFormElement>('#demo')!
@@ -31,8 +32,11 @@ form.addEventListener('submit', async (event) => {
   try {
     // Built by scripts/build-engine.mjs; a plain script of this site, so the policy allows it.
     const engine = (await import(/* @vite-ignore */ new URL('/engine/detector.js', location.href).href)) as {
+      prepare(): Promise<unknown>
       sort(text: string, file: string): Promise<Sorted>
     }
+    await engine.prepare()
+    await seal() // the text is not read before the page is closed
     const { cards } = await engine.sort(text.value, 'pasted.txt')
     const real = cards.filter((c) => c.falls).length
     list.classList.remove('sorting')
