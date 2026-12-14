@@ -29,6 +29,8 @@ interface Engine {
   prepare(): Promise<unknown>
   sort(text: string, file: string): Promise<Sorted>
 }
+const SHOWN = 200
+
 /** Loaded once: after `seal` the page may not even import this again. */
 let engine: Engine | null = null
 
@@ -41,18 +43,22 @@ form.addEventListener('submit', async (event) => {
     engine ??= (await import(/* @vite-ignore */ new URL('/engine/detector.js', location.href).href)) as Engine
     await engine.prepare()
     await seal() // the text is not read before the page is closed
-    const { cards } = await engine.sort(text.value, 'pasted.txt')
+    const { cards, notScored } = await engine.sort(text.value, 'pasted.txt')
     const real = cards.filter((c) => c.falls).length
     list.classList.remove('sorting')
-    list.replaceChildren(...cards.slice(0, 200).map(element))
+    // What falls must be seen, so it goes first when there are more cards than fit.
+    const shown = cards.length <= SHOWN ? cards : [...cards.filter((c) => c.falls), ...cards.filter((c) => !c.falls)].slice(0, SHOWN)
+    list.replaceChildren(...shown.map(element))
     void list.offsetWidth // restarts the animation
     list.classList.add('sorting')
     status.textContent =
       cards.length === 0
         ? 'Nothing in this text looks like a key.'
         : `${plural(cards.length, 'string looks', 'strings look')} like a key. ${real === 0 ? 'None is.' : `${real} ${real === 1 ? 'is' : 'are'}.`}`
+    if (cards.length > SHOWN) status.textContent += ` The cards show ${SHOWN} of them.`
+    if (notScored > 0) status.textContent += ` ${notScored} more were over the limit and not checked.`
   } catch {
-    status.textContent = 'The scanner did not load. Check your connection and press the button again.'
+    status.textContent = 'The scanner did not load. Check your connection, reload the page and try again.'
   } finally {
     button.disabled = false
   }

@@ -41,13 +41,16 @@ export interface Sorted {
   cards: Card[]
   /** Whether the stage-2 model decided, or only the stage-1 rules and entropy. */
   withModel: boolean
+  /** Strings over the limit per file, which the model did not see. */
+  notScored: number
 }
 
 const HASH_OR_ID = /^([0-9a-f]{7,}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|(sha\d{3}|md5)-.*)$/i
 
 export async function sortText(text: string, filePath: string, model: Stage2Model | null): Promise<Sorted> {
   const rules = scanRules(text, { filePath })
-  const scored = model ? await scoreCandidates(text, filePath, model) : []
+  let notScored = 0
+  const scored = model ? await scoreCandidates(text, filePath, model, (n) => (notScored = n)) : []
   const findings = model ? decide(text, { filePath }, rules, scored, model.meta) : scan(text, { filePath })
 
   const spans: Array<{ start: number; end: number; probability: number | null; finding: Finding | null }> = findings.map((f) => ({
@@ -84,7 +87,7 @@ export async function sortText(text: string, filePath: string, model: Stage2Mode
         start,
         end,
         line: text.slice(0, start).split('\n').length,
-        preview: maskPreview(token),
+        preview: finding?.maskedPreview ?? maskPreview(token),
         marks: POSITIONS.map((p) => flag[p.key]),
         falls: finding !== null && finding.severity !== 'low',
         source: finding?.source ?? null,
@@ -93,5 +96,5 @@ export async function sortText(text: string, filePath: string, model: Stage2Mode
         probability,
       }
     })
-  return { cards, withModel: model !== null }
+  return { cards, withModel: model !== null, notScored }
 }

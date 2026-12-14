@@ -18,7 +18,7 @@ jobs:
       - uses: anonymousz77/aegis@v1.0.0
 ```
 
-The job fails on findings of high severity, and all findings appear under Security → Code scanning. The action runs only a release file whose signed build statement names this repository.
+The job fails on findings of medium or high severity, and all findings appear under Security → Code scanning. The action runs only a release file whose signed build statement names this repository.
 
 ## Inputs
 
@@ -28,6 +28,6 @@ The job fails on findings of high severity, and all findings appear under Securi
 | `mode` | `files` | `history` scans every line ever added; check out with `fetch-depth: 0` |
 | `since` | | With `history`: only commits after this date |
 | `max-file-size` | 1 MB | Larger files are checked with the rules only |
-| `fail-on` | `high` | Severity that fails the job |
+| `fail-on` | `medium` | Severity that fails the job |
 | `baseline` | `.aegis-baseline.json` | Accepted findings |
 | `upload-sarif` | `true` | Send the report to code scanning |

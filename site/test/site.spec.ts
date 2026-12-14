@@ -32,6 +32,19 @@ test('the scanner runs in the page and the pasted text goes nowhere', async ({ p
   await expect(page.getByRole('status')).toHaveText('1 string looks like a key. 1 is.')
   expect(await page.locator('#demo .needle').textContent()).not.toContain(value)
   await page.screenshot({ path: 'shots/demo.png' })
+
+  // A short password in a URL shows nothing of itself.
+  await page.getByLabel('Your text').fill(`db = "postgres://app:${['q7', 'zk4p9w'].join('')}@db.acme-corp.io/app"`)
+  await page.getByRole('button', { name: 'Sort the strings' }).click()
+  await expect(page.locator('#demo .token').first()).toHaveText('•'.repeat(8))
+
+  // More than fits: the one that matters is shown, and the rest is mentioned.
+  const many = Array.from({ length: 2300 }, (_, i) => `id${i} = "${String(i).padStart(4, '0')}f3a9-checkout-form"`).join('\n')
+  await page.getByLabel('Your text').fill(`${many}\nconst token = '${value}'`)
+  await page.getByRole('button', { name: 'Sort the strings' }).click()
+  await expect(page.getByRole('status')).toContainText('The cards show 200 of them.')
+  await expect(page.getByRole('status')).toContainText('over the limit and not checked')
+  await expect(page.locator('#demo .falls').first()).toContainText('Credential')
   expect(requests).toEqual([])
 })
 

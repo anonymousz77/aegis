@@ -2,7 +2,7 @@ name: Site
 
 on:
   pull_request:
-    paths: ['site/**', 'src/core/secrets/**', 'src/runtime/stage2Scorer.ts', 'models/**', '.github/workflows/site.yml']
+    paths: ['site/**', 'src/core/secrets/**', 'src/runtime/stage2Scorer.ts', 'models/**', 'docs/results/**', 'docs/media/**', '.github/workflows/site.yml']
   push:
     branches: [main]
 
