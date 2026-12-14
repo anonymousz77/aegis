@@ -407,7 +407,7 @@ The activation event stays `onStartupFinished`.
 | Worker crash | `error`/`exit` event | Pool restarts the worker (max 3 restarts / 5 min), in-flight batch retried once, then marked failed. |
 | Index corrupted / version mismatch | manifest checksum / version | Discard and rebuild in the background. |
 | Huge workspace | chunk count reaches `maxChunks` | Stop indexing, warn with the setting name. |
-| Files > 1 MiB | size | Vendor rules only (about 10 ms per MB); over 16 MiB not read. The summary, JSON and SARIF state how many. |
+| Files > 1 MiB | size | Vendor rules only (a few ms per MB); over 16 MiB not read. The summary, JSON and SARIF state how many. |
 | Binary files | NUL-byte sniff | Skipped and counted. |
 | More than 2,000 candidates in a file | extractor | Those behind a credential name are scored first; the number left out is stated. |
 | Git not installed / not a repo | spawn error / exit code | History scan and hook commands show an actionable error. |

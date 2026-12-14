@@ -107,7 +107,7 @@ describe('installing the command line', () => {
     fs.mkdirSync(path.join(dir, 'package', 'dist'), { recursive: true })
     fs.writeFileSync(path.join(dir, 'package', 'dist', 'aegis.cjs'), "require('node:fs').writeFileSync('ran', process.argv.slice(2).join(' '))")
     expect(spawnSync('tar', ['-czf', 'release.tgz', 'package'], { cwd: dir }).status).toBe(0)
-    const run = (attestation: number): { status: number | null; ran: boolean; calls: string } => {
+    const run = (attestation: number): { status: number | null; ran: string | null; calls: string } => {
       const cwd = temp()
       fs.writeFileSync(
         path.join(cwd, 'prelude.sh'),
@@ -129,14 +129,15 @@ describe('installing the command line', () => {
       let r = bash('Get Aegis', { AEGIS_VERSION: 'latest' })
       if (r.status === 0) {
         const cli = /^cli=(.*)$/m.exec(fs.readFileSync(path.join(cwd, 'output'), 'utf8'))?.[1] as string
-        r = bash('Run Aegis', { AEGIS_CLI: cli, AEGIS_SARIF: 'a.sarif', AEGIS_FAIL_ON: 'high', AEGIS_MODE: 'files', AEGIS_PATH: '.', AEGIS_SINCE: '', AEGIS_BASELINE: '' })
+        r = bash('Run Aegis', { AEGIS_CLI: cli, AEGIS_SARIF: 'a.sarif', AEGIS_FAIL_ON: 'high', AEGIS_MODE: 'files', AEGIS_PATH: '.', AEGIS_SINCE: '', AEGIS_BASELINE: '', AEGIS_MAX_FILE_SIZE: '4096' })
       }
-      return { status: r.status, ran: fs.existsSync(path.join(cwd, 'ran')), calls: fs.readFileSync(path.join(cwd, 'calls'), 'utf8') }
+      const ran = path.join(cwd, 'ran')
+      return { status: r.status, ran: fs.existsSync(ran) ? fs.readFileSync(ran, 'utf8') : null, calls: fs.readFileSync(path.join(cwd, 'calls'), 'utf8') }
     }
     const good = run(0)
-    expect(good).toMatchObject({ status: 0, ran: true })
+    expect(good).toMatchObject({ status: 0, ran: 'scan --format sarif --output a.sarif --fail-on high --max-file-size 4096 -- .' })
     expect(good.calls).toContain('--signer-workflow anonymousz77/aegis/.github/workflows/release.yml --source-ref refs/tags/v1.2.3')
-    expect(run(1)).toMatchObject({ status: 2, ran: false })
+    expect(run(1)).toMatchObject({ status: 2, ran: null })
   })
 })
 

@@ -5,7 +5,7 @@
 
 /** Larger texts are checked with the vendor rules only. */
 export const FULL_SCAN_BYTES = 1024 * 1024
-/** Larger files are not read. The vendor rules alone need about 10 ms per MB. */
+/** Larger files are not read. The vendor rules alone need a few ms per MB. */
 export const MAX_SCAN_BYTES = 16 * 1024 * 1024
 
 export interface Coverage {
