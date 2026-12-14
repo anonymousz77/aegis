@@ -175,6 +175,25 @@ describe('aegis scan', () => {
     expect((await run('scan', 'build')).out).toContain('1 ignored or linked path left out')
   })
 
+  it('scans a named file deep inside an ignored folder, and keeps it accepted', async () => {
+    write('.gitignore', 'build/\n')
+    write('build/a/b/c.js', `const t = "${PAT2}"\n`)
+    const named = await run('scan', 'build/a/b/c.js')
+    expect(named).toMatchObject({ code: 1, err: '' })
+    expect(named.out).not.toContain('left out')
+    const folder = await run('scan', 'build/a/b')
+    expect(folder.code).toBe(0)
+    expect(folder.out).toContain('1 ignored or linked path left out')
+
+    expect((await run('baseline', 'create')).code).toBe(0)
+    expect((await run('baseline', 'update', 'build/a/b/c.js')).code).toBe(0)
+    expect((await run('baseline', 'update')).code).toBe(0)
+    expect((await run('scan', 'build/a/b/c.js')).code).toBe(0)
+    fs.rmSync(path.join(repo, 'build'), { recursive: true })
+    await run('baseline', 'update')
+    expect(fs.readFileSync(path.join(repo, '.aegis-baseline.json'), 'utf8')).not.toContain('build/a/b/c.js')
+  })
+
   it('scans a directory that is not a git repository', async () => {
     // Outside the project checkout, so no enclosing repository is found.
     const plain = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aegis-plain-')))

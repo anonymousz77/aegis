@@ -229,6 +229,8 @@ interface ScanTotals {
   files: number
   coverage: Coverage
   commits?: number
+  /** What `coverage.leftOut` counts; a folder may end with `/`. */
+  leftOut?: string[]
 }
 
 async function openContext(io: CliIo, positionals: readonly string[]): Promise<ScanContext> {
@@ -284,7 +286,11 @@ async function workingTreeFiles(ctx: ScanContext, leftOut: (path: string, why: s
     const files = new Set(await listFiles(ctx.root, ctx.pathspecs))
     // A file that the user names is scanned, whatever git thinks of it.
     const named = new Set(ctx.pathspecs.filter((p) => p !== '' && !files.has(p) && fs.lstatSync(path.join(ctx.root, p), { throwIfNoEntry: false })?.isFile()))
-    for (const p of await ignoredPaths(ctx.root, ctx.pathspecs)) if (!named.has(p)) leftOut(p, 'ignored by git')
+    const folders = ctx.pathspecs.length ? ctx.pathspecs.filter((p) => !named.has(p)) : ['']
+    const touches = (entry: string, p: string): boolean => p === '' || entry === p || entry.startsWith(`${p}/`) || (entry.endsWith('/') && p.startsWith(entry))
+    if (folders.length > 0) {
+      for (const entry of await ignoredPaths(ctx.root)) if (!named.has(entry) && folders.some((p) => touches(entry, p))) leftOut(entry, 'ignored by git')
+    }
     return [...files, ...named]
   }
   const out: string[] = []
@@ -349,6 +355,7 @@ async function scanFiles(ctx: ScanContext, engine: Engine, maxFileSize: number, 
   const totals: ScanTotals = { findings: [], suppressed: emptySuppressed(), files: 0, coverage: fullCoverage() }
   const leftOut = (p: string, why: string): void => {
     totals.coverage.leftOut++
+    ;(totals.leftOut ??= []).push(p)
     verbose(`left out ${p}: ${why}`)
   }
   const files = await workingTreeFiles(ctx, leftOut)
@@ -419,8 +426,9 @@ async function baselineCommand(args: readonly string[], io: CliIo): Promise<numb
   const engine = createEngine({ salt, allowlist, fingerprintFiles: ctx.fingerprintFiles, stage2: stage2?.model ?? null })
   const collected: BaselineInput[] = []
   const totals = await scanFiles(ctx, engine, maxFileSize, () => undefined, collected)
-  // Findings of paths that were not scanned stay accepted.
-  const baseline = withFindings(buildBaseline(collected, { salt }), (existing?.findings ?? []).filter((f) => !inScope(ctx, f.file)))
+  // Findings of paths that were not scanned stay accepted, also those of an ignored file that was named once.
+  const leftOut = (f: string): boolean => (totals.leftOut ?? []).some((p) => f === p || f.startsWith(p.endsWith('/') ? p : `${p}/`)) && fs.existsSync(path.join(ctx.root, f))
+  const baseline = withFindings(buildBaseline(collected, { salt }), (existing?.findings ?? []).filter((f) => !inScope(ctx, f.file) || leftOut(f.file)))
   writeFileAtomic(file, serializeBaseline(baseline), 0o644, [ctx.root])
   io.stdout(`${action === 'create' ? 'Created' : 'Updated'} ${safe(path.relative(io.cwd, file))}: ${baseline.findings.length} findings from ${[`${totals.files} files`, ...describeCoverage(totals.coverage, { full: maxFileSize, max: readLimit(maxFileSize) })].join(', ')}\n`)
   return 0
