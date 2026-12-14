@@ -197,6 +197,11 @@ export class SearchIndex {
     })
   }
 
+  /** The nearest chunks by comparing with all of them, for the benchmark. */
+  exactVectors(question: Float32Array, k: number): number {
+    return this.vectors.exact(question, k).length
+  }
+
   /** Share of the truly nearest chunks that the graph finds, for the evaluation. */
   vectorRecall(questions: readonly Float32Array[], k: number): number {
     let found = 0

@@ -189,11 +189,17 @@ export class Hnsw {
 
   /** The true answer, by comparing with every vector: the yardstick for `search`. */
   exact(query: Float32Array, k: number): Scored[] {
-    const all: Scored[] = []
+    const best: Scored[] = []
     for (let n = 0; n < this.count; n++) {
-      if (this.deleted[n] === 0) all.push({ id: this.externalIds[n], score: this.similarity(query, n) })
+      if (this.deleted[n] !== 0) continue
+      const score = this.similarity(query, n)
+      if (best.length === k && score <= best[k - 1].score) continue
+      let at = best.length
+      while (at > 0 && best[at - 1].score < score) at--
+      best.splice(at, 0, { id: this.externalIds[n], score })
+      if (best.length > k) best.pop()
     }
-    return all.sort((a, b) => b.score - a.score).slice(0, k)
+    return best
   }
 
   /**

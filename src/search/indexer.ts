@@ -280,7 +280,7 @@ export class Indexer {
     }
 
     let done = 0
-    for (const rel of files) {
+    for (const rel of this.newestFirst(files)) {
       if (signal?.aborted) break
       const p = await this.prepare(rel)
       if (p === 'skipped') skipped++
@@ -313,6 +313,21 @@ export class Indexer {
       limited,
       durationMs: performance.now() - started,
     }
+  }
+
+  /** What someone worked on last can be searched first, and is in the index when that is full. */
+  private newestFirst(files: readonly string[]): string[] {
+    const changed = (rel: string): number => {
+      try {
+        return fs.lstatSync(path.join(this.o.root, rel)).mtimeMs
+      } catch {
+        return 0 // `prepare` deals with it
+      }
+    }
+    return files
+      .map((rel) => ({ rel, at: changed(rel) }))
+      .sort((a, b) => b.at - a.at)
+      .map((f) => f.rel)
   }
 
   private async prepare(rel: string): Promise<Pending | 'unchanged' | 'skipped'> {

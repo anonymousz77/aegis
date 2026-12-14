@@ -213,6 +213,19 @@ describe('what reaches the index', () => {
 describe('a full index', () => {
   beforeEach(outsideAnyRepository)
 
+  it('holds the files that were changed last', async () => {
+    const days: Record<string, number> = { 'a.txt': 3, 'b.txt': 1, 'c.txt': 2, 'd.txt': 2 }
+    for (const [f, day] of Object.entries(days)) {
+      write(f, `the file ${f} has some words in it\n`)
+      fs.utimesSync(path.join(root, f), day * 86_400, day * 86_400)
+    }
+    const { index } = SearchIndex.open(path.join(root, '.index'), 'm', 2)
+    const embed = async (texts: readonly string[]): Promise<Float32Array[]> => texts.map((): Float32Array => Float32Array.from([1, 0]))
+    const indexer = new Indexer({ root, index, parser: plainParser, embed, include: (f): boolean => !f.startsWith('.index/'), maxChunks: 2 })
+    expect(await indexer.build()).toMatchObject({ files: 2, skipped: 2, limited: true })
+    expect(index.filePaths()).toEqual(['a.txt', 'c.txt'])
+  }, 30_000)
+
   it('keeps a file that is edited while the index is at its limit', async () => {
     for (let i = 0; i < 4; i++) write(`f${i}.txt`, `file number ${i} has some words in it\n`)
     const { index } = SearchIndex.open(path.join(root, '.index'), 'm', 2)
