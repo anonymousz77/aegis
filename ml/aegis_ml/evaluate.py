@@ -49,7 +49,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from sklearn.metrics import precision_recall_curve  # noqa: E402
 
-from aegis_ml.dataset import NOT_SECRET, Data, check_no_leakage, cred_training, load, subset  # noqa: E402
+from aegis_ml.dataset import Data, check_no_leakage, load, subset  # noqa: E402
 from aegis_ml.generators import FAMILIES  # noqa: E402
 from aegis_ml.metrics import (  # noqa: E402
     clean_file_alarms,
@@ -64,12 +64,10 @@ from aegis_ml.models import (  # noqa: E402
     BARE_HASH_WEIGHT,
     BUDGET_FILES_PER_1K,
     BUDGET_FILES_PER_1K_HIGH,
-    CRED_WEIGHT,
     Calibrated,
     ambiguous_negatives,
     design_matrix,
     fit_calibrated,
-    look_alike_weights,
     training_weights,
     vendor_identity_columns,
 )
@@ -99,31 +97,18 @@ def fit_variant(
     va = subset(data, "val", exclude_family=exclude_family)
     vocab = vendor_identity_columns(tr) if variant == "vendor_identity" else None
     weights = training_weights(tr, data.feature_names)
-    # Human-labelled lines of real repositories. A held-out family must not return through them.
-    ctr = cred_training(data, "train", generic_only=exclude_family is not None)
-    cva = cred_training(data, "val", generic_only=exclude_family is not None)
-    n_cred = 0
-    if len(ctr):
-        ctr = ctr[~((ctr["gt"] == "U").to_numpy() & ambiguous_negatives(ctr, data.feature_names))]
-        weights = np.concatenate([weights, CRED_WEIGHT * look_alike_weights(ctr, data.feature_names)])
-        tr = pd.concat([tr, ctr], ignore_index=True)
-        n_cred = int(ctr["label"].sum())
     clean = file_codes(va)
-    if len(cva):
-        # Calibration sees them too; the false-alarm budget counts clean OSS files only (-1 = not counted).
-        va = pd.concat([va, cva], ignore_index=True)
-        clean = np.concatenate([clean, np.full(len(cva), -1)])
     dtype = np.float64 if kind == "hgb" else np.float32  # what each library works with
     scratch = data_dir() / "scratch"
     scratch.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=scratch, ignore_cleanup_errors=True) as tmp:
         X = design_matrix(tr, data.xcols, variant, vocab, dtype=dtype, file=Path(tmp) / "train.f")
         y, n_train = tr["label"].to_numpy().copy(), len(tr)
-        del tr, ctr
+        del tr
         Xv = design_matrix(va, data.xcols, variant, vocab, dtype=dtype, file=Path(tmp) / "val.f")
         yv = va["label"].to_numpy().copy()
         repos = va["repo"].astype(str).to_numpy()
-        del va, cva  # fitting needs the memory more
+        del va  # fitting needs the memory more
         m = fit_calibrated(kind, X, y, weights, Xv, yv, clean, repos, data.files_per_repo["val"], seed, data.xcols)
         del X, Xv  # Windows cannot delete a mapped file
     m.extra = {
@@ -132,51 +117,8 @@ def fit_variant(
         "n_train": n_train,
         "n_train_pos": int(y.sum()),
         "n_ambiguous_dropped": int(ambiguous.sum()),
-        "n_train_human_labelled_secrets": n_cred,
     }
     return m, vocab
-
-
-def cred_metrics(data: Data, m: Calibrated, vocab: list[str] | None, split: str) -> dict[str, Any]:
-    """Rules + model against human labels (aegis_ml.creddata).
-
-    Recall counts labelled credentials, including those never proposed as a
-    candidate. Precision counts findings on lines reviewers labelled; findings on
-    unlabelled lines are listed separately because nobody judged them."""
-    if data.cred is None or data.cred_secrets is None:
-        return {}
-    c = data.cred[data.cred["split"] == split]
-    sec = data.cred_secrets[(data.cred_secrets["split"] == split) & ~data.cred_secrets["Category"].isin(NOT_SECRET)]
-    ids = set(sec["Id"])
-    p = m.prob(design_matrix(c, data.xcols, m.extra["variant"], vocab))
-    rule = c["rule"].to_numpy() == 1
-    gt = c["gt"].astype(str).to_numpy()
-    span = c["span_id"].astype(str)
-    line = c["file"].astype(str) + ":" + c["line"].astype(str)
-
-    def at(flag: np.ndarray) -> dict[str, Any]:
-        tp = len(ids & set(span[flag & (gt == "T")]))
-        wrong = int(line[flag & (gt == "F")].nunique())
-        precision = tp / max(1, tp + wrong)
-        recall = tp / max(1, len(ids))
-        return {
-            "recall": recall,
-            "precision_on_labelled": precision,
-            "f1": 2 * precision * recall / max(1e-9, precision + recall),
-            "credentials_found": tp,
-            "lines_labelled_not_secret": wrong,
-            "lines_labelled_example": int(line[flag & (gt == "X")].nunique()),
-            "lines_unlabelled": int(line[flag & (gt == "U")].nunique()),
-        }
-
-    return {
-        "credentials": len(ids),
-        "proposed_by_extractor": float(sec["proposed"].mean()),
-        "repositories": int(c["repo"].nunique()),
-        "rules_and_model": at(rule | (p >= m.tau)),
-        "rules_and_model_high": at(rule | (p >= m.tau_high)),
-        "stage1_alone": at(c["s1"].to_numpy() >= 1),
-    }
 
 
 def secret_ids(
@@ -195,9 +137,7 @@ def secret_ids(
 def inputs_digest() -> str:
     """Changes whenever the training code, its settings, its libraries or the dataset do."""
     h = hashlib.sha256()
-    h.update(
-        f"{CRED_WEIGHT};{BARE_HASH_WEIGHT};{sklearn.__version__};{lightgbm.__version__};{np.__version__};".encode()
-    )
+    h.update(f"{BARE_HASH_WEIGHT};{sklearn.__version__};{lightgbm.__version__};{np.__version__};".encode())
     for name in ("dataset.py", "evaluate.py", "metrics.py", "models.py"):
         h.update((Path(__file__).parent / name).read_bytes())
     for f in sorted((data_dir() / "datasets").glob("*.parquet")):
@@ -514,14 +454,6 @@ def describe(key: str, res: dict[str, Any]) -> str:
         f"alarmed per 1k {c['model_at_tau']['files_with_fp_per_1k']:.2f} (high {c['model_at_tau_high']['files_with_fp_per_1k']:.2f}, "
         f"stage-1 {c['stage1_alone']['files_with_fp_per_1k']:.1f}), novel {res['novel_vendors']['recall_model']:.4f}, "
         f"tau {res['tau']:.4f}/{res['tau_high']:.4f}, trees {res['n_trees']}"
-        + (
-            "".join(
-                f"; human-labelled {k}: P {h[k]['precision_on_labelled']:.3f} R {h[k]['recall']:.3f} F1 {h[k]['f1']:.3f} U {h[k]['lines_unlabelled']}"
-                for k in ("rules_and_model", "rules_and_model_high", "stage1_alone")
-            )
-            if (h := res["human_labelled"])
-            else ""
-        )
     )
 
 
@@ -529,10 +461,7 @@ def full_result(data: Data, m: Calibrated, vocab: list[str] | None, split: str) 
     res = evaluate_split(data, m, vocab, split)
     res["novel_vendors"] = novel_eval_recall(data, m, vocab, split)
     res["n_trees"] = m.n_trees
-    res["human_labelled"] = cred_metrics(data, m, vocab, split)
-    res.update(
-        {k: m.extra[k] for k in ("n_train", "n_train_pos", "n_ambiguous_dropped", "n_train_human_labelled_secrets")}
-    )
+    res.update({k: m.extra[k] for k in ("n_train", "n_train_pos", "n_ambiguous_dropped")})
     return res
 
 

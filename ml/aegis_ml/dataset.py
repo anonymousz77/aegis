@@ -33,8 +33,6 @@ class Data:
     n_files: dict[str, int]  # negative-source files per split (for FP-per-file rates)
     bytes_by_split: dict[str, int]
     files_per_repo: dict[str, pd.Series] = field(default_factory=dict)  # the same per repository
-    cred: pd.DataFrame | None = None  # human-labelled candidates (aegis_ml.creddata)
-    cred_secrets: pd.DataFrame | None = None  # every labelled credential, proposed by the extractor or not
 
     @property
     def xcols(self) -> list[str]:
@@ -69,43 +67,9 @@ def load() -> Data:
         read_compact(ds / "files.parquet", ["repo", "split", "bytes"]),
         names=schema()["names"],
     )
-    if (ds / "creddata.parquet").exists():
-        data.cred = pd.read_parquet(ds / "creddata.parquet")
-        data.cred_secrets = pd.read_parquet(ds / "creddata_secrets.parquet")
     gc.collect()
     pa.default_memory_pool().release_unused()
     return data
-
-
-# CredData markup categories that are identifiers, not secrets: knowing one grants nothing.
-# A value also marked with another category ("Token:UUID") does count as a credential.
-NOT_SECRET = {
-    "UUID", "AWS S3 Bucket", "Nonce", "Salt", "Auth:Nonce", "Nonce:Salt", "Firebase Domain",
-    "Tencent WeChat API App ID", "Info", "Google OAuth Client ID", "Twilio Account SID",
-}  # fmt: skip
-# Categories that name a kind of value, not a vendor. Leave-one-family-out training keeps only these,
-# so no example of the held-out vendors comes in through CredData.
-GENERIC_WORDS = {
-    "Key", "Password", "Secret", "Token", "Auth", "Credential", "API", "UUID", "Nonce", "Salt", "PEM Private Key",
-    "Basic Authorization", "Bearer Authorization", "URL Credentials", "SQL Password", "CMD Password", "CMD Token",
-    "CMD Secret", "BASE64 Private Key", "JWK", "JSON Web Token", "Certificate", "Other", "OTP / 2FA Secret",
-}  # fmt: skip
-
-
-def cred_training(data: Data, split: str, *, generic_only: bool = False) -> pd.DataFrame:
-    """Labelled CredData candidates of one split: credentials (T) against everything
-    reviewers rejected (F) or nothing ever flagged (U). Examples and placeholders
-    (X) and credential-typed identifiers are neither and are left out."""
-    if data.cred is None:
-        return pd.DataFrame()
-    c = data.cred[data.cred["split"] == split]
-    cat = c["category"].astype(str)
-    secret = (c["gt"] == "T") & ~cat.isin(NOT_SECRET)
-    if generic_only:
-        secret &= cat.map(lambda s: all(w in GENERIC_WORDS for w in s.split(":"))) & (c["rule"] == 0)
-    keep = secret | c["gt"].isin(["F", "U"])
-    out: pd.DataFrame = c[keep].assign(label=secret[keep].astype(np.int8), secret_id=c["span_id"], set="creddata")
-    return out
 
 
 def assemble(neg: pd.DataFrame, pos: pd.DataFrame, files: pd.DataFrame, *, names: list[str]) -> Data:

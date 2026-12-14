@@ -74,10 +74,6 @@ def _col(df: pd.DataFrame, names: list[str], feature: str) -> np.ndarray:
     return out
 
 
-# Weight of a human-labelled example relative to a generated or mined one.
-CRED_WEIGHT = float(os.environ.get("AEGIS_CRED_WEIGHT", "2"))
-
-
 def look_alike_weights(df: pd.DataFrame, names: list[str]) -> np.ndarray:
     """1/sqrt(n) for n examples of one label, length and character class in one file."""
     shape = [df[f"x{names.index(f)}"] for f in ("len", "charset_hex", "charset_alnum", "charset_base64")]
