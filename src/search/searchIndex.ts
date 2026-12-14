@@ -13,7 +13,7 @@ import { reciprocalRankFusion } from '../core/search/rrf'
 import { writeFileAtomic } from '../runtime/fsutil'
 
 /** Bump when the chunker, the document text, the tokens or a file format changes. */
-export const INDEX_VERSION = 3
+export const INDEX_VERSION = 4
 const MANIFEST = 'manifest.json'
 const CANDIDATES = 50
 /**

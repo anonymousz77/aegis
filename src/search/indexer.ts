@@ -57,6 +57,8 @@ export interface IndexerOptions {
   include?: (rel: string) => boolean
   /** Files that would push the index past this many chunks are left out. */
   maxChunks?: number
+  /** Time between two saves during a long build. */
+  saveStepMs?: number
   /** Told about folders that could not be read. */
   onWarning?: (message: string) => void
 }
@@ -279,7 +281,9 @@ export class Indexer {
         } catch (err) {
           if (signal?.aborted) continue // the files that were finished in time are kept
           if (!(err instanceof PoisonedTextError)) throw err
-          // One file must not keep all others out of the index, now and at every later start.
+          // One file must not keep all others out of the index. But is it the file? A harmless text shows
+          // whether the runtime works at all; if it does not, this throws and no file takes the blame.
+          await this.o.embed(['probe'], signal)
           // Remembered without chunks, so that it is tried again only when it has changed.
           index.setFile(file.rel, file, [], [], [])
           skipped++
@@ -289,8 +293,13 @@ export class Indexer {
         index.setFile(file.rel, file, file.chunks, file.documents, all)
         updated++
       }
-      if (performance.now() - savedAt < SAVE_STEP_MS) return
-      this.save()
+      if (performance.now() - savedAt < (this.o.saveStepMs ?? SAVE_STEP_MS)) return
+      try {
+        this.save()
+      } catch (err) {
+        // This save only limits what a crash would cost; the one at the end has to work.
+        this.o.onWarning?.(`the search index could not be saved yet: ${(err as Error).message}`)
+      }
       savedAt = performance.now()
     }
     /**

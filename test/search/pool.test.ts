@@ -37,6 +37,15 @@ describe('EmbedPool', () => {
     expect(pool.backend).toBe('native')
   }, 30_000)
 
+  it('counts a bad file once, however many of its batches stop a worker', async () => {
+    start(4)
+    const many = (name: string): string[] => Array.from({ length: 40 }, (_, i) => `bad ${name} ${i}`)
+    const bad = ['one', 'two', 'three'].map((name) => pool.embed(many(name)))
+    const good = pool.embed(['ok'])
+    for (const r of await Promise.allSettled(bad)) expect(r.status === 'rejected' && r.reason).toBeInstanceOf(PoisonedTextError)
+    expect((await good).map((v) => v[0])).toEqual([2])
+  }, 60_000)
+
   it('stops when no worker gets anything done', async () => {
     start(2, true)
     const all = await Promise.allSettled(Array.from({ length: 40 }, (_, i) => pool.embed([`text ${i}`])))
