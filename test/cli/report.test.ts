@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CliFinding } from '../../src/cli/engine'
 import { formatReport, type ReportData } from '../../src/cli/report'
+import { fullCoverage } from '../../src/core/coverage'
 
 const finding = (over: Partial<CliFinding> = {}): CliFinding => ({
   file: 'src/app.ts',
@@ -19,7 +20,7 @@ const finding = (over: Partial<CliFinding> = {}): CliFinding => ({
 const data = (findings: CliFinding[]): ReportData => ({
   toolVersion: '0.3.0',
   findings,
-  stats: { files: 12, durationMs: 420, stage2: 'off', skipped: 0, maxFileSize: 1048576, suppressed: { inline: 1, baseline: 2, allowlist: 0 } },
+  stats: { files: 12, durationMs: 420, stage2: 'off', coverage: fullCoverage(), limits: { full: 1048576, max: 16777216 }, suppressed: { inline: 1, baseline: 2, allowlist: 0 } },
 })
 
 describe('formatReport', () => {
@@ -41,6 +42,16 @@ describe('formatReport', () => {
   it('text: says so when nothing was found, and colours severities only when asked', () => {
     expect(formatReport(data([]), 'text', { color: false })).toContain('No secrets found in 12 files')
     expect(formatReport(data([finding()]), 'text', { color: true })).toContain('\u001b[31mhigh')
+  })
+
+  it('states in every format what was not looked at', () => {
+    const d = data([])
+    d.stats.coverage = { binary: 1, tooLarge: 2, unreadable: 0, rulesOnly: 1, notScored: 40 }
+    const notes = ['1 binary file skipped', '2 files over 16 MB NOT scanned', '1 file over 1 MB checked with the vendor rules only', '40 values over the limit per file not scored']
+    expect(formatReport(d, 'text')).toContain(notes.join(' · '))
+    expect(JSON.parse(formatReport(d, 'json')).stats.coverage).toEqual(d.stats.coverage)
+    const { invocations } = JSON.parse(formatReport(d, 'sarif')).runs[0]
+    expect(invocations[0].toolExecutionNotifications.map((n: { message: { text: string } }) => n.message.text)).toEqual(notes)
   })
 
   it('text: prints the commit for history findings', () => {

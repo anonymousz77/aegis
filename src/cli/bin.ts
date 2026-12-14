@@ -10,7 +10,7 @@ main(process.argv.slice(2), {
   stderr: (s) => void process.stderr.write(s),
   color,
   env: process.env,
-  loadStage2: () => loadCliStage2(__dirname, (msg) => void process.stderr.write(msg)),
+  loadStage2: () => loadCliStage2(__dirname),
 }).then(
   (code) => {
     // exitCode (not exit()) lets piped stdout drain before the process ends.

@@ -1,6 +1,6 @@
 /** Output formats for `aegis scan`: human text, JSON and SARIF 2.1.0. */
-import { toSarif } from '../core/sarif'
-import { GENERIC_RULE_ID } from '../core/sarif'
+import { describeCoverage, type Coverage } from '../core/coverage'
+import { GENERIC_RULE_ID, toSarif } from '../core/sarif'
 import type { Severity } from '../core/secrets/rules'
 import type { CliFinding, Suppressed } from './engine'
 
@@ -10,7 +10,16 @@ export type Stage2Status = 'native' | 'wasm' | 'off'
 export interface ReportData {
   toolVersion: string
   findings: CliFinding[]
-  stats: { files: number; durationMs: number; stage2: Stage2Status; suppressed: Suppressed; commits?: number; skipped: number; maxFileSize: number }
+  stats: {
+    files: number
+    durationMs: number
+    stage2: Stage2Status
+    suppressed: Suppressed
+    commits?: number
+    coverage: Coverage
+    /** Over the first a file is checked with the vendor rules only, over the second not at all. */
+    limits: { full: number; max: number }
+  }
 }
 
 const SEVERITIES: Severity[] = ['high', 'medium', 'low']
@@ -37,7 +46,7 @@ export function formatReport(data: ReportData, format: OutputFormat, opts: { col
   }
   if (format === 'sarif') {
     const results = findings.map(({ line, column, ...rest }) => ({ ...rest, startLine: line, startColumn: column }))
-    return JSON.stringify(toSarif(results, { toolVersion: data.toolVersion }), null, 2) + '\n'
+    return JSON.stringify(toSarif(results, { toolVersion: data.toolVersion, notes: describeCoverage(data.stats.coverage, data.stats.limits) }), null, 2) + '\n'
   }
   return formatText(findings, data, opts.color ?? false)
 }
@@ -57,7 +66,7 @@ function formatText(findings: CliFinding[], data: ReportData, color: boolean): s
   const scope = stats.commits !== undefined ? `${stats.commits} commits` : `${stats.files} files`
   const tail = [
     `${suppressedTotal} suppressed (${s.inline} inline, ${s.baseline} baseline, ${s.allowlist} allowlist)`,
-    ...(stats.skipped > 0 ? [`${stats.skipped} skipped (binary or over ${stats.maxFileSize} bytes)`] : []),
+    ...describeCoverage(stats.coverage, stats.limits),
     `${(stats.durationMs / 1000).toFixed(2)} s`,
     `stage-2 ${stats.stage2}`,
   ].join(' · ')

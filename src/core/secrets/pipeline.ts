@@ -149,7 +149,7 @@ export function headline(finding: Finding): string {
 
 /**
  * Stage-1 only: vendor rules plus the entropy gate for everything else. Used
- * when stage-2 is disabled or its model cannot be loaded (ADR-0001 fallback).
+ * when the user switches the model off (ADR-0001).
  */
 export function scan(text: string, opts: ScanOptions): Finding[] {
   const findings = scanRules(text, opts)

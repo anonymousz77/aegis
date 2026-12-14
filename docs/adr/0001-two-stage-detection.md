@@ -23,7 +23,11 @@ stage-2 and must decide how much authority it gets.
     not a format: `postgres://app:app@localhost` matches it as well as a production login. The
     password is a generic candidate, and the finding is reported if the model says so. It stands on
     its own only where the model gave no score.
-*   If stage-2 is disabled or fails to load, generic candidates fall back to the stage-1 entropy gate.
+*   If the user switches stage-2 off, the stage-1 entropy gate decides on generic candidates.
+*   If the model should be there and cannot be used, nothing decides in its place. The CLI stops with
+    exit code 2. The editor reports the vendor rules only and says so in the status bar. The entropy
+    gate would flood the user with false alarms, and a scan that quietly changes its rules cannot be
+    compared with the one before.
 
 ## Alternatives
 

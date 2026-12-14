@@ -27,11 +27,11 @@ aegis scan     # working tree (respects .gitignore)
 | `--fail-on low\|medium\|high\|never` | `medium` | Exit code 1 when any finding is at or above this severity. |
 | `--baseline <file>` / `--no-baseline` | `.aegis-baseline.json` at the repository root, if present | A path you give is relative to the current directory. |
 | `--allowlist <file>` | `.aegis/allowlist.json` if present | Same format as the baseline. Use it for values that are intentionally committed. |
-| `--max-file-size <bytes>` | 1 MiB | Larger files and binary files (a NUL in the first 8 KB) are skipped. |
+| `--max-file-size <bytes>` | 1 MiB | Larger files are checked with the vendor rules only, and files over 16 MiB (or over this value, if it is higher) are not read. Binary files (a NUL in the first 8 KB) are skipped. Every report states how many files each of these concerns. |
 | `--no-stage2` | | Vendor rules and the entropy check only. |
-| `--verbose` | | Reports skipped files and timings on stderr. |
+| `--verbose` | | Names every file that was skipped or checked less closely, on stderr. |
 
-Exit codes: `0` clean, `1` findings at or above `--fail-on`, `2` usage or runtime error. A path that does not exist is an error, not a clean scan.
+Exit codes: `0` clean, `1` findings at or above `--fail-on`, `2` usage or runtime error. A path that does not exist is an error, not a clean scan. So is a damaged stage-2 model: the scan stops instead of deciding in another way, unless you pass `--no-stage2`.
 
 ## Suppressing findings
 

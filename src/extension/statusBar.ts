@@ -23,7 +23,7 @@ export class AegisStatusBar {
     this.render()
   }
 
-  /** Reflects stage-2 availability; stage-1 keeps working either way. */
+  /** Reflects stage-2 availability; the vendor rules work either way. */
   setStage2(state: Stage2State): void {
     this.stage2 = state
     this.render()
@@ -33,7 +33,7 @@ export class AegisStatusBar {
     const { stage2, indexing } = this
     const model =
       stage2.kind === 'failed'
-        ? `Stage-2 model unavailable, using rules + entropy: ${stage2.reason}`
+        ? `Stage-2 model unavailable, only the vendor rules are used: ${stage2.reason}`
         : stage2.kind === 'ready'
           ? `Stage-2 model: ${stage2.backend === 'native' ? 'native' : 'WebAssembly'} runtime.`
           : stage2.kind === 'disabled'

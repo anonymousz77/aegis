@@ -1,4 +1,4 @@
-import type { Stage2Model } from '../core/secrets/stage2'
+import type { Decider } from '../core/secrets/stage2'
 import { loadStage2, Stage2LoadError, type LoadedStage2, type LoadOptions } from '../runtime/stage2Loader'
 import type { Logger } from './log'
 
@@ -18,11 +18,11 @@ export type Stage2State =
 /**
  * Lazily loads the stage-2 model on first use (keeps activation cheap) and
  * hands out the shared instance. When loading fails the error is logged once,
- * the state flips to `failed`, and callers receive `null`, which makes
- * `scanWithStage2` fall back to the stage-1 pipeline (DESIGN "Failure modes").
+ * the state flips to `failed`, and callers are told to use the vendor rules
+ * only: the entropy gate is for users who switch the model off (DESIGN "Failure modes").
  */
 export class Stage2Service {
-  private pending: Promise<LoadedStage2 | null> | undefined
+  private pending: Promise<Decider> | undefined
   private loaded: LoadedStage2 | undefined
   private _state: Stage2State = { kind: 'loading' }
   private readonly listeners = new Set<(s: Stage2State) => void>()
@@ -47,15 +47,15 @@ export class Stage2Service {
     for (const l of this.listeners) l(this.state)
   }
 
-  /** The model, or `null` when stage-2 is disabled or unavailable. */
-  async model(): Promise<Stage2Model | null> {
+  /** What decides in a scan: the model, `null` when it is switched off, `'rules'` when it cannot be loaded. */
+  async model(): Promise<Decider> {
     if (!this.enabled()) return null
     if (this.loaded) return this.loaded
     this.pending ??= this.load()
     return this.pending
   }
 
-  private async load(): Promise<LoadedStage2 | null> {
+  private async load(): Promise<Decider> {
     const started = performance.now()
     try {
       const expectedSha256 = this.options.expectedSha256 === undefined ? buildModelSha256() : this.options.expectedSha256
@@ -70,9 +70,9 @@ export class Stage2Service {
       return m
     } catch (err) {
       const reason = (err as Error).message
-      this.log.error(`stage-2 model unavailable, using stage-1 decisions: ${reason}`)
+      this.log.error(`stage-2 model unavailable, using the vendor rules only: ${reason}`)
       this.setState({ kind: 'failed', reason })
-      return null
+      return 'rules'
     }
   }
 

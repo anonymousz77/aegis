@@ -17,6 +17,7 @@ import {
   moveToEnv,
   notificationText,
   scanGitHistory,
+  scanSummary,
   scanWorkspace,
   suppress,
   suppressionRootFor,
@@ -59,7 +60,7 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
   diagnosticsProvider = new SecretsDiagnosticProvider(
     config,
     () => stage2Service.model(),
-    (err) => log.error('stage-2 scoring failed; used stage-1 for this scan', err),
+    (err) => log.error('stage-2 scoring failed; used the vendor rules only for this scan', err),
     (fsPath, text, finding, index) => suppressions.isSuppressed(fsPath, text, finding, index)
   )
   const provider = diagnosticsProvider
@@ -138,8 +139,7 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
           { location: vscode.ProgressLocation.Notification, title: 'Aegis: scanning workspace', cancellable: true },
           (progress, token) => scanWorkspace(provider, progress, token)
         )
-        const verb = r.cancelled ? 'Stopped after' : 'Scanned'
-        void vscode.window.showInformationMessage(`Aegis: ${verb} ${r.files} files: ${r.findings} findings (see Problems).`)
+        void vscode.window.showInformationMessage(`Aegis: ${scanSummary(r)}`)
       } catch (err) {
         report(err)
       }
@@ -157,6 +157,7 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
         history.clear()
         if (r.cancelled) return void vscode.window.showInformationMessage('Aegis: history scan cancelled.')
         history.appendLine(`${r.findings} findings in ${r.commits} commits (each secret at the oldest commit that added it)`)
+        if (r.notes.length > 0) history.appendLine(`Not everything was checked: ${r.notes.join(', ')}`)
         for (const line of r.lines) history.appendLine(line)
         history.show(true)
       } catch (err) {

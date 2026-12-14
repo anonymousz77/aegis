@@ -8,8 +8,9 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import * as vscode from 'vscode'
 import { parseBaseline, type Baseline } from '../core/baseline'
+import { describeCoverage, FULL_SCAN_BYTES, fullCoverage, MAX_SCAN_BYTES, type Coverage } from '../core/coverage'
 import { LineIndex } from '../core/suppress'
-import type { Stage2Model } from '../core/secrets/stage2'
+import type { Decider } from '../core/secrets/stage2'
 import { createEngine } from '../cli/engine'
 import { commitCount, gitCommonDir, hooksDir, insideRepository, isEnvIgnored, isEnvTracked, repoRoot } from '../cli/git'
 import { scanHistory } from '../cli/history'
@@ -31,7 +32,6 @@ import {
 } from './quickfix'
 import { ALLOWLIST_FILE, BASELINE_FILE, type SuppressionStore } from './suppressions'
 
-const MAX_FILE_SIZE = 1_000_000
 const WORKSPACE_BATCH = 50
 /** Never worth scanning; .gitignore'd build output is excluded via files.exclude / search.exclude. */
 const WORKSPACE_EXCLUDE = '**/{node_modules,.git,.hg,.svn,.venv,venv,__pycache__,.tox}/**'
@@ -139,6 +139,14 @@ export interface WorkspaceScanResult {
   files: number
   findings: number
   cancelled: boolean
+  coverage: Coverage
+}
+
+/** The notification after a scan, with everything that was not looked at. */
+export function scanSummary(r: WorkspaceScanResult): string {
+  const notes = describeCoverage(r.coverage, { full: FULL_SCAN_BYTES, max: MAX_SCAN_BYTES })
+  const found = r.findings === 1 ? '1 finding' : `${r.findings} findings`
+  return `${r.cancelled ? 'Stopped after' : 'Scanned'} ${r.files} files: ${found} (see Problems).${notes.length > 0 ? ` ${notes.join(', ')}.` : ''}`
 }
 
 /** Scans every workspace file in batches, yielding between batches so the extension host stays responsive. */
@@ -148,37 +156,48 @@ export async function scanWorkspace(
   token: vscode.CancellationToken
 ): Promise<WorkspaceScanResult> {
   const uris = await vscode.workspace.findFiles('**/*', WORKSPACE_EXCLUDE)
-  let files = 0
-  let findings = 0
+  const result: WorkspaceScanResult = { files: 0, findings: 0, cancelled: false, coverage: fullCoverage() }
+  const { coverage } = result
+  const scan = async (uri: vscode.Uri, text: string): Promise<void> => {
+    if (text.length > MAX_SCAN_BYTES) return void coverage.tooLarge++
+    result.files++
+    if (text.length > FULL_SCAN_BYTES) coverage.rulesOnly++
+    const r = await provider.scanText(uri, text)
+    result.findings += r.findings
+    coverage.notScored += r.notScored
+  }
   for (let i = 0; i < uris.length; i += WORKSPACE_BATCH) {
-    if (token.isCancellationRequested) return { files, findings, cancelled: true }
+    if (token.isCancellationRequested) break
     for (const uri of uris.slice(i, i + WORKSPACE_BATCH)) {
       if (uri.scheme !== 'file') continue
       // An open document may have unsaved edits: scan what the editor shows.
       const open = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString())
       if (open) {
-        files++
-        findings += await provider.scanText(uri, open.getText())
+        await scan(uri, open.getText())
         continue
       }
       let bytes: Buffer
       try {
         const st = fs.lstatSync(uri.fsPath)
-        if (!st.isFile() || st.size > MAX_FILE_SIZE) continue
+        if (!st.isFile()) continue
+        if (st.size > MAX_SCAN_BYTES) {
+          coverage.tooLarge++
+          continue
+        }
         bytes = fs.readFileSync(uri.fsPath)
-      } catch {
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') coverage.unreadable++ // not one deleted since the listing
         continue
       }
-      const text = decodeText(bytes, MAX_FILE_SIZE)
-      if (text === null) continue
-      files++
-      findings += await provider.scanText(uri, text)
+      const text = decodeText(bytes, MAX_SCAN_BYTES)
+      if (text === null) coverage.binary++
+      else await scan(uri, text)
     }
     const done = Math.min(i + WORKSPACE_BATCH, uris.length)
     progress.report({ message: `${done} / ${uris.length} files`, increment: (100 * Math.min(WORKSPACE_BATCH, uris.length - i)) / Math.max(uris.length, 1) })
     await new Promise((resolve) => setImmediate(resolve))
   }
-  return { files, findings, cancelled: token.isCancellationRequested }
+  return { ...result, cancelled: token.isCancellationRequested }
 }
 
 // ----------------------------------------------------------------------------- history scan
@@ -188,6 +207,8 @@ export interface HistoryReport {
   findings: number
   commits: number
   cancelled: boolean
+  /** What was not looked at; counts versions of files. */
+  notes: string[]
 }
 
 function loadFingerprints(root: string, rel: string): Baseline | null {
@@ -202,7 +223,7 @@ function loadFingerprints(root: string, rel: string): Baseline | null {
 /** Scans the history of the repository containing `folder`; lines are ready for an output channel. */
 export async function scanGitHistory(
   folder: string,
-  model: Stage2Model | null,
+  model: Decider,
   progress: vscode.Progress<{ message?: string; increment?: number }>,
   token: vscode.CancellationToken
 ): Promise<HistoryReport> {
@@ -237,9 +258,10 @@ export async function scanGitHistory(
         (f) =>
           `${(f.commit ?? '').slice(0, 10)}  ${safe(path.join(root, f.file))}:${f.line}:${f.column}  ${f.severity}  ${safe(f.vendor)}  ${safe(f.maskedPreview)}`
       )
-    return { lines, findings: result.findings.length, commits: result.commits, cancelled: false }
+    const notes = describeCoverage(result.coverage, { full: FULL_SCAN_BYTES, max: MAX_SCAN_BYTES })
+    return { lines, findings: result.findings.length, commits: result.commits, cancelled: false, notes }
   } catch (err) {
-    if (ac.signal.aborted) return { lines: [], findings: 0, commits: 0, cancelled: true }
+    if (ac.signal.aborted) return { lines: [], findings: 0, commits: 0, cancelled: true, notes: [] }
     throw err
   } finally {
     sub.dispose()

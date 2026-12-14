@@ -398,14 +398,16 @@ The activation event stays `onStartupFinished`.
 |---|---|---|
 | Embedding model missing / hash mismatch | downloader verification | Search shows "model not installed" with a retry action; secret detection unaffected. |
 | Download interrupted | `.part` file present | Next attempt resumes with `Range`; server ignoring `Range` (200) → restart from 0. |
-| Stage-2 model fails to load (corrupt VSIX, unsupported CPU) | `InferenceSession.create` throws | Fall back to stage-1 decisions (entropy-gated candidates), status bar warns, hover says "ML unavailable". |
+| Stage-2 model fails to load (corrupt VSIX, unsupported CPU) | `InferenceSession.create` throws | Editor: vendor rules only, the status bar warns and gives the reason. CLI: exit code 2, unless `--no-stage2` is given. Neither falls back to the entropy gate on its own (ADR-0001). |
 | Native ORT binary missing for platform | `require` throws | WASM backend (onnxruntime-web in Node) is used; slower but correct. darwin-x64 always uses it. |
 | Worker crash | `error`/`exit` event | Pool restarts the worker (max 3 restarts / 5 min), in-flight batch retried once, then marked failed. |
 | Index corrupted / version mismatch | manifest checksum / version | Discard and rebuild in the background. |
 | Huge workspace | chunk count reaches `maxChunks` | Stop indexing, warn with the setting name. |
-| Files > 1 MB, binary files | size / NUL-byte sniff | Skipped (counted in the scan summary). |
+| Files > 1 MiB | size | Vendor rules only (about 10 ms per MB); over 16 MiB not read. The summary, JSON and SARIF state how many. |
+| Binary files | NUL-byte sniff | Skipped and counted. |
+| More than 2,000 candidates in a file | extractor | Those behind a credential name are scored first; the number left out is stated. |
 | Git not installed / not a repo | spawn error / exit code | History scan and hook commands show an actionable error. |
-| Pathological regex input | per-file candidate cap + 1 MB limit | Bounded work; regexes are reviewed for catastrophic backtracking (no nested quantifiers). |
+| Pathological regex input | per-file candidate cap + size limits | Bounded work; regexes are reviewed for catastrophic backtracking (no nested quantifiers). |
 | Malicious `.aegis-baseline.json` | JSON schema validation | Invalid file ignored with a warning; never executed. |
 
 ## Threat model (STRIDE, focused on the privacy promise)
@@ -421,7 +423,7 @@ Assets: source code, secrets found in it, the user's trust that nothing leaves t
 | **Tampering — release artifacts** | Modified VSIX / npm tarball | Built in GitHub Actions from tags; npm provenance; SHA-256 checksums + CycloneDX SBOM attached to GitHub Releases. |
 | **Elevation — quick-fix writes** | Path traversal in `.env` path | `.env` path resolved inside the workspace folder only; no shell invocation. |
 | **Elevation — git invocation** | Crafted file names in history | `execFile` with argument arrays, never a shell string. |
-| **Denial of service** | Huge or adversarial files | 1 MB cap, candidate cap, cancellable scans, worker restarts bounded. |
+| **Denial of service** | Huge or adversarial files | Size limits, candidate cap, cancellable scans, worker restarts bounded. |
 | **Information disclosure — secrets in the search index** | Index files under the editor's storage folder | Credentials are blanked before chunking, `.env` and key files are never read, files are written with mode 0600. |
 | **Spoofing — webview** | Script injection via file contents in search results | Webview CSP `default-src 'none'`, nonce scripts, results rendered with `textContent` only. |
 | **Demo page leaks pasted code** | Bug or injected script sends text | CSP `connect-src 'none'`, `form-action 'none'`, no third-party scripts; enforced by test. |
@@ -436,8 +438,9 @@ Aegis has no telemetry by design, so observability is local:
     reason) and opens *Verify Offline Mode*.
 *   ***Aegis: Verify Offline Mode*** reports allowed and blocked connections since activation and the
     state of every model file.
-*   **CLI** `--verbose` names skipped files; `--format json` includes a `stats` object (files,
-    duration, stage-2 state, suppressed and skipped counts).
+*   **Coverage.** A clean result never hides a file nobody read: the CLI summary, the JSON `stats`,
+    the SARIF `invocations` and the editor's notification state how many files were skipped, checked
+    with the vendor rules only, or held more values than the model scores. `--verbose` names them.
 
 ## Testing strategy
 
