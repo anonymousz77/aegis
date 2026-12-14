@@ -51,7 +51,7 @@ fs.mkdirSync(path.join(userData, 'User'), { recursive: true })
 fs.writeFileSync(
   path.join(userData, 'User', 'settings.json'),
   JSON.stringify({
-    'aegis.offlineOnly': false, // the download is the one the search view asks about
+    'aegis.search.askBeforeDownload': false, // the download is the one the search view asks about
     'telemetry.telemetryLevel': 'off',
     'update.mode': 'none',
     'extensions.autoUpdate': false,

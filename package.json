@@ -23,7 +23,7 @@
       "supported": "limited",
       "description": "Secrets are detected as usual. Semantic search, history scans, the pre-commit hook and moving a secret to .env run git, which follows settings stored in the folder, so they wait until you trust it.",
       "restrictedConfigurations": [
-        "aegis.offlineOnly"
+        "aegis.search.askBeforeDownload"
       ]
     },
     "virtualWorkspaces": {
@@ -73,6 +73,11 @@
         "category": "Aegis"
       },
       {
+        "command": "aegis.installModelFromFolder",
+        "title": "Install Search Model from Folder…",
+        "category": "Aegis"
+      },
+      {
         "command": "aegis.scanWorkspace",
         "title": "Scan Workspace for Secrets",
         "category": "Aegis"
@@ -113,11 +118,6 @@
     "configuration": {
       "title": "Aegis",
       "properties": {
-        "aegis.offlineOnly": {
-          "type": "boolean",
-          "default": true,
-          "description": "Ask for confirmation before the one-time, SHA-256-verified model download. Aegis never makes any other network request."
-        },
         "aegis.secretsSeverityThreshold": {
           "type": "string",
           "enum": [
@@ -137,6 +137,11 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "Semantic code search in the Aegis view. Nothing is indexed until you open the view for the first time in a window."
+        },
+        "aegis.search.askBeforeDownload": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Ask before the one-time download of the search model (23 MB, checked against a SHA-256 hash). Aegis never makes any other network request, whatever this is set to. *Aegis: Install Search Model from Folder…* works without a network."
         },
         "aegis.search.exclude": {
           "type": "array",

@@ -249,7 +249,7 @@ describe('SearchViewProvider', () => {
   }
   let provider: SearchViewProvider
   let view: { webview: { html: string; options: unknown } }
-  const actions = { openFolder: vi.fn(), trust: vi.fn(), enable: vi.fn() }
+  const actions = { openFolder: vi.fn(), installFromFolder: vi.fn(), trust: vi.fn(), enable: vi.fn() }
   const log = { error: vi.fn() }
 
   beforeEach(() => {
@@ -343,8 +343,8 @@ describe('SearchViewProvider', () => {
   })
 
   it('maps every button to its action and ignores anything else', async () => {
-    for (const action of ['download', 'retry', 'cancel', 'openFolder', 'enable']) await send({ type: 'action', action })
-    for (const f of [controller.download, controller.restart, controller.cancelBuild, actions.openFolder, actions.enable]) {
+    for (const action of ['download', 'installFromFolder', 'retry', 'cancel', 'openFolder', 'enable']) await send({ type: 'action', action })
+    for (const f of [controller.download, actions.installFromFolder, controller.restart, controller.cancelBuild, actions.openFolder, actions.enable]) {
       expect(f).toHaveBeenCalledOnce()
     }
     await send({ type: 'action', action: 'format-disk' })

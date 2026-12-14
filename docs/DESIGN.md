@@ -304,9 +304,13 @@ ADR-0005 (pure-TS HNSW vs native), ADR-0006 (RRF), ADR-0007 (tree-sitter WASM), 
     `206` + `Content-Range`), hashes while streaming, `fsync`s, verifies size + SHA-256, then
     atomically renames. Mismatch → delete `.part`, surface an error, never load the file.
 *   `src/net/guard.ts` is the only module that may open a connection. It allows `GET` to exact
-    manifest URLs (and HTTPS redirects to hosts on the manifest's `allowedRedirectHosts` list), and
-    nothing else. When `aegis.offlineOnly` is true and the model is already present, it allows
-    nothing at all.
+    manifest URLs (and HTTPS redirects to hosts ending in one of the manifest's
+    `allowedRedirectHostSuffixes`), and nothing else. The user is asked before the download starts
+    (`aegis.search.askBeforeDownload`, on by default). That setting only concerns the question: the
+    guard stays as strict when it is off.
+*   *Aegis: Install Search Model from Folder…* installs the same files from a disk, for computers
+    without internet access. They pass the same SHA-256 check, and nothing is replaced unless every
+    file passes. Each GitHub release carries them as `aegis-search-model.tgz`.
 *   Tests prove the guarantee in three ways: a **static** test scans the built bundles and fails if any
     module other than the guard references `http`, `https`, `net`, `tls`, `dgram`, `dns`, `fetch`,
     `WebSocket` or `XMLHttpRequest`; a **runtime** test runs scan / index / search / CLI under a
@@ -416,7 +420,7 @@ Assets: source code, secrets found in it, the user's trust that nothing leaves t
 
 | Threat | Vector | Mitigation |
 |---|---|---|
-| **Information disclosure — code exfiltration** | A future change or dependency opens a socket | Guard is the only network module; static bundle scan + runtime socket test in CI; dependencies audited; `offlineOnly` default true. |
+| **Information disclosure — code exfiltration** | A future change or dependency opens a socket | Guard is the only network module; static bundle scan + runtime socket test in CI; dependencies audited; the one download is asked for first. |
 | **Information disclosure — secrets in logs** | Findings printed in output channel / SARIF / telemetry | Only masked previews (`ab••••yz`) are ever shown or written; SARIF contains masked snippets; no telemetry exists. A test greps all output for the raw token. |
 | **Information disclosure — secrets in baseline** | Baseline committed to a public repo | HMAC-SHA256 fingerprints with a per-baseline random salt; raw values never written. Low-entropy passwords could still be brute-forced from a fingerprint; documented in ADR-0009. |
 | **Tampering — model supply chain** | Swapped model file on the CDN | SHA-256 pinned in a committed manifest; URLs pinned to commit SHAs; mismatch → refuse. |

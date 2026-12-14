@@ -227,7 +227,8 @@ export const window = {
     dispose: vi.fn(),
   })),
   showInformationMessage: vi.fn(),
-  showErrorMessage: vi.fn(),
+  showErrorMessage: vi.fn(async (_message: string, ..._items: string[]) => undefined as string | undefined),
+  showOpenDialog: vi.fn(async (_options?: unknown) => undefined as Uri[] | undefined),
   showWarningMessage: vi.fn(async (_message: string, ..._items: string[]) => undefined as string | undefined),
   createOutputChannel: vi.fn((_name: string, _opts?: unknown) => ({
     info: vi.fn(),

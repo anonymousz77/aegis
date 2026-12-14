@@ -10,13 +10,13 @@ describe('ConfigService', () => {
   })
 
   describe('get()', () => {
-    it('offlineOnly defaults to true', () => {
-      expect(new ConfigService().get().offlineOnly).toBe(true)
+    it('asks before a download by default', () => {
+      expect(new ConfigService().get().askBeforeDownload).toBe(true)
     })
 
-    it('reads overridden offlineOnly', () => {
-      setMockConfig({ offlineOnly: false })
-      expect(new ConfigService().get().offlineOnly).toBe(false)
+    it('reads an overridden setting', () => {
+      setMockConfig({ 'search.askBeforeDownload': false })
+      expect(new ConfigService().get().askBeforeDownload).toBe(false)
     })
 
     it('secretsSeverityThreshold defaults to medium', () => {
@@ -44,7 +44,7 @@ describe('ConfigService', () => {
         .configuration.properties
       const { search, ...rest } = new ConfigService().get()
       const all: Record<string, unknown> = {
-        offlineOnly: rest.offlineOnly,
+        'search.askBeforeDownload': rest.askBeforeDownload,
         secretsSeverityThreshold: rest.secretsSeverityThreshold,
         'stage2.enabled': rest.stage2Enabled,
         'search.enabled': search.enabled,
@@ -76,9 +76,9 @@ describe('ConfigService', () => {
       const service = new ConfigService()
       const listener = vi.fn()
       service.onDidChange(listener)
-      setMockConfig({ offlineOnly: false })
+      setMockConfig({ 'search.askBeforeDownload': false })
       fireConfigChange('aegis')
-      expect((listener.mock.calls[0][0] as { offlineOnly: boolean }).offlineOnly).toBe(false)
+      expect((listener.mock.calls[0][0] as { askBeforeDownload: boolean }).askBeforeDownload).toBe(false)
     })
 
     it('returns a disposable', () => {
