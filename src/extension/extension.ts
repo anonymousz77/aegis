@@ -1,3 +1,4 @@
+import { silenceOrt } from '../runtime/quietOrt'
 import * as path from 'node:path'
 import * as vscode from 'vscode'
 import { ConfigService } from './config'
@@ -37,6 +38,7 @@ export interface AegisApi {
 }
 
 export function activate(context: vscode.ExtensionContext): AegisApi {
+  silenceOrt() // before the first worker starts: workers only get a copy of the environment
   const started = performance.now()
   const log = createLogger()
   const config = new ConfigService()

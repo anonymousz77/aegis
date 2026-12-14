@@ -6,7 +6,7 @@ import * as path from 'node:path'
 /**
  * Static half of the privacy guarantee (ADR-0008): bundle every shipped entry
  * point exactly as the build does, then check that no module other than
- * src/net/** imports a Node network builtin or references a browser network
+ * src/net/guard.ts imports a Node network builtin or references a browser network
  * API. A new dependency or a careless `fetch` fails this test.
  */
 
@@ -27,7 +27,7 @@ const NETWORK_TOKENS: Array<[string, RegExp]> = [
 ]
 
 function isAllowedNetworkModule(input: string): boolean {
-  return input.replace(/\\/g, '/').startsWith('src/net/')
+  return input.replace(/\\/g, '/') === 'src/net/guard.ts'
 }
 
 function stripComments(source: string): string {
@@ -61,7 +61,7 @@ async function analyse(name: string, options: esbuild.BuildOptions): Promise<str
 
 describe('egress — static analysis of shipped bundles', () => {
   for (const [name, options] of Object.entries(bundles)) {
-    it(`${name}: only src/net/** touches the network`, async () => {
+    it(`${name}: only src/net/guard.ts touches the network`, async () => {
       expect(await analyse(name, options)).toEqual([])
     }, 60_000)
   }
