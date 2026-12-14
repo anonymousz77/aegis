@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -45,19 +46,18 @@ def train_lgbm(
 ) -> Any:
     import lightgbm as lgb
 
-    model = lgb.LGBMClassifier(
-        n_estimators=1500,
-        learning_rate=0.05,
-        num_leaves=47,
-        min_child_samples=30,
-        subsample=0.8,
-        subsample_freq=1,
-        colsample_bytree=0.5,
-        reg_lambda=1.0,
-        n_jobs=N_THREADS,
-        random_state=seed,
-        verbose=-1,
-    )
+    settings: dict[str, Any] = {
+        "n_estimators": 1500,
+        "learning_rate": 0.05,
+        "num_leaves": 47,
+        "min_child_samples": 30,
+        "subsample": 0.8,
+        "subsample_freq": 1,
+        "colsample_bytree": 0.5,
+        "reg_lambda": 1.0,
+        **json.loads(os.environ.get("AEGIS_LGBM", "{}")),
+    }
+    model = lgb.LGBMClassifier(**settings, n_jobs=N_THREADS, random_state=seed, verbose=-1)
     model.fit(
         X,
         y,

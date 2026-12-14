@@ -20,7 +20,18 @@ jobs:
   train:
     runs-on: ubuntu-latest
     timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: stop, hash: '1', trees: '{}' }
+          - { name: stop-hash, hash: '0.25', trees: '{}' }
+          - { name: stop-large, hash: '1', trees: '{"learning_rate": 0.03, "num_leaves": 95, "min_child_samples": 60, "n_estimators": 3000}' }
+          - { name: stop-hash-large, hash: '0.25', trees: '{"learning_rate": 0.03, "num_leaves": 95, "min_child_samples": 60, "n_estimators": 3000}' }
+          - { name: stop-hash-small, hash: '0.25', trees: '{"learning_rate": 0.05, "num_leaves": 23, "min_child_samples": 100, "n_estimators": 3000}' }
     env:
+      AEGIS_BARE_HASH_WEIGHT: ${{ matrix.hash }}
+      AEGIS_LGBM: ${{ matrix.trees }}
       AEGIS_ML_THREADS: '4'
       FINAL: ${{ startsWith(github.ref, 'refs/heads/train/final-') && github.run_attempt == 1 }}
     steps:
@@ -53,7 +64,7 @@ jobs:
       - name: Train and compare on validation
         if: env.FINAL != 'true'
         working-directory: ml
-        run: uv run --no-sync python -u -W ignore -m aegis_ml.evaluate
+        run: uv run --no-sync python -u -W ignore -m aegis_ml.evaluate --kinds lgbm
 
       - name: Train, score the test repositories once, export
         if: env.FINAL == 'true'
@@ -76,5 +87,5 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: stage2-model
+          name: stage2-model-${{ matrix.name }}
           path: out-train
