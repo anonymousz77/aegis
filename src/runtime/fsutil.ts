@@ -11,6 +11,9 @@ export const within = (child: string, parent: string): boolean => {
   return rel === '' || !(rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel))
 }
 
+/** A file Aegis will not touch. The message says why and is meant for the user. */
+export class RefusedError extends Error {}
+
 /**
  * When `target` lies (lexically) inside one of `roots`, its nearest existing
  * ancestor must also resolve inside that root: a directory symlinked out of
@@ -24,7 +27,7 @@ export function assertResolvesInside(target: string, roots: readonly string[]): 
   while (!fs.existsSync(existing) && path.dirname(existing) !== existing) existing = path.dirname(existing)
   const real = fs.realpathSync(existing)
   if (!within(real, fs.realpathSync(root))) {
-    throw new Error(`${target} resolves outside ${root} through a symbolic link; refusing to write`)
+    throw new RefusedError(`${target} resolves outside ${root} through a symbolic link; refusing to write`)
   }
 }
 

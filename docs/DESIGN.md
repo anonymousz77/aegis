@@ -126,7 +126,7 @@ missed says so.
 
 ### CUJ 6: CI gate with GitHub code scanning
 
-*   **Given** the workflow uses `anonymousz77/aegis@v1.0.2`. The version of the action is also the version of
+*   **Given** the workflow uses `anonymousz77/aegis@v1.0.3`. The version of the action is also the version of
     the scanner.
 *   **When** a pull request adds a secret.
 *   **Then** the action writes SARIF 2.1.0, uploads it with `github/codeql-action/upload-sarif`, the

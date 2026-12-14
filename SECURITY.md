@@ -49,7 +49,7 @@ Aegis run a command, write outside the folder or hang.
 Packages are built by GitHub Actions from a tag and carry a build attestation:
 
 ```bash
-gh attestation verify aegis-linux-x64-1.0.2.vsix --repo anonymousz77/aegis
+gh attestation verify aegis-linux-x64-1.0.3.vsix --repo anonymousz77/aegis
 ```
 
 [docs/DESIGN.md](docs/DESIGN.md) holds the threat model.

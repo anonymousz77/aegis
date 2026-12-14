@@ -195,6 +195,23 @@ describe('aegis scan', () => {
     expect(fs.readFileSync(path.join(repo, '.aegis-baseline.json'), 'utf8')).not.toContain('build/a/b/c.js')
   })
 
+  it('never passes a folder typed in other letter case as clean', async () => {
+    write('src/deep/key.js', `const t = "${PAT2}"\n`)
+    const r = await run('scan', 'SRC/Deep')
+    // Found where the disk ignores case, no such folder where it does not.
+    expect(r.code).toBe(fs.existsSync(path.join(repo, 'SRC')) ? 1 : 2)
+    if (r.code === 1) expect(r.out).toContain('src/deep/key.js:1')
+  })
+
+  it('refuses a hook it cannot extend without a stack trace', async () => {
+    fs.mkdirSync(path.join(repo, '.git', 'hooks'), { recursive: true })
+    fs.writeFileSync(path.join(repo, '.git', 'hooks', 'pre-commit'), '#!/usr/bin/env python3\nprint(1)\n')
+    const r = await run('hook', 'install')
+    expect(r.code).toBe(2)
+    expect(r.err).toMatch(/^aegis: /)
+    expect(r.err).not.toContain('    at ')
+  })
+
   it('counts a folder in which git ignores every file once', async () => {
     write('.gitignore', '*.log\n')
     write('only/a.log', 'x\n')

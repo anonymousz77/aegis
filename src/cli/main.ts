@@ -28,7 +28,7 @@ import { describeCoverage, FULL_SCAN_BYTES, fullCoverage, MAX_SCAN_BYTES, type C
 import type { Stage2Model } from '../core/secrets/stage2'
 import { addSuppressed, createEngine, emptySuppressed, meetsThreshold, ModelError, type CliFinding, type Engine, type FailOn, type ScanTextOptions, type Suppressed } from './engine'
 import { GitError, gitCommonDir, hooksDir, isShallow, ignoredPaths, listFiles, repoRoot, stagedAddedLines, stagedBlob, stagedDeletions, stagedFiles } from './git'
-import { decodeText, nodeRandom, within, writeFileAtomic } from '../runtime/fsutil'
+import { decodeText, nodeRandom, RefusedError, within, writeFileAtomic } from '../runtime/fsutil'
 import { scanHistory } from './history'
 import { fingerprintSalt } from './salt'
 import { installHook, uninstallHook } from './hook'
@@ -101,7 +101,7 @@ export async function main(argv: readonly string[], io: CliIo): Promise<number> 
     // Messages can carry repository-controlled text (paths, git stderr): escape control characters.
     if (err instanceof UsageError || (err as { code?: string }).code?.startsWith('ERR_PARSE_ARGS')) {
       io.stderr(`aegis: ${safeLines((err as Error).message)}\n\n${USAGE}`)
-    } else if (err instanceof BaselineError || err instanceof GitError || err instanceof ModelError) {
+    } else if (err instanceof BaselineError || err instanceof GitError || err instanceof ModelError || err instanceof RefusedError) {
       io.stderr(`aegis: ${safeLines(err.message)}\n`)
     } else {
       io.stderr(`aegis: ${safeLines((err as Error).stack ?? String(err))}\n`)
@@ -216,6 +216,25 @@ interface ScanContext {
 const inScope = (ctx: ScanContext, f: string): boolean =>
   ctx.pathspecs.length === 0 || ctx.pathspecs.some((p) => p === '' || f === p || f.startsWith(`${p}/`))
 
+/** Windows and macOS find `SRC` where the disk says `src`; git does not. Returns the path the way the disk spells it. */
+function onDiskCase(root: string, rel: string): string {
+  let dir = root
+  const parts = rel.split('/')
+  for (const [i, part] of parts.entries()) {
+    let names: string[]
+    try {
+      names = fs.readdirSync(dir)
+    } catch {
+      break
+    }
+    if (part !== '' && !names.includes(part) && fs.existsSync(path.join(dir, part))) {
+      parts[i] = names.find((n) => n.toLowerCase() === part.toLowerCase()) ?? part
+    }
+    dir = path.join(dir, part)
+  }
+  return parts.join('/')
+}
+
 /** A mistyped path must fail the run, not pass it with zero files scanned. */
 function requireExisting(ctx: ScanContext): void {
   for (const p of ctx.pathspecs) {
@@ -245,7 +264,7 @@ async function openContext(io: CliIo, positionals: readonly string[]): Promise<S
   const pathspecs = positionals.map((p) => {
     const full = path.resolve(io.cwd, p)
     if (!within(full, root)) throw new UsageError(`${p} is outside ${root}`)
-    return toPosix(path.relative(root, full))
+    return onDiskCase(root, toPosix(path.relative(root, full)))
   })
   return { cwd: io.cwd, root, isRepo: gitRoot !== null, pathspecs, fingerprintFiles: new Set() }
 }
