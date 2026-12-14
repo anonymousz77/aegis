@@ -24,4 +24,4 @@ Files that git ignores, dependency folders, lockfiles, `.env` files and key file
 |---|---|---|
 | `aegis.search.enabled` | `true` | Turn search off entirely |
 | `aegis.search.exclude` | build folders | More patterns to leave out |
-| `aegis.search.maxChunks` | `200000` | Upper limit of indexed pieces, about 4 KB of memory each |
+| `aegis.search.maxChunks` | `100000` | Upper limit of indexed pieces, about 4 KB of memory each |
