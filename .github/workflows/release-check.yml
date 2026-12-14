@@ -19,7 +19,7 @@ jobs:
       - name: A clean file
         run: echo "const greeting = 'hello'" > app.js
 
-      - uses: anonymousz77/aegis@v1.0.0
+      - uses: anonymousz77/aegis@v1.0.1
         with:
           upload-sarif: 'false'
 
@@ -28,7 +28,7 @@ jobs:
 
       - id: leak
         continue-on-error: true
-        uses: anonymousz77/aegis@v1.0.0
+        uses: anonymousz77/aegis@v1.0.1
         with:
           upload-sarif: 'false'
 
