@@ -1,5 +1,11 @@
 [
 {
+"file": "neg/astral-sh__uv/docs/concepts/authentication/git.md",
+"line": 23,
+"rule": "generic-uri-credential",
+"severity": "low"
+},
+{
 "file": "neg/nextauthjs__next-auth/packages/adapter-supabase/test/index.test.ts",
 "line": 14,
 "rule": "jwt",

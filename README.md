@@ -95,12 +95,13 @@ without online checks ([raw findings](docs/results/benchmark)):
 
 | | Found | Found, invented vendors | Clean files with a false alarm, per 1,000 |
 |---|---:|---:|---:|
-| **Aegis** | **99.4%** | **100%** | 4.9 |
+| **Aegis** | **99.4%** | **100%** | 5.4 |
 | gitleaks 8.30.1 | 61.9% | 44% | **3.4** |
 | TruffleHog 3.100.1 | 39.4% | 0% | 3.9 |
 | detect-secrets 1.5.0 | 61.7% | 42% | 24.0 |
 
-The credentials come from the same generator as the training data, which favours Aegis.
+The credentials come from the same generator as the training data, which favours Aegis. 5.4 includes findings of low
+severity, which are listed but fail nothing by default.
 
 **Search.** 3,000 test questions from CodeSearchNet in six languages ([details](docs/results/search)):
 

@@ -1,7 +1,7 @@
 {
-  "gitleaks": 1.24,
-  "trufflehog": 1.95,
-  "detect-secrets": 21.04,
-  "aegis": 4.21,
-  "aegis-rules-and-entropy": 1.76
+  "gitleaks": 1.4,
+  "trufflehog": 2.33,
+  "detect-secrets": 26.21,
+  "aegis": 5.4,
+  "aegis-rules-and-entropy": 2.01
 }

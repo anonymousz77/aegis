@@ -2,5 +2,5 @@
   "gitleaks": "8.30.1",
   "trufflehog": "3.100.1",
   "detect-secrets": "1.5.0",
-  "aegis": "0.0.1"
+  "aegis": "1.0.0"
 }

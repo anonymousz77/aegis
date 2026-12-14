@@ -65,6 +65,8 @@ Another 600 test credentials have formats of vendors that were invented for the 
 *   **Passwords.** Random passwords are found 91% of the time, human-style ones, passphrases and Django
     secret keys 95%.
 *   **Bare hex keys.** A secret of hex digits looks like a checksum. 90% are found.
+*   **Passwords in URLs below the threshold** count as not reported in the figures above. Aegis lists them at low severity
+    when the URL points to a real server, which adds a few low findings. The [comparison](../benchmark) includes them.
 *   **Hashes and IDs whose name says nothing.** A commit hash in a variable called `release`, or a UUID called
     `merchant` next to an API key, can be reported with medium severity. `releaseCommit` is not.
 *   **Two gaps in what is proposed to the model**, found in review after training and left for the next model,
