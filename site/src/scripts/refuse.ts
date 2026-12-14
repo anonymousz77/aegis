@@ -5,6 +5,10 @@
 const button = document.querySelector<HTMLButtonElement>('#send')!
 const out = document.querySelector<HTMLElement>('#refusals')!
 
+/** The part of the policy that refused. Without a rule for connections, the rule for everything applies. */
+const rule = ({ originalPolicy }: SecurityPolicyViolationEvent): string =>
+  /connect-src [^;]*/.exec(originalPolicy)?.[0] ?? /default-src [^;]*/.exec(originalPolicy)?.[0] ?? 'its policy'
+
 button.addEventListener('click', async () => {
   out.replaceChildren()
   for (const [name, url] of [['another site', 'https://example.com/'], ['this site', '/']] as const) {
@@ -17,7 +21,7 @@ button.addEventListener('click', async () => {
     const li = document.createElement('li')
     li.textContent = sent
       ? `Sending to ${name}: not refused. The policy is missing on this copy of the site.`
-      : `Sending to ${name}: refused by the browser${event ? ` (${event.effectiveDirective} ${/connect-src ([^;]*)/.exec(event.originalPolicy)?.[1] ?? ''})` : ''}.`
+      : `Sending to ${name}: refused by the browser${event ? ` (${rule(event)})` : ''}.`
     out.append(li)
   }
 })

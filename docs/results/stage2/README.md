@@ -4,7 +4,8 @@ Final run of 2026-12-14, seed 7, feature schema v8 (79 features). Shipped model:
 trees from scikit-learn (`agnostic_novel/hgb`, 558 trees, 2.0 MB as ONNX).
 
 Everything was decided on the validation repositories: model family, feature set and both
-thresholds. The 27 test repositories were scored once, after those decisions.
+thresholds. The 27 test repositories were scored once, after those decisions. The
+[comparison with other scanners](../benchmark/README.md) uses files of the same repositories and ran again for version 1.0.0.
 
 ## Result on repositories the model never saw
 
@@ -13,7 +14,7 @@ repositories and into template kinds the model never trained on.
 
 | | Stage 1 alone (rules + entropy) | Stage 1 + model | Target |
 |---|---:|---:|---:|
-| Credentials found | 73.6% | **99.1%** | – |
+| Credentials found | 73.6% | **99.1%** | 95% |
 | Credentials reported with high severity | – | **77.8%** | – |
 | Clean files that raise a false alarm, per 1,000 | 311.2 (3,385 files) | **3.95** (43 files) | 5 |
 | Clean files that raise a *high-severity* false alarm, per 1,000 | – | **0.92** (10 files) | 1 |

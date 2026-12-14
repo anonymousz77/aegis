@@ -15,7 +15,9 @@ credentials placed into files, and 2,044 real files from the 27 test repositorie
 
 With every finding counted, Aegis finds the most, and gitleaks and TruffleHog alarm slightly fewer clean
 files. 11 files against 7 is within chance. One of the 11 is an example URL with a password in a
-manual, reported at low severity; until version 1.0.0 such URLs were left out. With high severity only, Aegis has the fewest false alarms and
+manual, reported at low severity; until version 1.0.0 such URLs were left out. That change is why the
+comparison ran a second time: the first run, with the same model, had 10 files (4.9 per 1,000). The model and its thresholds were
+not changed after either run. With high severity only, Aegis has the fewest false alarms and
 still finds more than the others.
 
 ## Why this comparison favours Aegis

@@ -220,9 +220,9 @@ transport (`GIT_ALLOW_PROTOCOL=none`, `GIT_NO_LAZY_FETCH=1`), so a scan of a par
     way, so the editor always shows it. Low, and so hidden, are the published example keys of a vendor,
     JSON Web Tokens and Stripe test keys in a test or with such a name, and with the model switched off also
     random hexadecimal strings and random-looking values in tests.
-*   **What blocks.** The CLI fails from medium on. The pre-commit hook and the GitHub Action fail only on
-    high, because they stop other people's work: what they stop should be certain. The hook prints the rest; the Action
-    puts it into the report.
+*   **What blocks.** The CLI, the pre-commit hook and the GitHub Action fail from medium on, because high
+    alone holds only 78% of the credentials. `--fail-on high`, or `fail-on: high` in the Action, stops only on what is most
+    certain.
 *   **Without the model** there are two cases. If the user switches it off (`aegis.stage2.enabled`,
     `--no-stage2`), the *entropy gate* decides about the values no rule knows: from 20 characters on,
     it reports what looks random, as medium at most. On open-source code it raises far more false alarms
@@ -434,7 +434,7 @@ request that changes what they measure and on demand.
 |---|---|---|---|
 | Extension activation | < 200 ms (activate() wall time) | 2 to 13 ms | the installed package in a real VS Code, `test/e2e/suite.cjs` |
 | Scan on save (300 to 500 lines, stage-1 + stage-2) | p95 < 50 ms | 3.9 to 11.5 ms | `src/tools/scanBench.ts` on microsoft/vscode |
-| Stage-1 only, 300 to 500 lines | p95 < 25 ms | 0.6 ms | `src/tools/scanBench.ts` |
+| Stage-1 only, 300 to 500 lines | p95 < 25 ms | 0.6 to 1.0 ms | `src/tools/scanBench.ts` |
 | Stage-2 inference | p95 < 1 ms per batch of 64 candidates (native) | 0.5 to 0.6 ms | `src/tools/scanBench.ts` |
 | Indexing throughput | ≤ 5 min per 10k files on a machine with 4 threads (three embedding workers and the index) | **Missed: 8 to 12 min**, depending on the processor (see below) | `src/tools/searchBench.ts repo` on a pinned OSS repo |
 | Query latency (warm, 100k chunks) | p95 < 150 ms | 129 ms | `src/tools/searchBench.ts scale` |
@@ -442,7 +442,8 @@ request that changes what they measure and on demand.
 | Workspace scan | ≥ 1,000 files/s with stage 1. With stage 2 there is no target | 3,190 to 4,966 files/s, with stage 2 231 to 569 | `src/tools/scanBench.ts`, one thread |
 | VSIX size | ≤ 60 MB per platform | 6 to 25 MB | `scripts/package-vsix.mjs` stops the build |
 
-The scan figures are in [`scan.json`](./results/perf/scan.json), measured on a GitHub runner with four threads. The
+The scan figures are in [`scan.json`](./results/perf/scan.json) (a fast processor) and
+[`scan-epyc-7763.json`](./results/perf/scan-epyc-7763.json) (a slow one), both GitHub runners with four threads. The
 test on every pull request allows ten times the stage-1 budget, because shared runners are noisy.
 
 **The indexing budget is missed.** A pinned repository of 7,330 files gives 105,036 chunks, 14 per file,
@@ -617,7 +618,7 @@ Coverage thresholds in CI: `src/core/**` and `src/net/**` ≥ 90% lines, overall
 
 *   **Security & privacy:** see Threat model. No telemetry. Masked previews only.
 *   **Compatibility:** VS Code ≥ 1.85 (Electron 25, Node 18.15) and Node ≥ 18.18 for the CLI; bundles target `node18`.
-*   **Accessibility:** webview and site meet WCAG 2.1 AA; full keyboard operation; respects
+*   **Accessibility:** webview and site meet WCAG 2.2 AA; full keyboard operation; respects
     `prefers-reduced-motion`.
 *   **Rollout & rollback:** `aegis.stage2.enabled` and `aegis.search.enabled` switch off the model and search. Detection itself
     has no switch besides disabling the extension.

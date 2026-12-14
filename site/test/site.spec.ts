@@ -46,6 +46,10 @@ test('the scanner runs in the page and the pasted text goes nowhere', async ({ p
   await expect(page.getByRole('status')).toContainText('over the limit and not checked')
   await expect(page.locator('#demo .falls').first()).toContainText('Credential')
   expect(requests).toEqual([])
+
+  // The demo has added a second policy, which forbids everything and has no rule of its own for connections.
+  await page.getByRole('button', { name: 'Try to send a message' }).click()
+  await expect(page.locator('#refusals li')).toHaveText([/refused by the browser \((connect|default)-src 'none'\)/, /refused by the browser \((connect|default)-src 'none'\)/])
 })
 
 test('once the scanner is here the page cannot load anything, not even its own pictures', async ({ page, request }) => {

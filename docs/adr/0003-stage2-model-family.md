@@ -50,11 +50,14 @@ Features are dense, heterogeneous floats (79 in schema v8: counts, ratios, boole
     validation repositories. That is no guarantee either: the fourth model exceeded the budget again, because
     single repositories repeat one look-alike in dozens of files. The fifth, with 52 validation repositories instead
     of 27, kept to both budgets (3.95 and 0.92 per 1,000). See [the results](../results/stage2/README.md).
-*   Five settings of the trees were compared with LightGBM on the 52 validation repositories of the fifth model. "Bare
+*   Five settings of the trees were tried on the 52 validation repositories of the fifth model, all with LightGBM
+    because it trains faster ([figures](../results/stage2/tree-settings.csv)). The chosen setting was then used for both
+    kinds of trees. The shipped scikit-learn trees have their own validation figures: 99.0% found, 2.85 alarmed clean
+    files per 1,000, and 86.9% on families never trained on ([metrics](../results/stage2/metrics.json)). "Bare
     hashes" are benign strings that look like a key and have no name; a lower weight makes the model less
     sure that such a string is harmless.
 
-    | Trees | Weight of bare hashes | Found | Clean files alarmed, per 1,000 | Found in a family never trained on, mean |
+    | LightGBM trees | Weight of bare hashes | Found | Clean files alarmed, per 1,000 | Found in a family never trained on, mean |
     |---|---:|---:|---:|---:|
     | 47 leaves, 30 examples each | 1 | 99.0% | 2.76 | 88.0% |
     | 47 leaves, 30 examples each | 0.25 | 98.9% | 3.30 | 88.3% |

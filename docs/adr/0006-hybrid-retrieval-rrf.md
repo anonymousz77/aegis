@@ -34,4 +34,4 @@ benefit is measured, not assumed.
     grid of depths, k and weights; the test part was scored once afterwards
     ([results](../results/search/README.md)).
 *   The similarity limit drops about 1% of the validation questions' best vector hits and most hits of
-    off-topic questions (median best similarity 0.24).
+    off-topic questions.
