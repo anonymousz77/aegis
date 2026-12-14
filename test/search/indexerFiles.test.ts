@@ -286,7 +286,7 @@ describe('a file that brings the workers down', () => {
     }
     const warnings: string[] = []
     const include = (f: string): boolean => !f.startsWith('.index/')
-    const indexer = new Indexer({ root, index, parser: plainParser, embed, include, onWarning: (m) => warnings.push(m) })
+    const indexer = new Indexer({ root, index, parser: plainParser, embed, include, onWarning: (m): void => void warnings.push(m) })
     expect(await indexer.build()).toMatchObject({ chunks: 2, updated: 2, skipped: 1 })
     expect(await indexer.build()).toMatchObject({ chunks: 2, updated: 0, skipped: 0 }) // not tried again
     expect(warnings.filter((w) => w.includes('bad.txt'))).toHaveLength(1)
