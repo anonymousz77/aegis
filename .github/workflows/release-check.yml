@@ -1,0 +1,71 @@
+name: Release check
+
+# Uses the published release the way the README tells people to: the GitHub Action, and the command line from the release page.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * 1'
+  pull_request:
+    paths:
+      - '.github/workflows/release-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - name: A clean file
+        run: echo "const greeting = 'hello'" > app.js
+
+      - uses: anonymousz77/aegis@v1.0.0
+        with:
+          upload-sarif: 'false'
+
+      - name: A file with a made-up key, put together here so that this repository does not contain it
+        run: echo "const token = 'gh""p_Zk4Rt9XbQ2mN7wYc5Lp8HdV3sJ6fGa1eT0uKi'" > leak.js
+
+      - id: leak
+        continue-on-error: true
+        uses: anonymousz77/aegis@v1.0.0
+        with:
+          upload-sarif: 'false'
+
+      - name: The second scan must have failed because of the key
+        env:
+          OUTCOME: ${{ steps.leak.outcome }}
+          CODE: ${{ steps.leak.outputs.exit-code }}
+        run: |
+          test "$OUTCOME" = failure && test "$CODE" = 1
+          grep -q leak.js aegis.sarif
+
+  terminal:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ['18.18.0', '24']
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+
+      - run: npm install -g https://github.com/anonymousz77/aegis/releases/latest/download/aegis-secretscan.tgz
+
+      - run: |
+          mkdir project && cd project
+          git init -q . && git config user.name check && git config user.email check@example.com
+          echo "const greeting = 'hello'" > app.js
+          aegis scan . | tee out.txt && grep -q 'stage-2' out.txt && rm out.txt
+          aegis hook install
+          git add app.js && git commit -qm clean
+          echo "const token = 'gh""p_Zk4Rt9XbQ2mN7wYc5Lp8HdV3sJ6fGa1eT0uKi'" > leak.js
+          git add leak.js
+          if git commit -qm leak; then echo '::error::the hook let a key through'; exit 1; fi
+          code=0; aegis scan . || code=$?
+          test "$code" = 1
