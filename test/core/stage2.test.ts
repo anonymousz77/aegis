@@ -134,7 +134,16 @@ describe('decide (ADR-0001)', () => {
       decide(text, opts, rules, [cand(password, text.indexOf(password), p)], meta).map((f) => [f.ruleId, f.severity, f.probability])
     expect(at(0.95)).toEqual([['generic-uri-credential', 'high', 0.95]])
     expect(at(0.6)).toEqual([['generic-uri-credential', 'medium', 0.6]])
-    expect(at(0.4)).toEqual([])
+    expect(at(0.4)).toEqual([['generic-uri-credential', 'low', 0.4]])
+    const weak = (url: string, filePath = opts.filePath): number => {
+      const pw = url.slice(url.indexOf(':', 11) + 1, url.lastIndexOf('@'))
+      return decide(url, { filePath }, scanRules(url, { filePath }), [cand(pw, url.indexOf(`:${pw}@`) + 1, 0.01)], meta).length
+    }
+    expect(weak('postgres://app:acmeprod@prod-db.acme.io/app')).toBe(1)
+    expect(weak('postgres://app:acmeprod@10.0.3.4/app')).toBe(1)
+    for (const host of ['localhost:5432', 'db/app', '127.0.0.1', 'db.example.com', 'shop.test/']) expect(weak(`postgres://app:acmeprod@${host}`)).toBe(0)
+    expect(weak('postgres://app:app@db.acme.io/app')).toBe(0)
+    expect(weak('postgres://app:acmeprod@db.acme.io/app', '/repo/test/db.test.ts')).toBe(0)
     const userToken = FAKE_HIGH_ENTROPY_TOKEN
     const other = `https://${userToken}:x-oauth-basic@git.acme.io`
     const both = (user: number, pw: number): ScoredCandidate[] => [

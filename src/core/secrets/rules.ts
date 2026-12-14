@@ -126,7 +126,8 @@ export const SECRET_RULES: SecretRule[] = [
   {
     id: URL_PASSWORD_RULE,
     vendor: 'URI with embedded Basic-Auth credential',
-    regex: URL_PASSWORD,
+    // Longer user names than the candidate extractor looks at, which has to stay as the model was trained.
+    regex: new RegExp(URL_PASSWORD.source.replace('{0,64}:', '{0,512}:'), 'g'),
     baseSeverity: 'high',
     source: 'own pattern, after BasicAuthDetector of detect-secrets',
   },
@@ -134,6 +135,13 @@ export const SECRET_RULES: SecretRule[] = [
 
 /** `${DB_PASSWORD}`, `$DB_PASSWORD`, `%s`, `%(password)s`, `<password>`, `{password}`: a reference, not a value. */
 export const REFERENCE = /^(?:\$[{(].*|\$[A-Z_][A-Z0-9_]*|\$[a-z_]+|%[sdvq]|%\(.*\)s|%[A-Z_]+%|<.*>|\{.*\})$/
+
+/** An expression in the middle of a string: `${pass}`, `{password}`, `#{password}`, `$(get-password)`. */
+const INTERPOLATION = /^(?:[$#]?\{.*\}|\$\(.*\))$/
+/** `$dbPassword`, `$db_pass2`: names the extractor does not know as references. */
+const VARIABLE = /^\$[A-Za-z_]\w*$/
+
+export const isInterpolated = (password: string): boolean => INTERPOLATION.test(password)
 
 /** Password placeholders that make a generic-uri-credential match a non-issue. */
 export const URI_PASSWORD_STOPLIST = new Set([
@@ -148,7 +156,16 @@ export const URI_PASSWORD_STOPLIST = new Set([
 
 export function isPlaceholderPassword(password: string): boolean {
   if (URI_PASSWORD_STOPLIST.has(password.toLowerCase())) return true
-  return REFERENCE.test(password)
+  return REFERENCE.test(password) || VARIABLE.test(password) || isInterpolated(password)
+}
+
+const DEMO_PASSWORDS = new Set(['pass', 'passwd', 'pwd', 'pw', 'user', 'test', 'guest', 'example', 'foo', 'bar', 'x-oauth-basic'])
+const LOCAL_HOST = /^(?:localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1?\]|[^.:/?#\s]*|(?:[\w-]+\.)*(?:example(?:\.(?:com|org|net))?|test|invalid|local|localhost|internal\.example))(?=$|[:/?#\s"'`<>),;\\])/i
+
+/** A password in a URL that gives nothing away: a word from a manual, the user name again, or a server on the own machine. */
+export function isHarmlessUrlPassword(user: string, password: string, behind: string): boolean {
+  const p = password.toLowerCase()
+  return isPlaceholderPassword(password) || DEMO_PASSWORDS.has(p) || p === user.toLowerCase() || LOCAL_HOST.test(behind)
 }
 
 // Built from parts rather than as contiguous literals: these are AWS's and

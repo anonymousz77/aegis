@@ -1,4 +1,4 @@
-import { SECRET_RULES, type Severity, URL_PASSWORD_RULE, isPlaceholderPassword } from './rules'
+import { SECRET_RULES, type Severity, URL_PASSWORD_RULE, isInterpolated, isPlaceholderPassword } from './rules'
 import { extractCandidateTokens, isHighEntropy, classifyCharset, shannonEntropy, type Charset } from './entropy'
 import {
   isTestFilePath,
@@ -103,6 +103,7 @@ export function scanRules(text: string, opts: ScanOptions): Finding[] {
     rule.regex.lastIndex = 0
     let match: RegExpExecArray | null
     while ((match = rule.regex.exec(text))) {
+      if (rule.id === URL_PASSWORD_RULE && isInterpolated(match[2])) continue // a template, no value
       const token = match[0]
       const start = match.index
       const end = start + token.length

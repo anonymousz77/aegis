@@ -121,9 +121,11 @@ def build_corpus() -> None:
 # ----------------------------------------------------------------------------- tools
 def _rel(path: str) -> str:
     """Path inside the corpus, whether a tool prints it absolute or relative to some parent folder."""
-    p = Path(path).as_posix()
+    p = Path(path).as_posix().removeprefix("./")
+    if p.startswith(("neg/", "pos/")):  # relative already; a repository may have a `corpus` folder of its own
+        return p
     marker = "/corpus/"
-    return p.split(marker, 1)[1] if marker in p else p.removeprefix("./")
+    return p.split(marker, 1)[1] if marker in p else p
 
 
 def run_gitleaks(corpus: Path, out: Path) -> list[dict[str, Any]]:

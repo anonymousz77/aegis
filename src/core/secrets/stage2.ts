@@ -10,7 +10,7 @@ import {
   type Finding,
   type ScanOptions,
 } from './pipeline'
-import { URL_PASSWORD_RULE, type Severity } from './rules'
+import { isHarmlessUrlPassword, URL_PASSWORD_RULE, type Severity } from './rules'
 
 /**
  * Stage-2 decision logic (ADR-0001), independent of any inference runtime:
@@ -158,6 +158,14 @@ export async function scoreCandidates(text: string, filePath: string, model: Sta
 
 const overlaps = (a0: number, a1: number, b0: number, b1: number): boolean => a0 < b1 && b0 < a1
 
+/** A password in a URL on its way to a real server, and neither a word from a manual nor in a test. */
+function mayBeWeakPassword(text: string, f: Finding): boolean {
+  if (f.signals.includes('is_test_file') || f.signals.includes('known_example_value')) return false
+  const value = text.slice(f.startOffset + 3, f.endOffset - 1)
+  const colon = value.indexOf(':')
+  return !isHarmlessUrlPassword(value.slice(0, colon), value.slice(colon + 1), text.slice(f.endOffset, f.endOffset + 260))
+}
+
 /** Pure ADR-0001 decision function over rule findings and scored candidates. */
 export function decide(
   text: string,
@@ -167,6 +175,7 @@ export function decide(
   meta: Pick<Stage2Meta, 'threshold' | 'threshold_high'>
 ): Finding[] {
   const out: Finding[] = []
+  const unlikely: Finding[] = []
 
   for (const rf of ruleFindings) {
     // Of `://user:password@` only the password counts; a long user name is a candidate of its own.
@@ -178,7 +187,11 @@ export function decide(
     const finding: Finding = { ...rf, signals: [...rf.signals], source: 'rule' }
     if (rf.ruleId === URL_PASSWORD_RULE) {
       // Not scored: a reference such as `$DB_PASSWORD`, or a file with too many candidates.
-      if (p === undefined ? rf.signals.includes('placeholder_password') : p < meta.threshold) continue
+      if (p === undefined ? rf.signals.includes('placeholder_password') : p < meta.threshold) {
+        // `Welcome1` looks like no credential and may be one all the same: listed, but below every warning.
+        if (p !== undefined && mayBeWeakPassword(text, rf)) unlikely.push({ ...finding, severity: 'low', probability: p })
+        continue
+      }
       if (p !== undefined) {
         finding.probability = p
         if (!rf.signals.includes('known_example_value')) finding.severity = p >= meta.threshold_high ? 'high' : 'medium'
@@ -220,6 +233,7 @@ export function decide(
       probability: c.probability,
     })
   }
+  for (const f of unlikely) if (!out.some((o) => overlaps(f.startOffset, f.endOffset, o.startOffset, o.endOffset))) out.push(f)
   return out.sort((a, b) => a.startOffset - b.startOffset)
 }
 
