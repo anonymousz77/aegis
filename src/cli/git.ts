@@ -193,6 +193,25 @@ export async function ignoredPaths(root: string): Promise<string[]> {
   return entries.filter((e) => !inside(e))
 }
 
+/**
+ * The ways git's index spells `paths`. After a change of letter case alone, git keeps the old spelling where the disk
+ * ignores case, and its path arguments match only that one.
+ */
+export async function indexSpellings(root: string, paths: readonly string[]): Promise<string[]> {
+  if (paths.length === 0) return []
+  const depths = new Map(paths.map((p) => [p.toLowerCase(), p.split('/').length]))
+  const out = await runGit(root, ['ls-files', '-z', '--cached', '--', ...paths.map((p) => `:(icase,literal)${p}`)], { literalPathspecs: false })
+  const found = new Set<string>()
+  for (const f of nulList(out.toString('utf8'))) {
+    const parts = f.split('/')
+    for (const n of new Set(depths.values())) {
+      const start = parts.slice(0, n).join('/')
+      if (parts.length >= n && depths.has(start.toLowerCase())) found.add(start)
+    }
+  }
+  return [...found]
+}
+
 /** Tracked and untracked, non-ignored files under `pathspecs` (repo-relative, forward slashes). */
 export async function listFiles(root: string, pathspecs: readonly string[]): Promise<string[]> {
   const specs = pathspecs.map((p) => p || '.')

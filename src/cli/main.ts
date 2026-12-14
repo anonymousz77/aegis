@@ -27,7 +27,7 @@ import {
 import { describeCoverage, FULL_SCAN_BYTES, fullCoverage, MAX_SCAN_BYTES, type Coverage } from '../core/coverage'
 import type { Stage2Model } from '../core/secrets/stage2'
 import { addSuppressed, createEngine, emptySuppressed, meetsThreshold, ModelError, type CliFinding, type Engine, type FailOn, type ScanTextOptions, type Suppressed } from './engine'
-import { GitError, gitCommonDir, hooksDir, isShallow, ignoredPaths, listFiles, repoRoot, stagedAddedLines, stagedBlob, stagedDeletions, stagedFiles } from './git'
+import { GitError, gitCommonDir, hooksDir, isShallow, ignoredPaths, indexSpellings, listFiles, repoRoot, stagedAddedLines, stagedBlob, stagedDeletions, stagedFiles } from './git'
 import { decodeText, nodeRandom, RefusedError, within, writeFileAtomic } from '../runtime/fsutil'
 import { scanHistory } from './history'
 import { fingerprintSalt } from './salt'
@@ -235,6 +235,24 @@ function onDiskCase(root: string, rel: string): string {
   return parts.join('/')
 }
 
+/** Adds the spellings of the index; for a file that the index knows, they replace the one of the disk. */
+async function withIndexSpellings(root: string, given: readonly string[]): Promise<string[]> {
+  const stat = (p: string): fs.BigIntStats | undefined => fs.statSync(path.join(root, p), { bigint: true, throwIfNoEntry: false })
+  const spellings = process.platform === 'win32' || process.platform === 'darwin' ? await indexSpellings(root, given.filter((p) => p !== '')) : []
+  const out = new Set<string>()
+  for (const p of given) {
+    const here = stat(p)
+    const others = spellings.filter((s) => {
+      if (s.toLowerCase() !== p.toLowerCase()) return false
+      const there = stat(s)
+      return here !== undefined && there !== undefined && here.ino === there.ino && here.dev === there.dev
+    })
+    if (others.length === 0 || !here?.isFile()) out.add(p)
+    for (const s of others) out.add(s)
+  }
+  return [...out]
+}
+
 /** A mistyped path must fail the run, not pass it with zero files scanned. */
 function requireExisting(ctx: ScanContext): void {
   for (const p of ctx.pathspecs) {
@@ -261,11 +279,12 @@ async function openContext(io: CliIo, positionals: readonly string[]): Promise<S
     throw err
   })
   const root = gitRoot ? path.resolve(gitRoot) : path.resolve(io.cwd)
-  const pathspecs = positionals.map((p) => {
+  const given = positionals.map((p) => {
     const full = path.resolve(io.cwd, p)
     if (!within(full, root)) throw new UsageError(`${p} is outside ${root}`)
     return onDiskCase(root, toPosix(path.relative(root, full)))
   })
+  const pathspecs = gitRoot ? await withIndexSpellings(root, given) : given
   return { cwd: io.cwd, root, isRepo: gitRoot !== null, pathspecs, fingerprintFiles: new Set() }
 }
 

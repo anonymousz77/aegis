@@ -203,6 +203,17 @@ describe('aegis scan', () => {
     if (r.code === 1) expect(r.out).toContain('src/deep/key.js:1')
   })
 
+  it.skipIf(!['win32', 'darwin'].includes(process.platform))('finds files that git remembers in another letter case than the disk', async () => {
+    write('Lib/key.js', `const t = "${PAT2}"\n`)
+    execFileSync('git', ['add', 'Lib/key.js'], { cwd: repo })
+    fs.renameSync(path.join(repo, 'Lib'), path.join(repo, 'tmp'))
+    fs.renameSync(path.join(repo, 'tmp'), path.join(repo, 'lib'))
+    for (const args of [['lib'], ['Lib'], ['lib/key.js'], ['Lib/key.js'], ['--staged', 'lib'], ['--staged', 'Lib/key.js']]) {
+      const r = await run('scan', '--format', 'json', ...args)
+      expect({ args, code: r.code, findings: JSON.parse(r.out).findings.length }).toEqual({ args, code: 1, findings: 1 })
+    }
+  })
+
   it('refuses a hook it cannot extend without a stack trace', async () => {
     fs.mkdirSync(path.join(repo, '.git', 'hooks'), { recursive: true })
     fs.writeFileSync(path.join(repo, '.git', 'hooks', 'pre-commit'), '#!/usr/bin/env python3\nprint(1)\n')
