@@ -66,6 +66,7 @@ export function registerSearch(
     controller,
     {
       openFolder: (): Thenable<unknown> => vscode.commands.executeCommand('workbench.action.files.openFolder'),
+      installFromFolder: (): Thenable<unknown> => vscode.commands.executeCommand('aegis.installModelFromFolder'),
       trust: (): Thenable<unknown> => vscode.commands.executeCommand('workbench.trust.manage'),
       enable: (): Thenable<void> => vscode.workspace.getConfiguration('aegis').update('search.enabled', true, vscode.ConfigurationTarget.Workspace),
     },

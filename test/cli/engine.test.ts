@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { buildBaseline, fingerprint, type BaselineInput } from '../../src/core/baseline'
-import { createEngine, meetsThreshold } from '../../src/cli/engine'
+import { createEngine, meetsThreshold, ModelError } from '../../src/cli/engine'
+import { MAX_CANDIDATES_PER_FILE } from '../../src/core/secrets/candidates'
 
 // Assembled from parts so no scanner (or push protection) sees a literal token.
 const PAT = ['ghp', '_', 'aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5'].join('')
@@ -51,6 +53,14 @@ describe('scan engine', () => {
     expect((await engine.scanText(source, 'a.ts', { lines: new Set([2]) })).findings).toHaveLength(1)
   })
 
+  it('judges a password in a URL by its own length, not by that of the match', async () => {
+    const engine = createEngine({ salt: SALT })
+    const short = (await engine.scanText(`db = "postgres://postgres:${['q7', 'zk4p'].join('')}@db.internal/app"\n`, 'a.ts')).findings
+    expect(short.map((f) => [f.ruleId, f.guessable, f.maskedPreview])).toEqual([['generic-uri-credential', true, '•'.repeat(8)]])
+    const long = (await engine.scanText(`db = "postgres://postgres:${['q7zk4pw9', 'x2mv8rt3'].join('')}@db.internal/app"\n`, 'a.ts')).findings
+    expect(long.map((f) => [f.guessable, f.maskedPreview])).toEqual([[undefined, `q7${'•'.repeat(12)}t3`]])
+  })
+
   it('tags history findings with their commit', async () => {
     const engine = createEngine({ salt: SALT })
     const { findings } = await engine.scanText(source, 'a.ts', { commit: 'c'.repeat(40) })
@@ -65,16 +75,36 @@ describe('scan engine', () => {
     expect(JSON.stringify(findings)).not.toContain(PAT)
   })
 
-  it('falls back to stage-1 when the stage-2 model throws', async () => {
+  it('stops when the stage-2 model throws: its result would mean something else', async () => {
     const broken = {
       meta: {} as never,
       scorer: { scoreRaw: async (): Promise<Float32Array> => Promise.reject(new Error('boom')) },
     }
-    const errors: string[] = []
-    const engine = createEngine({ salt: SALT, stage2: broken, onStage2Error: (e) => errors.push(String(e)) })
-    const { findings } = await engine.scanText(source, 'src/app.ts')
+    const engine = createEngine({ salt: SALT, stage2: broken })
+    const failure = engine.scanText(source, 'src/app.ts')
+    await expect(failure).rejects.toThrow(ModelError)
+    await expect(failure).rejects.toThrow(/boom.*--no-stage2/)
+  })
+
+  it('checks a very large text with the vendor rules only', async () => {
+    const broken = {
+      meta: {} as never,
+      scorer: { scoreRaw: async (): Promise<Float32Array> => Promise.reject(new Error('boom')) },
+    }
+    const engine = createEngine({ salt: SALT, stage2: broken })
+    const { findings } = await engine.scanText(source, 'src/app.ts', { rulesOnly: true })
     expect(findings.map((f) => f.ruleId)).toEqual(['github-pat'])
-    expect(errors).toHaveLength(1)
+  })
+
+  it('tells how many values were over the limit per file', async () => {
+    const quiet = {
+      meta: { calibration: { x: [0, 1], y: [0, 1] }, threshold: 0.5, threshold_high: 0.9 } as never,
+      scorer: { scoreRaw: async (_: Float32Array, rows: number): Promise<Float32Array> => new Float32Array(rows) },
+    }
+    const engine = createEngine({ salt: SALT, stage2: quiet })
+    const many = Array.from({ length: MAX_CANDIDATES_PER_FILE + 7 }, (_, i) => `x = "${createHash('sha256').update(String(i)).digest('base64url')}"`)
+    expect((await engine.scanText(many.join('\n'), 'data.ts')).notScored).toBe(7)
+    expect((await engine.scanText(source, 'src/app.ts')).notScored).toBe(0)
   })
 })
 

@@ -42,7 +42,7 @@ CI runs the same and scans every commit for credentials.
 
 ## Rules that are easy to break
 
-*   **No network calls outside `src/net/`.** A test reads the bundles and fails on any other.
+*   **No network calls outside `src/net/guard.ts`.** A test reads the bundles and fails on any other.
 *   **No complete credential in a file, not even a made-up one.** Put test values together from parts;
     [`test/helpers/fakeSecrets.ts`](test/helpers/fakeSecrets.ts) shows how.
 *   **Features are computed in TypeScript only** (`src/core/secrets/features.ts`). Training calls the same

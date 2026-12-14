@@ -37,9 +37,17 @@ export function stepDown(severity: Severity): Severity {
   return 'low'
 }
 
+/** Shorter values are passwords, and four known characters and the length would be half of one. */
+export const SHORT_SECRET = 16
+
 export function maskPreview(token: string): string {
-  if (token.length <= 6) return '•'.repeat(token.length)
+  if (token.length < SHORT_SECRET) return '•'.repeat(8)
   return token.slice(0, 2) + '•'.repeat(token.length - 4) + token.slice(-2)
+}
+
+/** Of `://user:password@` only the password is secret; its length decides what may be shown. */
+export function secretPart(ruleId: string | null, value: string): string {
+  return ruleId === URL_PASSWORD_RULE ? value.slice(value.indexOf(':', 3) + 1, -1) : value
 }
 
 function entropyBucketLabel(bits: number, charset: Charset): string {
@@ -118,6 +126,8 @@ export function scanRules(text: string, opts: ScanOptions): Finding[] {
       )
 
       let severity = contextSeverity
+      // A vendor's format in a test is still worth a warning, and the editor hides what is low.
+      if (severity === 'low' && rule.baseSeverity === 'high' && !signals.includes('known_example_value')) severity = 'medium'
       if (rule.id === URL_PASSWORD_RULE) {
         const password = match[2]
         if (password && isPlaceholderPassword(password) && !signals.includes('known_example_value')) {
@@ -132,7 +142,7 @@ export function scanRules(text: string, opts: ScanOptions): Finding[] {
         severity,
         startOffset: start,
         endOffset: end,
-        maskedPreview: maskPreview(token),
+        maskedPreview: maskPreview(secretPart(rule.id, token)),
         signals,
         source: 'rule',
       })
@@ -150,7 +160,7 @@ export function headline(finding: Finding): string {
 
 /**
  * Stage-1 only: vendor rules plus the entropy gate for everything else. Used
- * when stage-2 is disabled or its model cannot be loaded (ADR-0001 fallback).
+ * when the user switches the model off (ADR-0001).
  */
 export function scan(text: string, opts: ScanOptions): Finding[] {
   const findings = scanRules(text, opts)

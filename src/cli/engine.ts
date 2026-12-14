@@ -1,13 +1,13 @@
 /**
- * Scan engine shared by every CLI command: detection (stage-1, or stage-2
- * when a model is loaded), then suppression in a fixed order — inline
- * `aegis-allow` markers, the allowlist, the baseline (ADR-0009).
+ * Scan engine shared by every CLI command: detection, then suppression in a
+ * fixed order — inline `aegis-allow` markers, the allowlist, the baseline (ADR-0009).
  */
 import { fingerprint, fingerprintRuleId, isFingerprintLine, type Baseline, type BaselineInput } from '../core/baseline'
 import type { FindingSource } from '../core/secrets/pipeline'
-import { SEVERITY_RANK, scan } from '../core/secrets/pipeline'
+import { SEVERITY_RANK } from '../core/secrets/pipeline'
 import type { Severity } from '../core/secrets/rules'
-import { scanWithStage2, type Stage2Model } from '../core/secrets/stage2'
+import { secretPart, SHORT_SECRET } from '../core/secrets/pipeline'
+import { scanRulesOnly, scanWithStage2, type Decider } from '../core/secrets/stage2'
 import { LineIndex, isInlineAllowed } from '../core/suppress'
 
 export type FailOn = Severity | 'never'
@@ -24,6 +24,8 @@ export interface CliFinding {
   maskedPreview: string
   /** ADR-0009 fingerprint under the baseline salt (or the run salt without a baseline). */
   fingerprint: string
+  /** Without a baseline the salt follows from the address of the repository; a short password could be tried out from the fingerprint. */
+  guessable?: true
   source?: FindingSource
   probability?: number
   commit?: string
@@ -38,6 +40,18 @@ export interface Suppressed {
 export interface TextScanResult {
   findings: CliFinding[]
   suppressed: Suppressed
+  /** Candidates over the limit per file, which the model did not see. */
+  notScored: number
+  /** The model could not be used, so only the vendor rules looked at this text. */
+  withoutModel: boolean
+}
+
+/** The model cannot be used. The scan stops: without it, its result would mean something else. */
+export class ModelError extends Error {
+  constructor(reason: string) {
+    super(`the stage-2 model cannot be used: ${reason}. Reinstall Aegis, or add --no-stage2 to decide without the model`)
+    this.name = 'ModelError'
+  }
 }
 
 export interface EngineOptions {
@@ -45,19 +59,23 @@ export interface EngineOptions {
   salt: string
   baseline?: Baseline | null
   allowlist?: Baseline | null
-  stage2?: Stage2Model | null
+  /** What decides about values no vendor rule knows; the entropy gate by default. */
+  stage2?: Decider
+  /** Receives a failure to score a text, which then gets the vendor rules only. Without it the scan stops. */
+  onModelFailure?: (err: Error) => void
   /**
    * The active baseline and allowlist. They are scanned like any file; only
    * their own salt and fingerprint lines are ignored.
    */
   fingerprintFiles?: ReadonlySet<string>
-  onStage2Error?: (err: unknown) => void
 }
 
 export interface ScanTextOptions {
   /** Keep only findings that touch one of these 1-based lines (staged and history scans). */
   lines?: ReadonlySet<number>
   commit?: string
+  /** For very large texts. */
+  rulesOnly?: boolean
   /** Receives raw values for `baseline create|update`; never part of the findings. */
   collect?: BaselineInput[]
 }
@@ -86,19 +104,20 @@ function touches(lines: ReadonlySet<number>, first: number, last: number): boole
 
 export function createEngine(opts: EngineOptions): Engine {
   const salt = opts.baseline?.salt ?? opts.salt
-  let stage2 = opts.stage2 ?? null
+  const decider = opts.stage2 ?? null
 
   return {
     async scanText(text, file, scanOpts = {}): Promise<TextScanResult> {
-      let raw
-      try {
-        raw = await scanWithStage2(text, { filePath: file }, stage2)
-      } catch (err) {
-        // A model failure never loses findings: fall back to stage-1 for the rest of the run.
-        opts.onStage2Error?.(err)
-        stage2 = null
-        raw = scan(text, { filePath: file })
-      }
+      let notScored = 0
+      let withoutModel = !scanOpts.rulesOnly && decider === 'rules'
+      const raw = await scanWithStage2(text, { filePath: file }, scanOpts.rulesOnly ? 'rules' : decider, (n) => (notScored = n)).catch(
+        (err: unknown) => {
+          if (!opts.onModelFailure) throw new ModelError(`scoring ${file} failed (${(err as Error).message})`)
+          opts.onModelFailure(err as Error)
+          withoutModel = true
+          return scanRulesOnly(text, { filePath: file })
+        }
+      )
       const index = new LineIndex(text)
       const suppressed: Suppressed = { inline: 0, baseline: 0, allowlist: 0 }
       const findings: CliFinding[] = []
@@ -112,12 +131,12 @@ export function createEngine(opts: EngineOptions): Engine {
           suppressed.inline++
           continue
         }
-        if (opts.allowlist?.has(opts.allowlist.fingerprintOf({ ruleId: f.ruleId, secret }))) {
+        if (opts.allowlist?.covers({ ruleId: f.ruleId, secret })) {
           suppressed.allowlist++
           continue
         }
         scanOpts.collect?.push({ ruleId: f.ruleId, secret, file, line: start.line })
-        if (opts.baseline?.has(opts.baseline.fingerprintOf({ ruleId: f.ruleId, secret }))) {
+        if (opts.baseline?.covers({ ruleId: f.ruleId, secret })) {
           suppressed.baseline++
           continue
         }
@@ -133,12 +152,13 @@ export function createEngine(opts: EngineOptions): Engine {
           maskedPreview: f.maskedPreview,
           fingerprint: fingerprint(salt, fingerprintRuleId(f), secret),
         }
+        if (!opts.baseline && secretPart(f.ruleId, secret).length < SHORT_SECRET) out.guessable = true
         if (f.source) out.source = f.source
         if (f.probability !== undefined) out.probability = f.probability
         if (scanOpts.commit) out.commit = scanOpts.commit
         findings.push(out)
       }
-      return { findings, suppressed }
+      return { findings, suppressed, notScored, withoutModel }
     },
   }
 }

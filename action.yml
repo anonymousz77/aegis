@@ -17,9 +17,12 @@ inputs:
     default: ''
   fail-on:
     description: Fail the job when a finding is at or above this severity (low, medium, high, never).
-    default: high
+    default: medium
   baseline:
     description: Baseline file. Empty uses .aegis-baseline.json when it exists.
+    default: ''
+  max-file-size:
+    description: Files over this many bytes are checked with the vendor rules only. Empty uses the default (1 MiB).
     default: ''
   sarif-file:
     description: Where to write the SARIF report.
@@ -84,6 +87,7 @@ runs:
         AEGIS_SINCE: ${{ inputs.since }}
         AEGIS_FAIL_ON: ${{ inputs.fail-on }}
         AEGIS_BASELINE: ${{ inputs.baseline }}
+        AEGIS_MAX_FILE_SIZE: ${{ inputs.max-file-size }}
         AEGIS_SARIF: ${{ inputs.sarif-file }}
         AEGIS_CLI: ${{ inputs.cli || steps.get.outputs.cli }}
       run: |
@@ -102,6 +106,7 @@ runs:
           *) echo "::error::mode must be 'files' or 'history'"; exit 2 ;;
         esac
         if [ -n "$AEGIS_BASELINE" ]; then args+=(--baseline "$AEGIS_BASELINE"); fi
+        if [ -n "$AEGIS_MAX_FILE_SIZE" ]; then args+=(--max-file-size "$AEGIS_MAX_FILE_SIZE"); fi
         # Split on any whitespace, newlines included (a multi-line input must not drop paths).
         read -r -d '' -a paths <<< "$AEGIS_PATH" || true
         if [ "${#paths[@]}" -eq 0 ]; then paths=(.); fi

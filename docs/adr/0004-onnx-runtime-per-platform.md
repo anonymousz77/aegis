@@ -18,7 +18,7 @@ inference worker could not load in an installed VSIX.
     DirectML/DXC DLLs are removed: Aegis uses the CPU execution provider only, and a spike confirmed
     the binding loads without them (win32-x64 runtime: 32 MB instead of ~211 MB).
 *   `darwin-x64` ships onnxruntime-web's Node-compatible WASM build instead, behind the same
-    `OrtBackend` interface. The same WASM path is the automatic fallback if the native binding fails
+    `Stage2Scorer` interface. The same WASM path is the automatic fallback if the native binding fails
     to load on any platform.
 *   The CLI and the browser demo always use the WASM build (no native install step, one artifact).
 
@@ -34,4 +34,4 @@ inference worker could not load in an installed VSIX.
 ## Consequences
 
 *   Release CI must smoke-test each VSIX on a native runner of its platform.
-*   Embedding throughput on darwin-x64 is reported separately in the benchmarks.
+*   How fast darwin-x64 embeds has not been measured.

@@ -13,7 +13,7 @@ import { reciprocalRankFusion } from '../core/search/rrf'
 import { writeFileAtomic } from '../runtime/fsutil'
 
 /** Bump when the chunker, the document text, the tokens or a file format changes. */
-export const INDEX_VERSION = 2
+export const INDEX_VERSION = 4
 const MANIFEST = 'manifest.json'
 const CANDIDATES = 50
 /**
@@ -195,6 +195,11 @@ export class SearchIndex {
       if (s !== undefined) hit.similarity = s
       return hit
     })
+  }
+
+  /** The nearest chunks by comparing with all of them, for the benchmark. */
+  exactVectors(question: Float32Array, k: number): number {
+    return this.vectors.exact(question, k).length
   }
 
   /** Share of the truly nearest chunks that the graph finds, for the evaluation. */

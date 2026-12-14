@@ -18,8 +18,9 @@ output uses the same fingerprint as `partialFingerprints.aegisSecretHash/v1`.
 
 Without a baseline there is no stored salt. Reports then use one derived from the normalised address
 of `origin`, so a shallow CI checkout and a full clone of the same repository give a secret the same
-fingerprint. That salt is guessable, which gives a targeted attacker no more than a committed
-baseline does: the salt only defeats precomputed tables.
+fingerprint. That salt is guessable. A long random credential cannot be tried out all the same, but a short
+password could be, so JSON and SARIF reports leave out the fingerprint of a value under 16 characters unless a
+baseline supplies its random salt.
 
 ## Alternatives
 
@@ -32,4 +33,6 @@ baseline does: the salt only defeats precomputed tables.
 
 ## Consequences
 
-*   The baseline format is versioned (`version: 1`) and validated with a schema before use.
+*   The baseline format is versioned (`version: 1`) and every field is checked before use.
+*   The rule ID is part of the fingerprint, and a value no rule knows has the ID `generic`. When a later release
+    adds a rule for it, its fingerprint changes. So an entry with `generic` also covers findings of a rule.

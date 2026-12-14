@@ -39,7 +39,7 @@ execFileSync('git', ['init', '-q'], { cwd: workspace })
 fs.mkdirSync(path.join(userData, 'User'), { recursive: true })
 fs.writeFileSync(
   path.join(userData, 'User', 'settings.json'),
-  JSON.stringify({ 'aegis.offlineOnly': false, 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'security.workspace.trust.enabled': false, 'extensions.autoUpdate': false })
+  JSON.stringify({ 'aegis.search.askBeforeDownload': false, 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'security.workspace.trust.enabled': false, 'extensions.autoUpdate': false })
 )
 
 const dirs = [`--user-data-dir=${userData}`, `--extensions-dir=${extensions}`]

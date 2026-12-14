@@ -54,6 +54,7 @@ export function toViewHit(h: FolderHit, showFolder: boolean): ViewHit {
 
 export interface ViewActions {
   openFolder: () => unknown
+  installFromFolder: () => unknown
   /** Shows the editor's page for trusting the folder. */
   trust: () => unknown
   enable: () => unknown
@@ -161,6 +162,8 @@ export class SearchViewProvider implements vscode.WebviewViewProvider {
     switch (action) {
       case 'download':
         return this.controller.download()
+      case 'installFromFolder':
+        return void (await this.actions.installFromFolder())
       case 'retry':
         return this.controller.restart()
       case 'cancel':

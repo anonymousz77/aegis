@@ -113,6 +113,7 @@ mark {
 .notice { max-width: 52ch; padding: var(--gap) var(--edge) 16px; overflow-y: auto; }
 .notice h2 { margin: 0 0 6px; font-size: 1.08em; font-weight: 600; text-wrap: balance; }
 .notice p { margin: 0 0 12px; overflow-wrap: anywhere; text-wrap: pretty; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 0 0 12px; }
 .examples { margin: 0 0 16px; padding: 0; list-style: none; }
 .keys { color: var(--quiet); font-size: 0.92em; line-height: 2; }
 .gap { display: inline-block; width: 12px; }

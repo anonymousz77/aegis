@@ -35,8 +35,11 @@ jobs:
       # Fetches the pinned model through the extension's own verified downloader.
       - run: npm run download-model
 
-      - name: 100,000 chunks (synthetic)
-        run: node --expose-gc out/tools/search-bench.cjs scale --chunks 100000 --out scale.json
+      - name: 100,000 to 200,000 chunks (synthetic)
+        run: |
+          for n in 100000 150000 200000; do
+            node --expose-gc out/tools/search-bench.cjs scale --chunks $n --out scale-$n.json
+          done
 
       - name: Check out a large public repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,5 +61,5 @@ jobs:
         with:
           name: search-benchmarks
           path: |
-            scale.json
+            scale-*.json
             repo-*.json

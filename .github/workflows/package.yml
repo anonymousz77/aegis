@@ -26,6 +26,9 @@ jobs:
       - name: One VSIX per platform
         run: node scripts/package-vsix.mjs --all --out dist
 
+      - name: Search model, for computers without internet access
+        run: node scripts/search-model.mjs dist/aegis-search-model.tgz
+
       - name: CLI package
         run: |
           npm pack --pack-destination ../dist

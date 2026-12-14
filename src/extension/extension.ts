@@ -1,3 +1,4 @@
+import { silenceOrt } from '../runtime/quietOrt'
 import * as path from 'node:path'
 import * as vscode from 'vscode'
 import { ConfigService } from './config'
@@ -5,7 +6,7 @@ import { AegisStatusBar } from './statusBar'
 import { SecretsDiagnosticProvider } from './diagnostics/provider'
 import { SecretsHoverProvider } from './diagnostics/hover'
 import { createLogger } from './log'
-import { downloadModels, modelBaseDir, verifyOfflineMode } from './models'
+import { downloadModels, installModelFromFolder, modelBaseDir, verifyOfflineMode } from './models'
 import { createGuard, type EgressGuard } from '../net'
 import { registerSearch } from './search/register'
 import type { SearchController } from './search/controller'
@@ -17,6 +18,7 @@ import {
   moveToEnv,
   notificationText,
   scanGitHistory,
+  scanSummary,
   scanWorkspace,
   suppress,
   suppressionRootFor,
@@ -36,6 +38,7 @@ export interface AegisApi {
 }
 
 export function activate(context: vscode.ExtensionContext): AegisApi {
+  silenceOrt() // before the first worker starts: workers only get a copy of the environment
   const started = performance.now()
   const log = createLogger()
   const config = new ConfigService()
@@ -47,6 +50,13 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
   const stage2Service = stage2
   context.subscriptions.push(stage2.onDidChangeState((s) => statusBar?.setStage2(s)))
   search = registerSearch(context, { guard, modelBaseDir: baseDir, config, log })
+  const controller = search
+  /** An open search view starts to work as soon as the model is there, however it got there. */
+  const afterInstall = async (installing: Promise<boolean>): Promise<boolean> => {
+    const installed = await installing
+    if (installed && controller.state.kind === 'setup') await controller.open()
+    return installed
+  }
   context.subscriptions.push(
     search.onDidChangeState((s) =>
       statusBar?.setIndexing(s.kind === 'indexing' && s.total > 0 ? Math.floor((100 * s.done) / s.total) : null)
@@ -59,7 +69,7 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
   diagnosticsProvider = new SecretsDiagnosticProvider(
     config,
     () => stage2Service.model(),
-    (err) => log.error('stage-2 scoring failed; used stage-1 for this scan', err),
+    (err) => log.error('stage-2 scoring failed; used the vendor rules only for this scan', err),
     (fsPath, text, finding, index) => suppressions.isSuppressed(fsPath, text, finding, index)
   )
   const provider = diagnosticsProvider
@@ -138,8 +148,7 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
           { location: vscode.ProgressLocation.Notification, title: 'Aegis: scanning workspace', cancellable: true },
           (progress, token) => scanWorkspace(provider, progress, token)
         )
-        const verb = r.cancelled ? 'Stopped after' : 'Scanned'
-        void vscode.window.showInformationMessage(`Aegis: ${verb} ${r.files} files: ${r.findings} findings (see Problems).`)
+        void vscode.window.showInformationMessage(`Aegis: ${scanSummary(r)}`)
       } catch (err) {
         report(err)
       }
@@ -157,6 +166,7 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
         history.clear()
         if (r.cancelled) return void vscode.window.showInformationMessage('Aegis: history scan cancelled.')
         history.appendLine(`${r.findings} findings in ${r.commits} commits (each secret at the oldest commit that added it)`)
+        if (r.notes.length > 0) history.appendLine(`Not everything was checked: ${r.notes.join(', ')}`)
         for (const line of r.lines) history.appendLine(line)
         history.show(true)
       } catch (err) {
@@ -183,7 +193,8 @@ export function activate(context: vscode.ExtensionContext): AegisApi {
       }
     }),
     vscode.commands.registerCommand('aegis.verifyOfflineMode', () => verifyOfflineMode(guard, baseDir)),
-    vscode.commands.registerCommand('aegis.downloadModels', () => downloadModels(guard, baseDir, config, log)),
+    vscode.commands.registerCommand('aegis.downloadModels', () => afterInstall(downloadModels(guard, baseDir, config, log))),
+    vscode.commands.registerCommand('aegis.installModelFromFolder', () => afterInstall(installModelFromFolder(baseDir, log))),
     config.onDidChange(() => {
       stage2Service.refresh()
       // Thresholds or stage-2 toggled: rescan every open document, not only the visible ones.

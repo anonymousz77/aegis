@@ -6,9 +6,8 @@
 import { addSuppressed, emptySuppressed, type CliFinding, type Engine, type Suppressed, type TextScanResult } from './engine'
 import type { FileAdditions } from './gitdiff'
 import { runGit, streamHistory } from './git'
+import { FULL_SCAN_BYTES, fullCoverage, MAX_SCAN_BYTES, type Coverage } from '../core/coverage'
 import { decodeText, isBinaryContent } from '../runtime/fsutil'
-
-const DEFAULT_MAX_FILE_SIZE = 1024 * 1024
 
 export interface HistoryScanResult {
   findings: CliFinding[]
@@ -16,15 +15,15 @@ export interface HistoryScanResult {
   /** Files with at least one added line. */
   files: number
   commits: number
-  /** Additions not scanned because the file is binary or they exceed the size limit. */
-  skipped: number
+  /** Counts additions, not files. */
+  coverage: Coverage
 }
 
 export interface HistoryScanOptions {
   since?: string
   paths?: readonly string[]
   signal?: AbortSignal
-  /** Additions larger than this, and binary ones, are skipped like in every other mode. */
+  /** Larger additions are checked with the vendor rules only, like larger files in every other mode. */
   maxFileSize?: number
   /** Called with the number of commits whose additions have been scanned so far. */
   onProgress?: (commitsScanned: number) => void
@@ -61,38 +60,42 @@ function additionsText(f: FileAdditions): { text: string; lines: number[] } {
 }
 
 export async function scanHistory(engine: Engine, root: string, opts: HistoryScanOptions = {}): Promise<HistoryScanResult> {
-  const maxFileSize = opts.maxFileSize ?? DEFAULT_MAX_FILE_SIZE
+  const full = opts.maxFileSize ?? FULL_SCAN_BYTES
+  const max = Math.max(MAX_SCAN_BYTES, full)
   // git log is newest-first, so the last write per key is the oldest commit.
   const byKey = new Map<string, CliFinding>()
   const suppressed = emptySuppressed()
   const files = new Set<string>()
   const seenCommits = new Set<string>()
-  const keep = (r: TextScanResult, map: (line: number) => number): void => {
+  const keep = (r: Pick<TextScanResult, 'findings' | 'suppressed'>, map: (line: number) => number): void => {
     addSuppressed(suppressed, r.suppressed)
     for (const f of r.findings) {
       byKey.set(`${f.file}\u0000${f.fingerprint}`, { ...f, line: map(f.line), endLine: map(f.endLine) })
     }
   }
 
-  let skipped = 0
+  const coverage = fullCoverage()
   /** Decided on the file itself, like in the other modes: one NUL in an added line proves nothing. */
   const isBinary = async (f: FileAdditions): Promise<boolean> =>
     !f.commit || isBinaryContent(await runGit(root, ['cat-file', 'blob', `${f.commit}:${f.file}`]))
 
   const scanAdditions = async (f: FileAdditions): Promise<void> => {
     const { text, lines } = additionsText(f)
-    if (text.length > maxFileSize || (text.includes('\0') && (await isBinary(f)))) {
-      skipped++
-      return
-    }
-    keep(await engine.scanText(text, f.file, { commit: f.commit }), (n) => lines[n - 1] ?? n)
+    if (text.length > max) return void coverage.tooLarge++
+    if (text.includes('\0') && (await isBinary(f))) return void coverage.binary++
+    const rulesOnly = text.length > full
+    if (rulesOnly) coverage.rulesOnly++
+    const r = await engine.scanText(text, f.file, { commit: f.commit, rulesOnly })
+    coverage.notScored += r.notScored
+    if (r.withoutModel) coverage.withoutModel++
+    keep(r, (n) => lines[n - 1] ?? n)
     // A rotated key changes only the body of a PEM block; the BEGIN line is not
     // part of the diff. Scan the whole version of the file for such blocks.
     if (f.commit && !PEM_BEGIN.test(text) && f.lines.some((l) => isPemBodyLine(l.text))) {
-      const full = decodeText(await runGit(root, ['cat-file', 'blob', `${f.commit}:${f.file}`]), maxFileSize)
-      if (full === null || !PEM_BEGIN.test(full)) return
-      const r = await engine.scanText(full, f.file, { commit: f.commit, lines: new Set(f.lines.map((l) => l.line)) })
-      keep({ findings: r.findings.filter((x) => x.ruleId === 'private-key'), suppressed: emptySuppressed() }, (n) => n)
+      const whole = decodeText(await runGit(root, ['cat-file', 'blob', `${f.commit}:${f.file}`]), max)
+      if (whole === null || !PEM_BEGIN.test(whole)) return
+      const blocks = await engine.scanText(whole, f.file, { commit: f.commit, lines: new Set(f.lines.map((l) => l.line)), rulesOnly: true })
+      keep({ findings: blocks.findings.filter((x) => x.ruleId === 'private-key'), suppressed: emptySuppressed() }, (n) => n)
     }
   }
 
@@ -109,5 +112,5 @@ export async function scanHistory(engine: Engine, root: string, opts: HistorySca
     return chain
   })
   await chain
-  return { findings: [...byKey.values()], suppressed, files: files.size, commits, skipped }
+  return { findings: [...byKey.values()], suppressed, files: files.size, commits, coverage }
 }

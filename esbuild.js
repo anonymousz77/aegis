@@ -22,7 +22,7 @@ const cliVersion = JSON.parse(fs.readFileSync(path.join(__dirname, 'cli', 'packa
 const GRAMMARS = ['typescript', 'tsx', 'javascript', 'python', 'go', 'java', 'rust', 'c-sharp', 'cpp', 'ruby', 'php', 'bash']
 
 /** onnxruntime-web files the CLI needs for WASM inference in Node (ADR-0004). */
-const ORT_WEB_FILES = ['ort.node.min.js', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']
+const ORT_WEB_FILES = ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']
 
 /**
  * Copies what the CLI package ships besides its bundle: the licence, and — only
@@ -30,9 +30,9 @@ const ORT_WEB_FILES = ['ort.node.min.js', 'ort-wasm-simd-threaded.mjs', 'ort-was
  * A build without a model removes stale copies, so the package never carries a
  * model its bundle was not compiled against.
  */
-function stageCliAssets() {
+async function stageCliAssets() {
   const dist = path.join(__dirname, 'cli', 'dist')
-  fs.copyFileSync(path.join(__dirname, 'LICENSE'), path.join(__dirname, 'cli', 'LICENSE'))
+  for (const f of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) fs.copyFileSync(path.join(__dirname, f), path.join(__dirname, 'cli', f))
   for (const sub of ['models', 'ort']) fs.rmSync(path.join(dist, sub), { recursive: true, force: true })
   if (!stage2Sha256()) return
   fs.mkdirSync(path.join(dist, 'models'), { recursive: true })
@@ -42,6 +42,16 @@ function stageCliAssets() {
   const ortDist = path.dirname(require.resolve('onnxruntime-web'))
   fs.mkdirSync(path.join(dist, 'ort'), { recursive: true })
   for (const f of ORT_WEB_FILES) fs.copyFileSync(path.join(ortDist, f), path.join(dist, 'ort', f))
+  // The runtime's entry file loads `onnxruntime-common`, which is not next to an installed CLI: put it inside.
+  await esbuild.build({
+    entryPoints: [path.join(ortDist, 'ort.node.min.js')],
+    outfile: path.join(dist, 'ort', 'ort.node.min.js'),
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: ['node18'],
+    minify: true,
+  })
 }
 
 /** The tree-sitter runtime and the grammars the chunker uses (ADR-0007) go to out/wasm. */
@@ -63,7 +73,7 @@ const sharedOptions = {
   bundle: true,
   platform: 'node',
   format: 'cjs',
-  target: ['node18'], // VS Code 1.85 ships Electron 27 → Node 18.18.x
+  target: ['node18'], // VS Code 1.85 ships Electron 25 → Node 18.15
   sourcemap: true,
   // Native addons ship their own .node binaries — esbuild can't bundle those,
   // so they must stay external and be resolved from node_modules at runtime.
@@ -95,7 +105,7 @@ const bundles = {
     outfile: 'out/webview/search.js',
     platform: 'browser',
     format: 'iife',
-    target: ['chrome118'], // Electron 27
+    target: ['chrome114'], // Electron 25
     sourcemap: false,
     external: [],
     define: {},
@@ -151,7 +161,7 @@ async function main() {
     return
   }
   await Promise.all(configs.map((cfg) => esbuild.build(cfg)))
-  stageCliAssets()
+  await stageCliAssets()
   stageGrammars()
 }
 

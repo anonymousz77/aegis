@@ -4,7 +4,7 @@ import { EgressGuard, type Transport } from './guard'
 import { findModel, manifestUrls, parseManifest, type ModelManifest, type NetManifest } from './manifest'
 
 export { EgressGuard, EgressBlockedError, httpsTransport, createHttpsTransport, type GuardStats, type Transport } from './guard'
-export { downloadFile, ensureModel, verifyModel, IntegrityError, type FileStatus, type DownloadProgress } from './downloader'
+export { downloadFile, ensureModel, installModel, verifyModel, IntegrityError, type FileStatus, type DownloadProgress } from './downloader'
 export { parseManifest, findModel, manifestUrls, type ManifestFile, type ModelManifest, type NetManifest } from './manifest'
 
 export const EMBEDDING_MODEL_ID = 'all-MiniLM-L6-v2-int8'

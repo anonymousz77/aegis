@@ -3,6 +3,7 @@ import * as path from 'node:path'
 import {
   embeddingModel,
   ensureModel,
+  installModel,
   modelDirectory,
   verifyModel,
   type EgressGuard,
@@ -29,8 +30,8 @@ function formatBytes(n: number): string {
 }
 
 /**
- * Downloads the embedding model after explicit consent when `aegis.offlineOnly`
- * is on (the default). Returns true when the model is present and verified.
+ * Downloads the embedding model, after asking unless `aegis.search.askBeforeDownload`
+ * is off. Returns true when the model is present and verified.
  */
 export async function downloadModels(
   guard: EgressGuard,
@@ -47,7 +48,7 @@ export async function downloadModels(
   const pending: ModelManifest = { ...model, files: model.files.filter((f) => !verified.has(f.path)) }
 
   const total = model.files.reduce((s, f) => s + f.size, 0)
-  if (config.get().offlineOnly) {
+  if (config.get().askBeforeDownload) {
     const host = new URL(model.files[0].url).host
     const choice = await vscode.window.showInformationMessage(
       `Aegis semantic search needs a one-time ${formatBytes(total)} model download from ${host}.`,
@@ -92,7 +93,7 @@ export async function downloadModels(
       } catch (err) {
         log.error('model download failed', err)
         if (!ac.signal.aborted) {
-          void vscode.window.showErrorMessage(`Aegis: model download failed — ${err instanceof Error ? err.message : String(err)}`)
+          void offerFolder(err)
         }
         return false
       } finally {
@@ -100,6 +101,37 @@ export async function downloadModels(
       }
     }
   )
+}
+
+const INSTALL_FROM_FOLDER = 'Install from Folder…'
+
+async function offerFolder(err: unknown): Promise<void> {
+  const choice = await vscode.window.showErrorMessage(`Aegis: the model download failed: ${(err as Error).message}`, INSTALL_FROM_FOLDER)
+  if (choice === INSTALL_FROM_FOLDER) await vscode.commands.executeCommand('aegis.installModelFromFolder')
+}
+
+/**
+ * Installs the embedding model from a folder the user picks, for computers that
+ * cannot reach the download. Returns true when the model is present and verified.
+ */
+export async function installModelFromFolder(baseDir: string, log: Logger, model: ModelManifest = embeddingModel()): Promise<boolean> {
+  const picked = await vscode.window.showOpenDialog({
+    canSelectFolders: true,
+    canSelectFiles: false,
+    openLabel: 'Install',
+    title: `Folder with ${model.files.map((f) => path.posix.basename(f.path)).join(', ')}`,
+  })
+  if (!picked?.[0]) return false
+  try {
+    await installModel(model, picked[0].fsPath, modelDirectory(baseDir, model.id))
+  } catch (err) {
+    log.error('model installation failed', err)
+    void vscode.window.showErrorMessage(`Aegis: the model was not installed: ${(err as Error).message}`)
+    return false
+  }
+  log.info(`model ${model.id} installed from a folder and verified`)
+  void vscode.window.showInformationMessage('Aegis: the search model is installed and matches its checksums.')
+  return true
 }
 
 /** "Aegis: Verify Offline Mode": reports the guard counters and model integrity. */

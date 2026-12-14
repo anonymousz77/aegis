@@ -3,10 +3,11 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as vscode from 'vscode'
+import { FULL_SCAN_BYTES, fullCoverage, MAX_SCAN_BYTES } from '../../src/core/coverage'
 import { createMockTextDocument, resetMockConfig, workspace } from '../__mocks__/vscode'
 import { ConfigService } from '../../src/extension/config'
 import { SecretsDiagnosticProvider } from '../../src/extension/diagnostics/provider'
-import { installPreCommitHook, moveToEnv, scanGitHistory, scanWorkspace, suppressionRootFor } from '../../src/extension/workflow'
+import { installPreCommitHook, moveToEnv, scanGitHistory, scanSummary, scanWorkspace, suppressionRootFor } from '../../src/extension/workflow'
 import { FAKE_AWS_KEY } from '../helpers/fakeSecrets'
 
 const KEY = ['sk', '_live_', 'Q'.repeat(24)].join('')
@@ -125,7 +126,7 @@ describe('moveToEnv', () => {
 })
 
 describe('scanWorkspace', () => {
-  it('scans readable text files in batches and reports progress, skipping binaries', async () => {
+  it('scans readable text files in batches and reports progress and what it left out', async () => {
     const files: vscode.Uri[] = []
     for (let i = 0; i < 60; i++) {
       const f = path.join(root, `f${i}.ts`)
@@ -135,11 +136,22 @@ describe('scanWorkspace', () => {
     const bin = path.join(root, 'blob.bin')
     fs.writeFileSync(bin, Buffer.from([0, 1, 2, 3]))
     files.push(vscode.Uri.file(bin))
+    const large = path.join(root, 'bundle.js')
+    fs.writeFileSync(large, `const awsAccessKeyId = "${FAKE_AWS_KEY}"\n`.padEnd(FULL_SCAN_BYTES + 1))
+    files.push(vscode.Uri.file(large))
+    const huge = path.join(root, 'dump.sql')
+    fs.closeSync(fs.openSync(huge, 'w'))
+    fs.truncateSync(huge, MAX_SCAN_BYTES + 1)
+    files.push(vscode.Uri.file(huge))
     workspace.findFiles.mockResolvedValueOnce(files)
     const provider = new SecretsDiagnosticProvider(new ConfigService())
     const report = vi.fn()
     const r = await scanWorkspace(provider, { report }, { isCancellationRequested: false, onCancellationRequested: vi.fn() } as never)
-    expect(r).toEqual({ files: 60, findings: 1, cancelled: false })
+    expect(r).toEqual({ files: 61, findings: 2, cancelled: false, coverage: { ...fullCoverage(), binary: 1, tooLarge: 1, rulesOnly: 1 } })
+    expect(scanSummary(r)).toBe(
+      'Scanned 61 files: 2 findings (see Problems). 1 binary file skipped, 1 file over 16 MB NOT scanned, 1 file over 1 MB checked with the vendor rules only.'
+    )
+    expect(scanSummary({ files: 3, findings: 1, cancelled: true, coverage: fullCoverage() })).toBe('Stopped after 3 files: 1 finding (see Problems).')
     expect(report).toHaveBeenCalledTimes(2)
   })
 
@@ -158,6 +170,19 @@ describe('scanWorkspace', () => {
       expect(provider.findingsFor(doc.uri)[0].startOffset).toBe(doc.getText().indexOf(FAKE_AWS_KEY))
     } finally {
       workspace.textDocuments = []
+    }
+  })
+
+  it('says so when the model did not work', async () => {
+    const file = path.join(root, 'plain.ts')
+    fs.writeFileSync(file, 'const x = 1\n')
+    const token = { isCancellationRequested: false, onCancellationRequested: vi.fn() }
+    const broken = { meta: {}, scorer: { scoreRaw: () => Promise.reject(new Error('out of memory')) } } as never
+    fs.writeFileSync(path.join(root, 'scored.ts'), `const password = "${['Maple', '42', 'river'].join('')}"\n`)
+    for (const [decider, name] of [['rules', 'plain.ts'], [broken, 'scored.ts']] as const) {
+      workspace.findFiles.mockResolvedValueOnce([vscode.Uri.file(path.join(root, name))])
+      const provider = new SecretsDiagnosticProvider(new ConfigService(), async () => decider)
+      expect(scanSummary(await scanWorkspace(provider, { report: vi.fn() }, token as never))).toContain('because the model does NOT work')
     }
   })
 
@@ -199,6 +224,13 @@ describe('git commands', () => {
     expect(r.findings).toBe(1)
     expect(r.lines[0]).toMatch(/cfg\.ts:1:\d+ {2}high/)
     expect(r.lines.join('\n')).not.toContain(FAKE_AWS_KEY)
+
+    // A model that fails in the middle leaves the vendor rules, and a note.
+    const broken = { meta: {}, scorer: { scoreRaw: () => Promise.reject(new Error('out of memory')) } } as never
+    const token = { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: vi.fn() }) } as never
+    const without = await scanGitHistory(root, broken, { report }, token)
+    expect(without.findings).toBe(1)
+    expect(without.notes.join()).toContain('because the model does NOT work')
 
     expect(await installPreCommitHook(root)).toMatch(/Pre-commit hook created/)
     expect(fs.readFileSync(path.join(root, '.git', 'hooks', 'pre-commit'), 'utf8')).toContain('aegis')

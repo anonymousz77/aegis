@@ -77,6 +77,14 @@ export class Baseline {
     return this.index.has(fp)
   }
 
+  /**
+   * Whether this finding was accepted. A release may add a rule for a provider whose
+   * credentials the model found before: an entry made then has no rule ID and still counts.
+   */
+  covers(f: { ruleId: string | null; secret: string }): boolean {
+    return this.has(this.fingerprintOf(f)) || (f.ruleId !== null && this.has(this.fingerprintOf({ ruleId: null, secret: f.secret })))
+  }
+
   /** Fingerprint of a finding under this baseline's salt. */
   fingerprintOf(f: { ruleId: string | null; secret: string }): string {
     return fingerprint(this.salt, fingerprintRuleId(f), f.secret)

@@ -1,20 +1,20 @@
 import * as vscode from 'vscode'
 
 export interface AegisConfig {
-  offlineOnly: boolean
+  askBeforeDownload: boolean
   secretsSeverityThreshold: 'high' | 'medium' | 'low'
   stage2Enabled: boolean
   search: { enabled: boolean; exclude: string[]; maxChunks: number }
 }
 
 const DEFAULTS: AegisConfig = {
-  offlineOnly: true,
+  askBeforeDownload: true,
   secretsSeverityThreshold: 'medium',
   stage2Enabled: true,
   search: {
     enabled: true,
     exclude: ['**/dist', '**/build', '**/out', '**/target', '**/coverage', '**/vendor', '**/.next', '**/.turbo', '**/.aegis'],
-    maxChunks: 200_000,
+    maxChunks: 100_000,
   },
 }
 
@@ -22,13 +22,13 @@ const DEFAULTS: AegisConfig = {
 const globs = (value: unknown): string[] | undefined =>
   Array.isArray(value) ? value.filter((g): g is string => typeof g === 'string') : undefined
 const chunkLimit = (value: unknown): number =>
-  typeof value === 'number' && Number.isFinite(value) ? Math.min(1_000_000, Math.max(1000, Math.floor(value))) : DEFAULTS.search.maxChunks
+  typeof value === 'number' && Number.isFinite(value) ? Math.min(200_000, Math.max(1000, Math.floor(value))) : DEFAULTS.search.maxChunks
 
 export class ConfigService {
   get(): AegisConfig {
     const cfg = vscode.workspace.getConfiguration('aegis')
     return {
-      offlineOnly: cfg.get<boolean>('offlineOnly') ?? DEFAULTS.offlineOnly,
+      askBeforeDownload: cfg.get<boolean>('search.askBeforeDownload') ?? DEFAULTS.askBeforeDownload,
       secretsSeverityThreshold:
         cfg.get<AegisConfig['secretsSeverityThreshold']>('secretsSeverityThreshold') ??
         DEFAULTS.secretsSeverityThreshold,

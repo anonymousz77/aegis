@@ -13,13 +13,18 @@ Fixes go into the latest release.
 
 *   **Your code stays on your machine.** Detection, indexing and search run locally. There is no
     telemetry.
-*   **One download.** The search model comes from one fixed address after you agree, and is used only if
+*   **One download.** The search model comes from fixed addresses on huggingface.co after you agree, and is used only if
     its SHA-256 matches. A guard blocks every other request and counts it: run *Aegis: Verify Offline
-    Mode*. Detection needs no download.
-*   **Findings are masked** in the editor, in the terminal and in SARIF and JSON reports. The baseline file holds
-    salted fingerprints, not values.
-*   **Credentials are blanked before code is indexed** for search. `.env` and key files are never read into
-    the index.
+    Mode*. Detection needs no download. The telemetry that ONNX Runtime brings along is switched off, and a
+    test traces that it stays silent.
+*   **Findings are masked** in the editor, in the terminal and in SARIF and JSON reports: at most the first and
+    last two characters, and nothing of a value under 16. Of a URL with a password, only the password counts. The baseline file holds salted fingerprints, not values.
+*   **What looks like a credential is blanked before code is indexed** for search: every match of a rule, every
+    random-looking value from 20 characters on, and every literal assigned to a name such as `password` (in program
+    code only quoted ones, since the others are expressions; in prose the first word after the name). Assignments are
+    recognised in the usual notations of the supported languages, of settings files, command lines and XML. A short password
+    written in another way can stay in the index, which lies on your disk like the file itself. `.env`, key files and
+    files such as `.npmrc` are never read into the index.
 *   **Folders you have not trusted** in VS Code are scanned for credentials, but nothing in them is run: no
     git command and no search index until you trust the folder.
 
@@ -32,6 +37,8 @@ Aegis run a command, write outside the folder or hang.
     the code is not enough.
 *   **A fingerprint of a weak password can be guessed** by someone who has the baseline file
     ([ADR-0009](docs/adr/0009-baseline-fingerprints.md)).
+*   **A pull request can allow its own secret** with a comment, the baseline or the allowlist. That is visible in
+    the diff. Require an owner's review for `.aegis-baseline.json` and `.aegis/` if that matters to you.
 *   **The command line runs git in the folder you point it at.** It switches off the repository settings that
     start programs, but only use it on repositories you would also run git in.
 

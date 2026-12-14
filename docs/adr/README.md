@@ -1,8 +1,8 @@
 # Architecture Decision Records
 
 Each record states the context, the decision, the alternatives that were weighed (with their
-trade-offs) and the consequences we accept. Records are immutable once accepted; a later decision
-supersedes an earlier one with a new record.
+trade-offs) and the consequences we accept. A decision is not rewritten: a later one supersedes it with
+a new record. Measurements and dated amendments are added to the record they belong to.
 
 | ADR | Title | Status |
 |-----|-------|--------|
@@ -15,8 +15,8 @@ supersedes an earlier one with a new record.
 | [0007](0007-tree-sitter-wasm-chunking.md) | Chunk code with web-tree-sitter (WASM) grammars | Accepted |
 | [0008](0008-egress-guard-and-pinned-downloads.md) | Egress guard and SHA-256-pinned, resumable model downloads | Accepted |
 | [0009](0009-baseline-fingerprints.md) | Baseline and allowlist store salted HMAC fingerprints, never secrets | Accepted |
-| [0010](0010-demo-csp-connect-none.md) | Website demo enforces `connect-src 'none'` | Accepted |
+| [0010](0010-demo-csp-connect-none.md) | Website demo enforces `connect-src 'none'`, and no loads at all once it is ready | Accepted |
 | [0011](0011-release-channels.md) | Platform-specific VSIX + Marketplace, Open VSX, GitHub Releases, npm | Accepted |
 | [0012](0012-dataset-policy.md) | Synthetic secrets are generated at runtime and never committed | Accepted |
-| [0013](0013-embedding-worker-pool.md) | Embeddings in a bounded worker-thread pool with padded batches | Accepted |
+| [0013](0013-embedding-worker-pool.md) | Embeddings in a bounded worker-thread pool | Accepted |
 | [0014](0014-repo-layout.md) | Single repository: extension at root, CLI/site/ml as sub-projects | Accepted |

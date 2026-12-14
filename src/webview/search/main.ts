@@ -168,7 +168,8 @@ function renderNotice(): void {
       `${s.damaged ? 'Its files no longer match their checksums and will be replaced. ' : ''}` +
         `A ${s.megabytes} MB language model from ${s.host}, checked against a fixed SHA-256 hash. ` +
         'After that, indexing and search work offline, and your code stays on this computer.',
-      button(s.damaged ? 'Download Again' : 'Download Model', 'primary', act('download'))
+      button(s.damaged ? 'Download Again' : 'Download Model', 'primary', act('download')),
+      button('Install from Folder', 'link', act('installFromFolder'))
     )
   } else if (s.kind === 'failed') {
     message('Search stopped working', s.reason, button('Try Again', 'primary', act('retry')))

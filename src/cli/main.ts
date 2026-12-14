@@ -24,8 +24,9 @@ import {
   type Baseline,
   type BaselineInput,
 } from '../core/baseline'
+import { describeCoverage, FULL_SCAN_BYTES, fullCoverage, MAX_SCAN_BYTES, type Coverage } from '../core/coverage'
 import type { Stage2Model } from '../core/secrets/stage2'
-import { addSuppressed, createEngine, emptySuppressed, meetsThreshold, type CliFinding, type Engine, type FailOn, type Suppressed } from './engine'
+import { addSuppressed, createEngine, emptySuppressed, meetsThreshold, ModelError, type CliFinding, type Engine, type FailOn, type ScanTextOptions, type Suppressed } from './engine'
 import { GitError, gitCommonDir, hooksDir, isShallow, listFiles, repoRoot, stagedAddedLines, stagedBlob, stagedDeletions, stagedFiles } from './git'
 import { decodeText, nodeRandom, within, writeFileAtomic } from '../runtime/fsutil'
 import { scanHistory } from './history'
@@ -38,7 +39,6 @@ export const VERSION = typeof __AEGIS_CLI_VERSION__ === 'string' ? __AEGIS_CLI_V
 
 export const DEFAULT_BASELINE = '.aegis-baseline.json'
 export const DEFAULT_ALLOWLIST = path.join('.aegis', 'allowlist.json')
-const DEFAULT_MAX_FILE_SIZE = 1024 * 1024
 /** Directories never worth scanning outside a git repository (inside one, .gitignore decides). */
 const SKIP_DIRS = new Set(['.git', '.hg', '.svn', 'node_modules', '.venv', 'venv', '__pycache__', '.tox', '.mypy_cache'])
 
@@ -48,7 +48,7 @@ export interface CliIo {
   stderr(s: string): void
   color: boolean
   env: Record<string, string | undefined>
-  /** Loads the stage-2 model; `null` keeps the run on stage-1 decisions. */
+  /** Loads the stage-2 model; `null` in a build without one, an error when it is damaged. */
   loadStage2?: () => Promise<{ model: Stage2Model; backend: Stage2Status } | null>
 }
 
@@ -95,7 +95,7 @@ export async function main(argv: readonly string[], io: CliIo): Promise<number> 
     // Messages can carry repository-controlled text (paths, git stderr): escape control characters.
     if (err instanceof UsageError || (err as { code?: string }).code?.startsWith('ERR_PARSE_ARGS')) {
       io.stderr(`aegis: ${safeLines((err as Error).message)}\n\n${USAGE}`)
-    } else if (err instanceof BaselineError || err instanceof GitError) {
+    } else if (err instanceof BaselineError || err instanceof GitError || err instanceof ModelError) {
       io.stderr(`aegis: ${safeLines(err.message)}\n`)
     } else {
       io.stderr(`aegis: ${safeLines((err as Error).stack ?? String(err))}\n`)
@@ -130,7 +130,7 @@ async function scanCommand(args: readonly string[], io: CliIo): Promise<number> 
   const failOn = oneOf(values['fail-on'], FAIL_ON, '--fail-on')
   if (values.staged && values.history) throw new UsageError('--staged and --history cannot be combined')
   if (values.since && !values.history) throw new UsageError('--since requires --history')
-  const maxFileSize = values['max-file-size'] === undefined ? DEFAULT_MAX_FILE_SIZE : positiveInt(values['max-file-size'], '--max-file-size')
+  const maxFileSize = values['max-file-size'] === undefined ? FULL_SCAN_BYTES : positiveInt(values['max-file-size'], '--max-file-size')
 
   const started = performance.now()
   const ctx = await openContext(io, positionals)
@@ -145,7 +145,6 @@ async function scanCommand(args: readonly string[], io: CliIo): Promise<number> 
     allowlist,
     fingerprintFiles: ctx.fingerprintFiles,
     stage2: stage2?.model ?? null,
-    onStage2Error: (err) => io.stderr(`aegis: stage-2 scoring failed, continuing with stage-1 decisions: ${safe((err as Error).message)}\n`),
   })
   const verbose = values.verbose ? (s: string): void => io.stderr(`${safe(s)}\n`) : (): void => undefined
 
@@ -180,8 +179,8 @@ async function scanCommand(args: readonly string[], io: CliIo): Promise<number> 
       durationMs: Math.round(performance.now() - started),
       stage2: stage2?.backend ?? 'off',
       suppressed: result.suppressed,
-      skipped: result.skipped,
-      maxFileSize,
+      coverage: result.coverage,
+      limits: { full: maxFileSize, max: readLimit(maxFileSize) },
       ...(result.commits !== undefined ? { commits: result.commits } : {}),
     },
   }
@@ -222,8 +221,7 @@ interface ScanTotals {
   findings: CliFinding[]
   suppressed: Suppressed
   files: number
-  /** Binary and oversized files. */
-  skipped: number
+  coverage: Coverage
   commits?: number
 }
 
@@ -263,8 +261,9 @@ function loadFingerprintFile(full: string, given?: string): Baseline | null {
   let json: unknown
   try {
     json = JSON.parse(fs.readFileSync(full, 'utf8'))
-  } catch (err) {
-    throw new BaselineError(`${file} is not valid JSON (${(err as Error).message})`)
+  } catch {
+    // The parser's message quotes the file, which may be a link to anything.
+    throw new BaselineError(`${file} is not valid JSON`)
   }
   try {
     return parseBaseline(json)
@@ -294,9 +293,44 @@ async function workingTreeFiles(ctx: ScanContext): Promise<string[]> {
   return out
 }
 
+/** `--max-file-size` raises both limits, so that a user can have everything scanned. */
+const readLimit = (maxFileSize: number): number => Math.max(MAX_SCAN_BYTES, maxFileSize)
+
+/** Scans the content of one file and adds the result to `totals`. */
+async function scanInto(
+  totals: ScanTotals,
+  engine: Engine,
+  bytes: Buffer,
+  file: string,
+  maxFileSize: number,
+  verbose: (s: string) => void,
+  opts: ScanTextOptions
+): Promise<void> {
+  const { coverage } = totals
+  const text = decodeText(bytes, readLimit(maxFileSize))
+  if (text === null) {
+    const binary = bytes.length <= readLimit(maxFileSize)
+    coverage[binary ? 'binary' : 'tooLarge']++
+    verbose(binary ? `skipped ${file}: binary` : `NOT scanned ${file}: ${bytes.length} bytes`)
+    return
+  }
+  totals.files++
+  const rulesOnly = bytes.length > maxFileSize
+  if (rulesOnly) {
+    coverage.rulesOnly++
+    verbose(`checked ${file} with the vendor rules only: ${bytes.length} bytes`)
+  }
+  const r = await engine.scanText(text, file, { ...opts, rulesOnly })
+  if (r.notScored > 0) verbose(`${file}: ${r.notScored} values over the limit per file not scored`)
+  coverage.notScored += r.notScored
+  if (r.withoutModel) coverage.withoutModel++
+  totals.findings.push(...r.findings)
+  addSuppressed(totals.suppressed, r.suppressed)
+}
+
 async function scanFiles(ctx: ScanContext, engine: Engine, maxFileSize: number, verbose: (s: string) => void, collect?: BaselineInput[]): Promise<ScanTotals> {
   const files = await workingTreeFiles(ctx)
-  const totals: ScanTotals = { findings: [], suppressed: emptySuppressed(), files: 0, skipped: 0 }
+  const totals: ScanTotals = { findings: [], suppressed: emptySuppressed(), files: 0, coverage: fullCoverage() }
   for (const file of files) {
     const full = path.join(ctx.root, file)
     let st: fs.Stats
@@ -305,23 +339,13 @@ async function scanFiles(ctx: ScanContext, engine: Engine, maxFileSize: number, 
     } catch {
       continue // listed by git but deleted in the working tree
     }
-    if (!st.isFile() || st.size > maxFileSize) {
-      if (st.isFile()) {
-        totals.skipped++
-        verbose(`skipped ${file}: ${st.size} bytes > --max-file-size`)
-      }
+    if (!st.isFile()) continue
+    if (st.size > readLimit(maxFileSize)) {
+      totals.coverage.tooLarge++
+      verbose(`NOT scanned ${file}: ${st.size} bytes`)
       continue
     }
-    const text = decodeText(fs.readFileSync(full), maxFileSize)
-    if (text === null) {
-      totals.skipped++
-      verbose(`skipped ${file}: binary`)
-      continue
-    }
-    totals.files++
-    const r = await engine.scanText(text, file, { collect })
-    totals.findings.push(...r.findings)
-    addSuppressed(totals.suppressed, r.suppressed)
+    await scanInto(totals, engine, fs.readFileSync(full), file, maxFileSize, verbose, { collect })
   }
   return totals
 }
@@ -329,21 +353,12 @@ async function scanFiles(ctx: ScanContext, engine: Engine, maxFileSize: number, 
 async function scanStaged(ctx: ScanContext, engine: Engine, maxFileSize: number, verbose: (s: string) => void): Promise<ScanTotals> {
   const files = (await stagedFiles(ctx.root)).filter((f) => inScope(ctx, f))
   const added = await stagedAddedLines(ctx.root)
-  const totals: ScanTotals = { findings: [], suppressed: emptySuppressed(), files: 0, skipped: 0 }
+  const totals: ScanTotals = { findings: [], suppressed: emptySuppressed(), files: 0, coverage: fullCoverage() }
   for (const file of files) {
     const lines = added.get(file)
     if (lines && lines.size === 0) continue // only removals
-    const text = decodeText(await stagedBlob(ctx.root, file), maxFileSize)
-    if (text === null) {
-      totals.skipped++
-      verbose(`skipped ${file}: binary or larger than --max-file-size`)
-      continue
-    }
-    totals.files++
     // A staged file the diff did not describe is scanned in full: fail closed.
-    const r = await engine.scanText(text, file, lines ? { lines } : {})
-    totals.findings.push(...r.findings)
-    addSuppressed(totals.suppressed, r.suppressed)
+    await scanInto(totals, engine, await stagedBlob(ctx.root, file), file, maxFileSize, verbose, lines ? { lines } : {})
   }
   return totals
 }
@@ -373,7 +388,7 @@ async function baselineCommand(args: readonly string[], io: CliIo): Promise<numb
     throw new UsageError(`${path.relative(io.cwd, file)} already exists; use "aegis baseline update" to refresh it`)
   }
   const allowlist = loadAllowlist(ctx, values.allowlist)
-  const maxFileSize = values['max-file-size'] === undefined ? DEFAULT_MAX_FILE_SIZE : positiveInt(values['max-file-size'], '--max-file-size')
+  const maxFileSize = values['max-file-size'] === undefined ? FULL_SCAN_BYTES : positiveInt(values['max-file-size'], '--max-file-size')
   // The same detector as `scan`: otherwise the baseline would accept other findings than the scan reports.
   const stage2 = values['no-stage2'] || !io.loadStage2 ? null : await io.loadStage2()
   const salt = existing?.salt ?? newSalt(nodeRandom)
@@ -383,7 +398,7 @@ async function baselineCommand(args: readonly string[], io: CliIo): Promise<numb
   // Findings of paths that were not scanned stay accepted.
   const baseline = withFindings(buildBaseline(collected, { salt }), (existing?.findings ?? []).filter((f) => !inScope(ctx, f.file)))
   writeFileAtomic(file, serializeBaseline(baseline), 0o644, [ctx.root])
-  io.stdout(`${action === 'create' ? 'Created' : 'Updated'} ${safe(path.relative(io.cwd, file))}: ${baseline.findings.length} findings from ${totals.files} files\n`)
+  io.stdout(`${action === 'create' ? 'Created' : 'Updated'} ${safe(path.relative(io.cwd, file))}: ${baseline.findings.length} findings from ${[`${totals.files} files`, ...describeCoverage(totals.coverage, { full: maxFileSize, max: readLimit(maxFileSize) })].join(', ')}\n`)
   return 0
 }
 
@@ -391,7 +406,7 @@ async function baselineCommand(args: readonly string[], io: CliIo): Promise<numb
 
 async function hookCommand(args: readonly string[], io: CliIo): Promise<number> {
   const [action, ...rest] = args
-  const { values } = parseArgs({ args: rest, strict: true, options: { 'fail-on': { type: 'string', default: 'high' } } })
+  const { values } = parseArgs({ args: rest, strict: true, options: { 'fail-on': { type: 'string', default: 'medium' } } })
   const root = await repoRoot(io.cwd)
   if (!root) throw new UsageError('hook needs a git repository')
   const dir = await hooksDir(root)

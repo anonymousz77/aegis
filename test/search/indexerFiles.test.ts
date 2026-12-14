@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { chunkText, type Chunk, type SyntaxNode } from '../../src/core/search/chunk'
 import { Indexer, SAVE_AFTER_MS, workspaceFiles } from '../../src/search/indexer'
 import type { CodeParser } from '../../src/search/parser'
+import { PoisonedTextError } from '../../src/search/pool'
 import { withPreviews } from '../../src/search/previews'
 import { SearchIndex } from '../../src/search/searchIndex'
 import { FAKE_GITHUB_PAT } from '../helpers/fakeSecrets'
@@ -213,6 +214,19 @@ describe('what reaches the index', () => {
 describe('a full index', () => {
   beforeEach(outsideAnyRepository)
 
+  it('holds the files that were changed last', async () => {
+    const days: Record<string, number> = { 'a.txt': 3, 'b.txt': 1, 'c.txt': 2, 'd.txt': 2 }
+    for (const [f, day] of Object.entries(days)) {
+      write(f, `the file ${f} has some words in it\n`)
+      fs.utimesSync(path.join(root, f), day * 86_400, day * 86_400)
+    }
+    const { index } = SearchIndex.open(path.join(root, '.index'), 'm', 2)
+    const embed = async (texts: readonly string[]): Promise<Float32Array[]> => texts.map((): Float32Array => Float32Array.from([1, 0]))
+    const indexer = new Indexer({ root, index, parser: plainParser, embed, include: (f): boolean => !f.startsWith('.index/'), maxChunks: 2 })
+    expect(await indexer.build()).toMatchObject({ files: 2, skipped: 2, limited: true })
+    expect(index.filePaths()).toEqual(['a.txt', 'c.txt'])
+  }, 30_000)
+
   it('keeps a file that is edited while the index is at its limit', async () => {
     for (let i = 0; i < 4; i++) write(`f${i}.txt`, `file number ${i} has some words in it\n`)
     const { index } = SearchIndex.open(path.join(root, '.index'), 'm', 2)
@@ -261,6 +275,79 @@ describe('a full index', () => {
   }, 30_000)
 })
 
+describe('a file that brings the workers down', () => {
+  it('is left out and named, and the others are indexed', async () => {
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    for (const name of ['a', 'bad', 'c']) write(`${name}.txt`, `the ${name} file has enough words to be indexed\n`)
+    const { index } = SearchIndex.open(path.join(root, '.index'), 'm', 2)
+    const embed = async (texts: readonly string[]): Promise<Float32Array[]> => {
+      if (texts.some((t) => t.includes('bad'))) throw new PoisonedTextError('embedding failed twice: exit code 1')
+      return texts.map((): Float32Array => Float32Array.from([1, 0]))
+    }
+    const warnings: string[] = []
+    const include = (f: string): boolean => !f.startsWith('.index/')
+    const indexer = new Indexer({ root, index, parser: plainParser, embed, include, onWarning: (m): void => void warnings.push(m) })
+    expect(await indexer.build()).toMatchObject({ chunks: 2, updated: 2, skipped: 1 })
+    expect(await indexer.build()).toMatchObject({ chunks: 2, updated: 0, skipped: 0 }) // not tried again
+    expect(warnings.filter((w) => w.includes('bad.txt'))).toHaveLength(1)
+  })
+
+  it('blames no file when the runtime is broken: all are tried again later', async () => {
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    for (const name of ['a', 'b']) write(`${name}.txt`, `the ${name} file has enough words to be indexed\n`)
+    const { index } = SearchIndex.open(path.join(root, '.index'), 'm', 2)
+    let broken = true
+    const embed = async (texts: readonly string[]): Promise<Float32Array[]> => {
+      if (broken) throw new PoisonedTextError('embedding failed twice: exit code 1')
+      return texts.map((): Float32Array => Float32Array.from([1, 0]))
+    }
+    const include = (f: string): boolean => !f.startsWith('.index/')
+    const indexer = new Indexer({ root, index, parser: plainParser, embed, include })
+    await expect(indexer.build()).rejects.toThrow('embedding failed')
+    broken = false
+    expect(await indexer.build()).toMatchObject({ chunks: 2, updated: 2 })
+  })
+
+  it('goes on when the index cannot be saved half-way', async () => {
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    for (const name of ['a', 'b']) write(`${name}.txt`, `the ${name} file has enough words to be indexed\n`)
+    const { index } = SearchIndex.open(path.join(root, '.index'), 'm', 2)
+    const save = index.save.bind(index)
+    let calls = 0
+    index.save = (): void => {
+      if (++calls === 1) throw new Error('EPERM: locked')
+      save()
+    }
+    const warnings: string[] = []
+    const embed = async (texts: readonly string[]): Promise<Float32Array[]> => texts.map((): Float32Array => Float32Array.from([1, 0]))
+    const include = (f: string): boolean => !f.startsWith('.index/')
+    const indexer = new Indexer({ root, index, parser: plainParser, embed, include, saveStepMs: 0, onWarning: (m): void => void warnings.push(m) })
+    expect(await indexer.build()).toMatchObject({ updated: 2 })
+    expect(warnings.join()).toContain('EPERM')
+    expect(index.needsSave).toBe(false)
+  })
+})
+
+describe('an index at its limit', () => {
+  it('gives up the oldest files for the one that was just changed', async () => {
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    for (let i = 0; i < 6; i++) {
+      write(`f${i}.txt`, `item ${i} of a list with enough words to be indexed\n`)
+      fs.utimesSync(path.join(root, `f${i}.txt`), 1000 + i, 1000 + i)
+    }
+    const { index } = SearchIndex.open(path.join(root, '.index'), 'm', 2)
+    const embed = async (texts: readonly string[]): Promise<Float32Array[]> => texts.map((): Float32Array => Float32Array.from([1, 0]))
+    const include = (f: string): boolean => !f.startsWith('.index/')
+    const options = { root, index, parser: plainParser, embed, include }
+    await new Indexer(options).build()
+    expect(index.chunkCount).toBe(6)
+    // The limit is lower now, and the oldest file is the one somebody works on.
+    write('f0.txt', 'item zero was edited and still has enough words to be indexed\n')
+    expect(await new Indexer({ ...options, maxChunks: 3 }).update(['f0.txt'])).toMatchObject({ updated: 1, limited: true })
+    expect(index.filePaths().sort()).toEqual(['f0.txt', 'f4.txt', 'f5.txt'])
+  }, 30_000)
+})
+
 describe('embedding and storing side by side', () => {
   /** 600 one-chunk files: two full rounds of 256 and a rest. Each vector encodes the number in its text. */
   const many = (maxChunks?: number): { index: SearchIndex; indexer: Indexer; storedAtRequest: number[] } => {
@@ -286,6 +373,29 @@ describe('embedding and storing side by side', () => {
     for (const i of [0, 255, 256, 511, 512, 599]) {
       const v = Float32Array.from([Math.cos(i / 600), Math.sin(i / 600)])
       expect(index.search('', v, 1, 'vector')[0].file).toBe(`f${i}.txt`)
+    }
+  }, 60_000)
+
+  it('saves a long first build in steps, so a crash does not cost all of it', async () => {
+    const { index, indexer } = many()
+    vi.useFakeTimers({ toFake: ['performance'] })
+    try {
+      const saved: number[] = []
+      const save = index.save.bind(index)
+      vi.spyOn(index, 'save').mockImplementation(() => {
+        saved.push(index.chunkCount)
+        save()
+      })
+      const setFile = index.setFile.bind(index)
+      vi.spyOn(index, 'setFile').mockImplementation((...args) => {
+        vi.advanceTimersByTime(1000) // each file takes a second
+        setFile(...args)
+      })
+      await indexer.build()
+      expect(saved).toEqual([256, 512, 600])
+      expect(SearchIndex.open(path.join(root, '.index'), 'm', 2).index.chunkCount).toBe(600)
+    } finally {
+      vi.useRealTimers()
     }
   }, 60_000)
 

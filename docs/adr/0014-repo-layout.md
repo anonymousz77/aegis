@@ -12,12 +12,14 @@ from external places and must not change.
 ## Decision
 
 *   Extension manifest stays at the repository root (`package.json`), sources in `src/` split into
-    `core/` (portable), `extension/`, `net/`, `workers/`, `cli/`, `ml/` (Node feature CLI).
+    `core/` (portable), `extension/`, `webview/`, `net/`, `runtime/`, `search/`, `workers/`, `cli/`, `ml/` (Node
+    feature CLI) and `tools/` (benchmarks).
 *   `cli/package.json` is the published npm package; its `dist/` is produced by esbuild from
     `src/cli`, bundling `core` and onnxruntime-web, so it has zero runtime dependencies.
 *   `site/` is an independent Astro project that imports `src/core` through a path alias.
 *   `ml/` is a uv-managed Python project.
-*   `action.yml` at the root makes the repo usable as `anonymousz77/aegis@v1`.
+*   `action.yml` at the root makes the repo usable as `anonymousz77/aegis@v1.0.0`. There is no moving
+    `v1` tag: pinning the action pins the scanner.
 
 ## Alternatives
 
@@ -29,4 +31,4 @@ from external places and must not change.
 
 ## Consequences
 
-*   ESLint `no-restricted-imports` enforces the boundaries listed in DESIGN.md.
+*   ESLint enforces two boundaries, the network and `src/core`; DESIGN.md lists them all.

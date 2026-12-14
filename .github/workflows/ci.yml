@@ -68,6 +68,24 @@ jobs:
       - name: Build
         run: npm run build
 
+      # The real library, its system calls traced, without a network and without the variables
+      # that make ONNX Runtime keep quiet on a CI machine. The control run has telemetry on.
+      - name: The native ONNX Runtime opens no connection
+        run: |
+          command -v strace >/dev/null || sudo apt-get install -y strace >/dev/null
+          traced() {
+            sudo unshare --net env -u CI -u GITHUB_ACTIONS HOME="$RUNNER_TEMP/home" \
+              strace -f -e trace=connect,sendto,sendmsg,sendmmsg -o "$1" "$(command -v node)" test/egress/native.cjs "${@:2}"
+            sudo chown "$(id -u)" "$1"
+          }
+          mkdir -p "$RUNNER_TEMP/home"
+          traced "$RUNNER_TEMP/control.txt" --control
+          traced "$RUNNER_TEMP/aegis.txt"
+          echo "control: $(grep -c 'AF_INET' "$RUNNER_TEMP/control.txt") attempts"; grep 'AF_INET' "$RUNNER_TEMP/control.txt" | head -5 || true
+          echo "Aegis:   $(grep -c 'AF_INET' "$RUNNER_TEMP/aegis.txt") attempts"
+          grep -q 'AF_INET' "$RUNNER_TEMP/control.txt" || { echo "::error::the control run shows nothing, so this check proves nothing"; exit 1; }
+          if grep 'AF_INET' "$RUNNER_TEMP/aegis.txt"; then echo "::error::the native runtime tried to reach the network"; exit 1; fi
+
       - name: Search view in Chromium (keyboard, themes, contrast, CSP)
         run: |
           npx playwright install --with-deps --only-shell chromium
@@ -81,6 +99,10 @@ jobs:
           cd ..
           aegis --version
           aegis scan --fail-on never -- src
+          # Outside this repository, where nothing of node_modules can stand in for a file the package lacks.
+          d="$(mktemp -d)" && cp cli/aegis-secretscan-*.tgz "$d" && cd "$d" && npm install --silent --prefix "$d/app" ./aegis-secretscan-*.tgz
+          git init -q && echo 'x = 1' > a.py && node app/node_modules/aegis-secretscan/dist/aegis.cjs scan a.py | tee out.txt
+          grep -q 'stage-2 wasm' out.txt
 
       - name: Set up Node.js 18 (oldest supported by the CLI)
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

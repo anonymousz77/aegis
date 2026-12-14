@@ -2,12 +2,14 @@
  * Stage-2 for the CLI: onnxruntime-web (WASM) shipped next to the bundle in
  * `dist/ort/`, the model in `dist/models/` (ADR-0004: the CLI never needs a
  * native binary). The model must match the SHA-256 compiled into the bundle
- * (ADR-0008); a bundle built without a model stays on stage-1 decisions.
+ * (ADR-0008). A bundle built without a model uses the entropy gate; one whose
+ * model is damaged stops the scan instead of quietly deciding in another way.
  */
 import * as path from 'node:path'
 import { createRequire } from 'node:module'
 import { loadStage2, type OrtModule } from '../runtime/stage2Loader'
 import type { Stage2Model } from '../core/secrets/stage2'
+import { ModelError } from './engine'
 import type { Stage2Status } from './report'
 
 /** SHA-256 of models/stage2.onnx, compiled in by esbuild; absent in unit tests. */
@@ -29,9 +31,8 @@ export function ortFromDir(dir: string): OrtModule {
 
 export async function loadCliStage2(
   dir: string,
-  warn: (msg: string) => void
+  expected = bundledModelSha256()
 ): Promise<{ model: Stage2Model; backend: Stage2Status } | null> {
-  const expected = bundledModelSha256()
   if (!expected) return null
   try {
     const model = await loadStage2({
@@ -42,7 +43,6 @@ export async function loadCliStage2(
     })
     return { model, backend: model.backend }
   } catch (err) {
-    warn(`aegis: stage-2 model unavailable, using stage-1 decisions: ${(err as Error).message}\n`)
-    return null
+    throw new ModelError((err as Error).message)
   }
 }

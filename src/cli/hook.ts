@@ -18,12 +18,12 @@ export const END = '# <<< aegis pre-commit <<<'
 export type InstallResult = 'created' | 'chained' | 'updated'
 export type UninstallResult = 'removed' | 'deleted' | 'absent'
 
+/** Only the `aegis` of the PATH: a file in the repository can come with any branch, and would run on commit. */
 function block(failOn: FailOn): string {
   return [
     BEGIN,
     '# Installed by `aegis hook install`; remove with `aegis hook uninstall`.',
     'if command -v aegis >/dev/null 2>&1; then aegis_cli=aegis',
-    'elif [ -x ./node_modules/.bin/aegis ]; then aegis_cli=./node_modules/.bin/aegis',
     `else aegis_cli=; echo "aegis: CLI not found (${CLI_INSTALL}); skipping the secret scan" >&2`,
     'fi',
     `if [ -n "$aegis_cli" ]; then "$aegis_cli" scan --staged --fail-on ${failOn} || exit $?; fi`,

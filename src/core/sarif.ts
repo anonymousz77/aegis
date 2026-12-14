@@ -31,8 +31,8 @@ export interface SarifResultInput {
   vendor: string
   severity: Severity
   maskedPreview: string
-  /** HMAC fingerprint (ADR-0009). */
-  fingerprint: string
+  /** HMAC fingerprint (ADR-0009); missing where a short password could be guessed from it. */
+  fingerprint?: string
   source?: FindingSource
   probability?: number
   /** Commit that introduced the line (history scans). */
@@ -60,7 +60,7 @@ export interface SarifResult {
       region: { startLine: number; startColumn: number; endLine: number; endColumn: number }
     }
   }[]
-  partialFingerprints: Record<string, string>
+  partialFingerprints?: Record<string, string>
   properties: Record<string, unknown>
 }
 
@@ -70,6 +70,7 @@ export interface SarifLog {
   runs: {
     tool: { driver: { name: string; semanticVersion: string; informationUri: string; rules: SarifRule[] } }
     columnKind: 'utf16CodeUnits'
+    invocations: { executionSuccessful: true; toolExecutionNotifications: { level: Level; message: { text: string } }[] }[]
     results: SarifResult[]
   }[]
 }
@@ -103,7 +104,8 @@ function rules(): SarifRule[] {
   return out
 }
 
-export function toSarif(results: readonly SarifResultInput[], opts: { toolVersion: string }): SarifLog {
+/** `notes` say what the scan did not look at. */
+export function toSarif(results: readonly SarifResultInput[], opts: { toolVersion: string; notes?: readonly string[] }): SarifLog {
   const ruleList = rules()
   const index = new Map(ruleList.map((r, i) => [r.id, i]))
   /** The rule of a finding. GitHub takes the severity of an alert from the rule, so one that differs gets its own. */
@@ -133,6 +135,9 @@ export function toSarif(results: readonly SarifResultInput[], opts: { toolVersio
           driver: { name: 'Aegis', semanticVersion: opts.toolVersion, informationUri: INFORMATION_URI, rules: ruleList },
         },
         columnKind: 'utf16CodeUnits',
+        invocations: [
+          { executionSuccessful: true, toolExecutionNotifications: (opts.notes ?? []).map((text) => ({ level: 'note', message: { text } })) },
+        ],
         results: results.map((r) => {
           const ruleId = ruleFor(r.ruleId !== null && index.has(r.ruleId) ? r.ruleId : GENERIC_RULE_ID, r.severity)
           const properties: Record<string, unknown> = { severity: r.severity }
@@ -152,7 +157,7 @@ export function toSarif(results: readonly SarifResultInput[], opts: { toolVersio
                 },
               },
             ],
-            partialFingerprints: { [FINGERPRINT_KEY]: r.fingerprint },
+            ...(r.fingerprint === undefined ? {} : { partialFingerprints: { [FINGERPRINT_KEY]: r.fingerprint } }),
             properties,
           }
         }),

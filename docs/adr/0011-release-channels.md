@@ -14,7 +14,7 @@ separate and may be missing.
 *   Tag `vX.Y.Z` → `release.yml`: build 5 VSIXes + CLI tarball + CycloneDX SBOM + `SHA256SUMS`;
     smoke-test each VSIX on its native runner; create a GitHub Release; then independent publish jobs:
     Marketplace (`vsce publish --packagePath`, `VSCE_PAT`), Open VSX (`ovsx publish --packagePath`,
-    `OVSX_PAT`), npm (`npm publish --provenance --access public` from `cli/`). Each job checks for its
+    `OVSX_PAT`), npm (`npm publish --provenance --access public` of the release's CLI file). Each job checks for its
     secret and is skipped with a notice when absent.
 *   npm package name: `aegis-secretscan` (binary `aegis`); `aegis`, `aegis-cli`, `aegis-scan` are
     taken on npm (checked 2026-12-11).
