@@ -119,7 +119,7 @@ def ambiguous_negatives(df: pd.DataFrame, names: list[str]) -> np.ndarray:
 
 # Weight of a training secret that nothing on its line or the lines beside it calls a credential and
 # that has the shape of a hash or UUID. 1 = like every other example.
-BARE_HASH_WEIGHT = float(os.environ.get("AEGIS_BARE_HASH_WEIGHT", "1"))
+BARE_HASH_WEIGHT = float(os.environ.get("AEGIS_BARE_HASH_WEIGHT", "0.25"))
 
 
 def bare_hash_positives(df: pd.DataFrame, names: list[str]) -> np.ndarray:
