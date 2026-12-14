@@ -33,6 +33,6 @@ baseline supplies its random salt.
 
 ## Consequences
 
-*   The baseline format is versioned (`version: 1`) and validated with a schema before use.
+*   The baseline format is versioned (`version: 1`) and every field is checked before use.
 *   The rule ID is part of the fingerprint, and a value no rule knows has the ID `generic`. When a later release
     adds a rule for it, its fingerprint changes. So an entry with `generic` also covers findings of a rule.

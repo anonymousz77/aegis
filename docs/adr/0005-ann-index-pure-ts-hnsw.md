@@ -26,17 +26,17 @@ recall@10 ≥ 0.95 against exact brute force on 20k random vectors.
 | hnswlib-node | Mature, fast C++ | Native addon per platform + Electron ABI; no WASM build for the browser demo |
 | usearch / faiss-node | Very fast, quantisation | Native per platform; faiss-node has no darwin-arm64 prebuilds for every Electron |
 | sqlite-vec / LanceDB | Persistence + filtering | Native binaries; LanceDB adds ~100 MB; overkill for one workspace |
-| **Pure-TS HNSW (chosen)** | Zero native deps; same code in extension, CLI, tests, browser; full control of persistence | We own correctness (mitigated by the recall gate and property tests); slower inserts than C++ |
+| **Pure-TS HNSW (chosen)** | Zero native deps; runs in any worker; full control of persistence | We own correctness (mitigated by the recall gate and property tests); slower inserts than C++ |
 
 ## Consequences
 
 *   Inserting took 2.3 ms per chunk at 100k chunks, more than half of what three workers need to embed
     one. efConstruction was lowered from 200, and a full node now drops a quarter of its links at once
-    instead of one per insert; later runs measured 0.8 to 1.0 ms, on other processors
+    instead of one per insert; later runs measured 0.8 to 1.3 ms, on other processors
     (`docs/results/perf`).
     Inserting and embedding run side by side (ADR-0013). The retrieval evaluation records recall@10
     against exact search on real embeddings: 0.973 to 0.999 (`docs/results/search`).
-*   If indexes exceed ~500k chunks, revisit with int8 quantisation or a native backend behind the same
-    `VectorIndex` interface.
+*   If indexes exceed ~500k chunks, revisit with int8 quantisation or a native backend behind the methods
+    of `Hnsw` that `SearchIndex` uses.
 *   The default limit is 100k chunks. Both budgets hold there. At 200k the memory is 767 MB and the p95 of a
     question on random text 290 ms, nearly all of it BM25.

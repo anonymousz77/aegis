@@ -14,6 +14,25 @@ describe('what enters the search index', () => {
     }
   )
 
+  it.each([
+    ['app.ts', 'const password = "abc123"', 'abc123'],
+    ['app.ts', 'const dbPassword: string = "correct horse battery"', 'horse'],
+    ['app.py', "API_TOKEN = 'quartz'", 'quartz'],
+    ['app.json', '{ "password": "quartz" }', 'quartz'],
+    ['app.yaml', 'password: correcthorse', 'correcthorse'],
+    ['app.ini', 'db.password=correct horse', 'horse'],
+  ])('is free of a value the detector would not look at, in %s: %s', (file, text, secret) => {
+    const out = blankSecrets(text, file)
+    expect(out).not.toContain(secret)
+    expect(out).toHaveLength(text.length)
+  })
+
+  it('takes linear time on hostile text', () => {
+    const started = performance.now()
+    for (const part of ['a', 'password', 'password=', 'password: a', 'a.', 'password="\\']) blankSecrets(part.repeat(1_000_000 / part.length), 'a.yaml')
+    expect(performance.now() - started).toBeLessThan(20_000)
+  }, 60_000)
+
   it('keeps code that only handles a credential', () => {
     const code = 'const token = request.headers.authorization\nif (password === confirmation) save(password)\n'
     expect(blankSecrets(code, 'app.ts')).toBe(code)

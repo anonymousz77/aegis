@@ -16,9 +16,9 @@ stage-2 and must decide how much authority it gets.
     secret-like shape, length ≥ 16, shorter ones behind a credential name or when they look like a
     password, outside rule spans; up to 2,000 per file).
 *   Stage-2 scores both. **Generic candidates are reported only if the calibrated probability is ≥ τ.**
-*   **Rule hits are always reported.** Stage-2 attaches its probability and may lower severity by
-    one step only when p < 0.05 *and* a context signal (test path, example identifier, placeholder)
-    agrees.
+*   **Rule hits are always reported.** Stage-2 attaches its probability. The severity comes from
+    the rule and the context (test path, example identifier); p < 0.05 together with such a signal only adds a
+    note for the reader.
 *   **A password inside a URL (`://user:password@`) is the exception.** That rule recognises a place,
     not a format: `postgres://app:app@localhost` matches it as well as a production login. The
     password is a generic candidate, and the finding is reported if the model says so. It stands on
