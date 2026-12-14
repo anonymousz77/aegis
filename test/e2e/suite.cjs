@@ -11,12 +11,12 @@ const vscode = require('vscode')
 const EXTENSION = 'aegis-dev.aegis'
 const ACTIVATION_BUDGET_MS = 200
 
-async function until(what, probe, ms = 60_000) {
+async function until(what, probe, ms = 60_000, state = () => '') {
   const end = Date.now() + ms
   for (;;) {
     const value = await probe()
     if (value) return value
-    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`)
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what} ${state()}`)
     await new Promise((r) => setTimeout(r, 200))
   }
 }
@@ -67,7 +67,7 @@ exports.run = async () => {
   // Opening the view indexes the folder; the index holds the code and not the credential.
   await vscode.commands.executeCommand('aegis.semanticSearch')
   const storage = path.join(userData, 'User', 'workspaceStorage')
-  const manifest = await until('the search index', () => find(storage, 'manifest.json'), 120_000)
+  const manifest = await until('the search index', () => find(storage, 'manifest.json'), 120_000, () => JSON.stringify(api.search.state))
   const index = JSON.parse(fs.readFileSync(manifest, 'utf8'))
   assert.ok('src/retry.ts' in index.files, `indexed: ${Object.keys(index.files).join(', ')}`)
   assert.ok(index.files['src/retry.ts'][3].some((row) => row[3] === 'retryWithBackoff'), 'the parser did not find the function')

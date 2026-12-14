@@ -7,6 +7,7 @@ import * as fs from 'node:fs'
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { Tokenizer } from '@huggingface/tokenizers'
 import { EMBEDDING_DIM } from '../search/model'
+import { keepAlive } from '../runtime/keepAlive'
 import type { OrtBackend } from '../runtime/stage2Loader'
 import { loadEmbeddingSession, type EmbeddingSession, type OrtTensorFactory } from './ortSession'
 
@@ -154,7 +155,7 @@ async function main(): Promise<void> {
 }
 
 if (!isMainThread) {
-  main().catch((err) => {
+  keepAlive(main).catch((err) => {
     parentPort?.postMessage({
       type: 'error',
       id: 'startup',
