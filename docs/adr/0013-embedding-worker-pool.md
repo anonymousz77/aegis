@@ -6,7 +6,7 @@
 ## Context
 
 Embedding is the dominant cost of indexing. Running it on the extension host thread would freeze
-VS Code. M1 embedded one string at a time in a single worker.
+VS Code. The first version embedded one string at a time in a single worker.
 
 ## Decision
 

@@ -6,8 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-15
+
+Detection, model and search results are the same as in 1.0.0.
+
 ### Fixed
 
+- `LICENSE` is the official text of the Apache License 2.0. The file in 1.0.0 was not: some sentences differed.
+- `aegis scan --help`, `aegis baseline --help` and `aegis hook --help` print the help instead of an error.
 - Search view: screen readers and voice control now use the same name for a result as the one on screen.
 
 ## [1.0.0] - 2026-12-15

@@ -126,7 +126,7 @@ missed says so.
 
 ### CUJ 6: CI gate with GitHub code scanning
 
-*   **Given** the workflow uses `anonymousz77/aegis@v1.0.0`. The version of the action is also the version of
+*   **Given** the workflow uses `anonymousz77/aegis@v1.0.1`. The version of the action is also the version of
     the scanner.
 *   **When** a pull request adds a secret.
 *   **Then** the action writes SARIF 2.1.0, uploads it with `github/codeql-action/upload-sarif`, the
@@ -437,7 +437,7 @@ request that changes what they measure and on demand.
 | Stage-1 only, 300 to 500 lines | p95 < 25 ms | 0.6 to 1.0 ms | `src/tools/scanBench.ts` |
 | Stage-2 inference | p95 < 1 ms per batch of 64 candidates (native) | 0.5 to 0.6 ms | `src/tools/scanBench.ts` |
 | Indexing throughput | ≤ 5 min per 10k files on a machine with 4 threads (three embedding workers and the index) | **Missed: 8 to 12 min**, depending on the processor (see below) | `src/tools/searchBench.ts repo` on a pinned OSS repo |
-| Query latency (warm, 100k chunks) | p95 < 150 ms | 129 ms | `src/tools/searchBench.ts scale` |
+| Both searches (warm, 100k random chunks, without embedding the question) | p95 < 150 ms | 107 to 129 ms | `src/tools/searchBench.ts scale` |
 | Memory of the index | ≤ 500 MB at 100k chunks, about 7,000 files | 417 MB | `src/tools/searchBench.ts scale` (`process.memoryUsage`) |
 | Workspace scan | ≥ 1,000 files/s with stage 1. With stage 2 there is no target | 3,190 to 4,966 files/s, with stage 2 231 to 569 | `src/tools/scanBench.ts`, one thread |
 | VSIX size | ≤ 60 MB per platform | 6 to 25 MB | `scripts/package-vsix.mjs` stops the build |

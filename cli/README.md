@@ -43,7 +43,7 @@ Exit codes: `0` clean, `1` findings at or above `--fail-on`, `2` usage or runtim
 ```yaml
 repos:
   - repo: https://github.com/anonymousz77/aegis
-    rev: v1.0.0
+    rev: v1.0.1
     hooks:
       - id: aegis
 ```
@@ -53,7 +53,7 @@ The hook runs the `aegis` binary from your PATH, so install the CLI first.
 ## GitHub Action
 
 ```yaml
-- uses: anonymousz77/aegis@v1.0.0
+- uses: anonymousz77/aegis@v1.0.1
   with:
     fail-on: medium # or high: fewer false alarms, but about one credential in five passes
 ```

@@ -8,7 +8,7 @@
 The promise "no code leaves your machine" must survive future changes and new dependencies. The
 embedding model adds 16 MB to a VSIX that has 6 to 25 MB, depending on the platform. Secret detection
 does not need it, so it is downloaded once, when the user first opens search.
-The M1 script trusted TLS plus a pinned commit, with no hash check, no resume, and non-atomic writes.
+The first download script trusted TLS plus a pinned commit, with no hash check, no resume, and non-atomic writes.
 
 ## Decision
 
@@ -30,7 +30,7 @@ The M1 script trusted TLS plus a pinned commit, with no hash check, no resume, a
 | Option | Pros | Cons |
 |---|---|---|
 | Ship the embedding model in the VSIX | No network at all | +16 MB for every user and every update, also for those who only want secret detection |
-| Trust TLS + pinned revision (M1) | Simple | CDN/repo compromise or truncated download goes unnoticed |
+| Trust TLS + pinned revision (the first script) | Simple | CDN/repo compromise or truncated download goes unnoticed |
 | Sigstore/cosign verification | Stronger provenance | Requires network to transparency logs; heavier |
 | **Chosen: committed SHA-256 manifest + guard** | Integrity independent of transport; reviewable in PRs | Manifest must be updated with each model change (one PR) |
 

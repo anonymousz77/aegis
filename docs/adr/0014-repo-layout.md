@@ -18,7 +18,7 @@ from external places and must not change.
     `src/cli`, bundling `core` and onnxruntime-web, so it has zero runtime dependencies.
 *   `site/` is an independent Astro project that imports `src/core` through a path alias.
 *   `ml/` is a uv-managed Python project.
-*   `action.yml` at the root makes the repo usable as `anonymousz77/aegis@v1.0.0`. There is no moving
+*   `action.yml` at the root makes the repo usable as `anonymousz77/aegis@v1.0.1`. There is no moving
     `v1` tag: pinning the action pins the scanner.
 
 ## Alternatives

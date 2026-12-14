@@ -5,7 +5,7 @@
 
 ## Context
 
-Stage-1 (shipped in M2) combines vendor regexes (gitleaks / detect-secrets patterns) with an
+Stage-1 combines vendor regexes (gitleaks / detect-secrets patterns) with an
 entropy gate and context signals. Vendor rules are precise; the entropy path is where false
 positives come from (hashes, UUIDs, integrity strings, base64 assets). We are adding a learned
 stage-2 and must decide how much authority it gets.

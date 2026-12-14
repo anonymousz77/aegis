@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: anonymousz77/aegis@v1.0.0
+      - uses: anonymousz77/aegis@v1.0.1
 ```
 
 The job fails on findings of medium or high severity, and all findings appear under Security → Code scanning. The action runs only a release file whose signed build statement names this repository.

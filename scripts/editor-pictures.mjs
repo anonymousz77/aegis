@@ -1,7 +1,7 @@
 /**
  * Takes the README's pictures in a real VS Code with the packaged extension.
  *
- *   node scripts/editor-pictures.mjs dist/aegis-linux-x64-1.0.0.vsix docs/media
+ *   node scripts/editor-pictures.mjs dist/aegis-linux-x64-1.0.1.vsix docs/media
  *
  * The folder it opens is this repository's own source plus one made-up file
  * whose credentials are put together here, so that none is ever committed.

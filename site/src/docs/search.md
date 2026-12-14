@@ -16,7 +16,7 @@ Without internet access, download `aegis-search-model.tgz` from the [release pag
 
 Functions, classes and blocks of TypeScript, JavaScript, Python, Go, Java, Rust, C#, C++, Ruby, PHP and Bash. Other text files are indexed in overlapping pieces.
 
-Files that git ignores, dependency folders, lockfiles, `.env` files and key files are always left out. Credentials inside other files are blanked before anything is stored.
+Files that git ignores, dependency folders, lockfiles, `.env` files and key files are always left out. Credentials inside other files are blanked before anything is stored, as far as Aegis recognises them ([limits](/docs/privacy)).
 
 ## Settings
 

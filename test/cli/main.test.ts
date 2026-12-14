@@ -39,6 +39,13 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(repo, { recursive: true, force: true }))
 
 describe('aegis scan', () => {
+  it('prints the help behind a command too, unless it is the name of a file', async () => {
+    for (const command of ['scan', 'baseline', 'hook']) {
+      for (const flag of ['--help', '-h']) expect(await run(command, flag)).toMatchObject({ code: 0, out: expect.stringContaining('aegis scan'), err: '' })
+    }
+    expect((await run('scan', '--', '--help')).code).toBe(2)
+  })
+
   it('reports a secret with a masked preview and exits 1', async () => {
     const r = await run('scan')
     expect(r.code).toBe(1)

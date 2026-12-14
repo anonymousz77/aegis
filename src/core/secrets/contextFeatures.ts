@@ -15,7 +15,7 @@ export function containsDowngradeKeyword(value: string): boolean {
   return DOWNGRADE_KEYWORDS.some((kw) => lower.includes(kw))
 }
 
-/** Best-effort, per-line comment marker check — no block-comment/tree-sitter support until M5. */
+/** Looks at the start of the line only: the inside of a block comment is not recognised. */
 const LINE_COMMENT_MARKERS = ['//', '#', '--', ';', '%']
 
 export function isCommentLine(line: string): boolean {
