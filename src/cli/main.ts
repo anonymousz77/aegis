@@ -27,8 +27,8 @@ import {
 import { describeCoverage, FULL_SCAN_BYTES, fullCoverage, MAX_SCAN_BYTES, type Coverage } from '../core/coverage'
 import type { Stage2Model } from '../core/secrets/stage2'
 import { addSuppressed, createEngine, emptySuppressed, meetsThreshold, ModelError, type CliFinding, type Engine, type FailOn, type ScanTextOptions, type Suppressed } from './engine'
-import { GitError, gitCommonDir, hooksDir, isShallow, ignoredPaths, listFiles, repoRoot, stagedAddedLines, stagedBlob, stagedDeletions, stagedFiles } from './git'
-import { decodeText, nodeRandom, within, writeFileAtomic } from '../runtime/fsutil'
+import { GitError, gitCommonDir, hooksDir, isShallow, ignoredPaths, indexSpellings, listFiles, repoRoot, stagedAddedLines, stagedBlob, stagedDeletions, stagedFiles } from './git'
+import { decodeText, nodeRandom, RefusedError, within, writeFileAtomic } from '../runtime/fsutil'
 import { scanHistory } from './history'
 import { fingerprintSalt } from './salt'
 import { installHook, uninstallHook } from './hook'
@@ -101,7 +101,7 @@ export async function main(argv: readonly string[], io: CliIo): Promise<number> 
     // Messages can carry repository-controlled text (paths, git stderr): escape control characters.
     if (err instanceof UsageError || (err as { code?: string }).code?.startsWith('ERR_PARSE_ARGS')) {
       io.stderr(`aegis: ${safeLines((err as Error).message)}\n\n${USAGE}`)
-    } else if (err instanceof BaselineError || err instanceof GitError || err instanceof ModelError) {
+    } else if (err instanceof BaselineError || err instanceof GitError || err instanceof ModelError || err instanceof RefusedError) {
       io.stderr(`aegis: ${safeLines(err.message)}\n`)
     } else {
       io.stderr(`aegis: ${safeLines((err as Error).stack ?? String(err))}\n`)
@@ -162,7 +162,7 @@ async function scanCommand(args: readonly string[], io: CliIo): Promise<number> 
         'aegis: warning: this is a shallow clone; commits before the clone depth are not scanned (fetch the full history, e.g. fetch-depth: 0)\n'
       )
     }
-    result = await scanHistory(engine, ctx.root, { since: values.since, paths: ctx.pathspecs, maxFileSize })
+    result = await scanHistory(engine, ctx.root, { since: values.since, paths: [...new Set([...ctx.pathspecs, ...ctx.typed])], maxFileSize })
     if (result.commits === 0) requireExisting(ctx)
     verbose(`history: ${result.commits} commits, ${result.files} files with additions`)
     if (result.commits === 0) io.stderr('aegis: warning: no commits matched; nothing was scanned\n')
@@ -209,12 +209,51 @@ interface ScanContext {
   isRepo: boolean
   /** Root-relative paths requested on the command line (empty = everything). */
   pathspecs: string[]
+  /** The same paths in the letter case that was typed: old commits may have had that one. */
+  typed: string[]
   /** The active baseline and allowlist (root-relative), whose own fingerprints are not findings. */
   fingerprintFiles: Set<string>
 }
 
 const inScope = (ctx: ScanContext, f: string): boolean =>
   ctx.pathspecs.length === 0 || ctx.pathspecs.some((p) => p === '' || f === p || f.startsWith(`${p}/`))
+
+/** Windows and macOS find `SRC` where the disk says `src`; git does not. Returns the path the way the disk spells it. */
+function onDiskCase(root: string, rel: string): string {
+  let dir = root
+  const parts = rel.split('/')
+  for (const [i, part] of parts.entries()) {
+    let names: string[]
+    try {
+      names = fs.readdirSync(dir)
+    } catch {
+      break
+    }
+    if (part !== '' && !names.includes(part) && fs.existsSync(path.join(dir, part))) {
+      parts[i] = names.find((n) => n.toLowerCase() === part.toLowerCase()) ?? part
+    }
+    dir = path.join(dir, part)
+  }
+  return parts.join('/')
+}
+
+/** Adds the spellings of the index; for a file that the index knows, they replace the one of the disk. */
+async function withIndexSpellings(root: string, given: readonly string[]): Promise<string[]> {
+  const stat = (p: string): fs.BigIntStats | undefined => fs.statSync(path.join(root, p), { bigint: true, throwIfNoEntry: false })
+  const spellings = process.platform === 'win32' || process.platform === 'darwin' ? await indexSpellings(root, given.filter((p) => p !== '')) : []
+  const out = new Set<string>()
+  for (const p of given) {
+    const here = stat(p)
+    const others = spellings.filter((s) => {
+      if (s.toLowerCase() !== p.toLowerCase()) return false
+      const there = stat(s)
+      return here !== undefined && there !== undefined && here.ino === there.ino && here.dev === there.dev
+    })
+    if (others.length === 0 || !here?.isFile()) out.add(p)
+    for (const s of others) out.add(s)
+  }
+  return [...out]
+}
 
 /** A mistyped path must fail the run, not pass it with zero files scanned. */
 function requireExisting(ctx: ScanContext): void {
@@ -242,12 +281,14 @@ async function openContext(io: CliIo, positionals: readonly string[]): Promise<S
     throw err
   })
   const root = gitRoot ? path.resolve(gitRoot) : path.resolve(io.cwd)
-  const pathspecs = positionals.map((p) => {
+  const typed = positionals.map((p) => {
     const full = path.resolve(io.cwd, p)
     if (!within(full, root)) throw new UsageError(`${p} is outside ${root}`)
     return toPosix(path.relative(root, full))
   })
-  return { cwd: io.cwd, root, isRepo: gitRoot !== null, pathspecs, fingerprintFiles: new Set() }
+  const given = typed.map((p) => onDiskCase(root, p))
+  const pathspecs = gitRoot ? await withIndexSpellings(root, given) : given
+  return { cwd: io.cwd, root, isRepo: gitRoot !== null, pathspecs, typed, fingerprintFiles: new Set() }
 }
 
 /** Values given by the user are relative to the working directory, defaults to the repository root. */

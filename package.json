@@ -2,7 +2,7 @@
   "name": "aegis",
   "displayName": "Aegis — On-Device Security & Code Intelligence",
   "description": "Privacy-first secret detection and semantic code search. 100% on-device — no code ever leaves your machine.",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "author": "anonymousz77",
   "publisher": "aegis-dev",

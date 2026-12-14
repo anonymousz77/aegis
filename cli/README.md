@@ -27,7 +27,7 @@ aegis scan     # working tree (respects .gitignore)
 | `--fail-on low\|medium\|high\|never` | `medium` | Exit code 1 when any finding is at or above this severity. |
 | `--baseline <file>` / `--no-baseline` | `.aegis-baseline.json` at the repository root, if present | A path you give is relative to the current directory. |
 | `--allowlist <file>` | `.aegis/allowlist.json` if present | Same format as the baseline. Use it for values that are intentionally committed. |
-| `--max-file-size <bytes>` | 1 MiB | Larger files are checked with the vendor rules only, and files over 16 MiB (or over this value, if it is higher) are not read. Binary files (a NUL in the first 8 KB) are skipped. Every report states how many files each of these concerns. |
+| `--max-file-size <bytes>` | 1 MiB | Larger files are checked with the vendor rules only, and files over 16 MiB (or over this value, if it is higher) are not read. Binary files (a NUL in the first 8 KB, which includes text in UTF-16) are skipped. Every report states how many files each of these concerns. |
 | `--no-stage2` | | Vendor rules and the entropy check only. |
 | `--verbose` | | Names every file that was skipped or checked less closely, on stderr. |
 
@@ -43,7 +43,7 @@ Exit codes: `0` clean, `1` findings at or above `--fail-on`, `2` usage or runtim
 ```yaml
 repos:
   - repo: https://github.com/anonymousz77/aegis
-    rev: v1.0.2
+    rev: v1.0.3
     hooks:
       - id: aegis
 ```
@@ -53,7 +53,7 @@ The hook runs the `aegis` binary from your PATH, so install the CLI first.
 ## GitHub Action
 
 ```yaml
-- uses: anonymousz77/aegis@v1.0.2
+- uses: anonymousz77/aegis@v1.0.3
   with:
     fail-on: medium # or high: fewer false alarms, but about one credential in five passes
 ```

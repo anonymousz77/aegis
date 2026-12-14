@@ -32,7 +32,7 @@ inputs:
     default: 'true'
   version:
     description: Aegis release to run. Defaults to the one released with this action, so pinning the action pins the scanner; "latest" opts out.
-    default: '1.0.2'
+    default: '1.0.3'
   cli:
     description: Path to a local aegis.cjs to run instead of the released one (used to test unreleased builds).
     default: ''

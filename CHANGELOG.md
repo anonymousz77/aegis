@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-15
+
+Detection, model and search results are the same as in 1.0.0.
+
+### Fixed
+
+- Command line: a folder typed in other letter case (`aegis scan SRC` for `src`) is scanned on Windows and macOS. It ended with
+  a warning and no findings before.
+- Command line: a pre-commit hook that Aegis cannot extend is refused with one sentence instead of a stack trace.
+
 ## [1.0.2] - 2026-12-15
 
 Detection, model and search results are the same as in 1.0.0.

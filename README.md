@@ -30,7 +30,7 @@ your own machine, in VS Code, in the terminal and in CI.
 [latest release](https://github.com/anonymousz77/aegis/releases/latest) and install it:
 
 ```bash
-code --install-extension aegis-linux-x64-1.0.2.vsix   # or win32-x64, darwin-arm64, darwin-x64, linux-arm64
+code --install-extension aegis-linux-x64-1.0.3.vsix   # or win32-x64, darwin-arm64, darwin-x64, linux-arm64
 ```
 
 Open a folder. Findings appear as you type, in the editor and under *Problems*. For search, open the
@@ -52,7 +52,7 @@ Security; without it, add `with: { upload-sarif: 'false' }` and read the log:
 permissions: { contents: read, security-events: write }
 steps:
   - uses: actions/checkout@v4
-  - uses: anonymousz77/aegis@v1.0.2
+  - uses: anonymousz77/aegis@v1.0.3
 ```
 
 ## How it works
@@ -138,6 +138,8 @@ leaves vendor rules out. The invented vendors are 50 credentials, so 100% is a r
     medium for that reason.
 *   **Some hashes and IDs raise a false alarm** when their name says nothing, such as a commit hash in a variable
     called `release`. The picture above shows one: the merchant ID on line 8.
+*   **Files in UTF-16 are not read**, such as those that `>` writes in Windows PowerShell 5.1. The report counts them as
+    binary files.
 *   **Aegis does not check whether a key still works.** That would need the network.
 *   **The first search index takes a while**, and search covers 100,000 blocks of code per folder by default, about 7,000
     files. Secrets are blanked before indexing, as far as Aegis recognises them.
