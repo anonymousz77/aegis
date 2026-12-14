@@ -65,7 +65,7 @@ function formatText(findings: CliFinding[], data: ReportData, color: boolean): s
   const { stats } = data
   const s = stats.suppressed
   const suppressedTotal = s.inline + s.baseline + s.allowlist
-  const scope = stats.commits !== undefined ? `${stats.commits} commits` : `${stats.files} files`
+  const scope = stats.commits !== undefined ? `${stats.commits} ${stats.commits === 1 ? 'commit' : 'commits'} of the current branch` : `${stats.files} files`
   const tail = [
     `${suppressedTotal} suppressed (${s.inline} inline, ${s.baseline} baseline, ${s.allowlist} allowlist)`,
     ...describeCoverage(stats.coverage, stats.limits),

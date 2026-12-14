@@ -27,7 +27,7 @@ import {
 import { describeCoverage, FULL_SCAN_BYTES, fullCoverage, MAX_SCAN_BYTES, type Coverage } from '../core/coverage'
 import type { Stage2Model } from '../core/secrets/stage2'
 import { addSuppressed, createEngine, emptySuppressed, meetsThreshold, ModelError, type CliFinding, type Engine, type FailOn, type ScanTextOptions, type Suppressed } from './engine'
-import { GitError, gitCommonDir, hooksDir, isShallow, listFiles, repoRoot, stagedAddedLines, stagedBlob, stagedDeletions, stagedFiles } from './git'
+import { GitError, gitCommonDir, hooksDir, isShallow, ignoredPaths, listFiles, repoRoot, stagedAddedLines, stagedBlob, stagedDeletions, stagedFiles } from './git'
 import { decodeText, nodeRandom, within, writeFileAtomic } from '../runtime/fsutil'
 import { scanHistory } from './history'
 import { fingerprintSalt } from './salt'
@@ -229,6 +229,10 @@ interface ScanTotals {
   files: number
   coverage: Coverage
   commits?: number
+  /** What `coverage.leftOut` counts; a folder may end with `/`. */
+  leftOut?: string[]
+  /** The files of a working tree scan that were read. */
+  scanned?: Set<string>
 }
 
 async function openContext(io: CliIo, positionals: readonly string[]): Promise<ScanContext> {
@@ -278,21 +282,36 @@ function loadFingerprintFile(full: string, given?: string): Baseline | null {
   }
 }
 
-async function workingTreeFiles(ctx: ScanContext): Promise<string[]> {
-  if (ctx.isRepo) return listFiles(ctx.root, ctx.pathspecs)
+/** Calls `leftOut` for everything under the requested paths that is not going to be read. */
+async function workingTreeFiles(ctx: ScanContext, leftOut: (path: string, why: string) => void): Promise<string[]> {
+  if (ctx.isRepo) {
+    const files = new Set(await listFiles(ctx.root, ctx.pathspecs))
+    // A file that the user names is scanned, whatever git thinks of it.
+    const named = new Set(ctx.pathspecs.filter((p) => p !== '' && !files.has(p) && fs.lstatSync(path.join(ctx.root, p), { throwIfNoEntry: false })?.isFile()))
+    const folders = ctx.pathspecs.length ? ctx.pathspecs.filter((p) => !named.has(p)) : ['']
+    const touches = (entry: string, p: string): boolean => p === '' || entry === p || entry.startsWith(`${p}/`) || (entry.endsWith('/') && p.startsWith(entry))
+    if (folders.length > 0) {
+      for (const entry of await ignoredPaths(ctx.root)) if (!named.has(entry) && folders.some((p) => touches(entry, p))) leftOut(entry, 'ignored by git')
+    }
+    return [...files, ...named]
+  }
   const out: string[] = []
   const walk = (rel: string): void => {
     const full = path.join(ctx.root, rel)
     const st = fs.lstatSync(full)
-    if (st.isSymbolicLink()) return
+    if (st.isSymbolicLink()) return leftOut(toPosix(rel), 'a link')
     if (st.isFile()) {
       out.push(toPosix(rel))
       return
     }
     if (!st.isDirectory()) return
     for (const name of fs.readdirSync(full).sort()) {
-      if (SKIP_DIRS.has(name)) continue
-      walk(rel ? path.join(rel, name) : name)
+      const child = rel ? path.join(rel, name) : name
+      if (SKIP_DIRS.has(name)) {
+        if (name !== '.git') leftOut(toPosix(child), 'a dependency folder')
+        continue
+      }
+      walk(child)
     }
   }
   for (const spec of ctx.pathspecs.length ? ctx.pathspecs : ['']) walk(spec)
@@ -335,8 +354,13 @@ async function scanInto(
 }
 
 async function scanFiles(ctx: ScanContext, engine: Engine, maxFileSize: number, verbose: (s: string) => void, collect?: BaselineInput[]): Promise<ScanTotals> {
-  const files = await workingTreeFiles(ctx)
   const totals: ScanTotals = { findings: [], suppressed: emptySuppressed(), files: 0, coverage: fullCoverage() }
+  const leftOut = (p: string, why: string): void => {
+    totals.coverage.leftOut++
+    ;(totals.leftOut ??= []).push(p)
+    verbose(`left out ${p}: ${why}`)
+  }
+  const files = await workingTreeFiles(ctx, leftOut)
   for (const file of files) {
     const full = path.join(ctx.root, file)
     let st: fs.Stats
@@ -345,12 +369,16 @@ async function scanFiles(ctx: ScanContext, engine: Engine, maxFileSize: number, 
     } catch {
       continue // listed by git but deleted in the working tree
     }
-    if (!st.isFile()) continue
+    if (!st.isFile()) {
+      leftOut(file, st.isSymbolicLink() ? 'a link' : 'a repository of its own')
+      continue
+    }
     if (st.size > readLimit(maxFileSize)) {
       totals.coverage.tooLarge++
       verbose(`NOT scanned ${file}: ${st.size} bytes`)
       continue
     }
+    ;(totals.scanned ??= new Set()).add(file)
     await scanInto(totals, engine, fs.readFileSync(full), file, maxFileSize, verbose, { collect })
   }
   return totals
@@ -401,8 +429,9 @@ async function baselineCommand(args: readonly string[], io: CliIo): Promise<numb
   const engine = createEngine({ salt, allowlist, fingerprintFiles: ctx.fingerprintFiles, stage2: stage2?.model ?? null })
   const collected: BaselineInput[] = []
   const totals = await scanFiles(ctx, engine, maxFileSize, () => undefined, collected)
-  // Findings of paths that were not scanned stay accepted.
-  const baseline = withFindings(buildBaseline(collected, { salt }), (existing?.findings ?? []).filter((f) => !inScope(ctx, f.file)))
+  // Findings of paths that were not scanned stay accepted, also those of an ignored file that was named once.
+  const leftOut = (f: string): boolean => !totals.scanned?.has(f) && (totals.leftOut ?? []).some((p) => f === p || f.startsWith(p.endsWith('/') ? p : `${p}/`)) && fs.existsSync(path.join(ctx.root, f))
+  const baseline = withFindings(buildBaseline(collected, { salt }), (existing?.findings ?? []).filter((f) => !inScope(ctx, f.file) || leftOut(f.file)))
   writeFileAtomic(file, serializeBaseline(baseline), 0o644, [ctx.root])
   io.stdout(`${action === 'create' ? 'Created' : 'Updated'} ${safe(path.relative(io.cwd, file))}: ${baseline.findings.length} findings from ${[`${totals.files} files`, ...describeCoverage(totals.coverage, { full: maxFileSize, max: readLimit(maxFileSize) })].join(', ')}\n`)
   return 0

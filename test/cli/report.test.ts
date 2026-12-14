@@ -46,8 +46,8 @@ describe('formatReport', () => {
 
   it('states in every format what was not looked at', () => {
     const d = data([])
-    d.stats.coverage = { binary: 1, tooLarge: 2, unreadable: 0, rulesOnly: 1, notScored: 40, withoutModel: 0 }
-    const notes = ['1 binary file skipped', '2 files over 16 MB NOT scanned', '1 file over 1 MB checked with the vendor rules only', '40 values over the limit per file not scored']
+    d.stats.coverage = { binary: 1, tooLarge: 2, leftOut: 3, unreadable: 0, rulesOnly: 1, notScored: 40, withoutModel: 0 }
+    const notes = ['1 binary file skipped', '2 files over 16 MB NOT scanned', '3 ignored or linked paths left out', '1 file over 1 MB checked with the vendor rules only', '40 values over the limit per file not scored']
     expect(formatReport(d, 'text')).toContain(notes.join(' · '))
     expect(JSON.parse(formatReport(d, 'json')).stats.coverage).toEqual(d.stats.coverage)
     const { invocations } = JSON.parse(formatReport(d, 'sarif')).runs[0]

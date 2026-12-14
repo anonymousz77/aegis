@@ -1,7 +1,7 @@
 /**
  * Installs a packaged VSIX into a clean VS Code and runs suite.cjs in it.
  *
- *   node test/e2e/run.mjs [dist/aegis-linux-x64-1.0.1.vsix] [--vscode 1.85.0]
+ *   node test/e2e/run.mjs [dist/aegis-linux-x64-1.0.2.vsix] [--vscode 1.85.0]
  *
  * Without a file it takes the one `npm run package` wrote for this computer.
  */

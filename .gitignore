@@ -19,3 +19,4 @@ __pycache__/
 cli/LICENSE
 .playwright-out/
 cli/THIRD_PARTY_NOTICES.md
+cli/LICENSES/
