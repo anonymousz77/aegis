@@ -45,11 +45,13 @@ def train_lgbm(
 ) -> Any:
     import lightgbm as lgb
 
+    # Small trees with many examples per leaf: of five settings compared on validation, these find
+    # the most credentials of provider families left out of training (docs/results/stage2).
     model = lgb.LGBMClassifier(
-        n_estimators=1500,
+        n_estimators=3000,
         learning_rate=0.05,
-        num_leaves=47,
-        min_child_samples=30,
+        num_leaves=23,
+        min_child_samples=100,
         subsample=0.8,
         subsample_freq=1,
         colsample_bytree=0.5,
@@ -99,8 +101,8 @@ def training_weights(df: pd.DataFrame, names: list[str]) -> np.ndarray:
 
 def stopping_weights(df: pd.DataFrame, names: list[str]) -> np.ndarray:
     """Weights of the validation rows that decide when to stop adding trees: those of training, and
-    none for `ambiguous_negatives`. A few hard-coded keys that count as harmless otherwise punish
-    every model that is sure of itself, and training stops long before it has learned the rest."""
+    none for `ambiguous_negatives`. Training leaves those strings out because many are real
+    keys, so they should not judge it either. The effect on validation is small."""
     out = training_weights(df, names)
     out[ambiguous_negatives(df, names)] = 0.0
     return out
@@ -127,7 +129,7 @@ def ambiguous_negatives(df: pd.DataFrame, names: list[str]) -> np.ndarray:
 
 # Weight of a training secret that nothing on its line or the lines beside it calls a credential and
 # that has the shape of a hash or UUID. 1 = like every other example.
-BARE_HASH_WEIGHT = float(os.environ.get("AEGIS_BARE_HASH_WEIGHT", "1"))
+BARE_HASH_WEIGHT = float(os.environ.get("AEGIS_BARE_HASH_WEIGHT", "0.25"))
 
 
 def bare_hash_positives(df: pd.DataFrame, names: list[str]) -> np.ndarray:

@@ -82,7 +82,9 @@ def base(**over: object) -> dict[str, object]:
 
 
 def test_many_look_alikes_of_one_file_share_their_weight() -> None:
-    df = frame([base() for _ in range(100)] + [base(path="b.json")] + [base(label=1, repo=None, path=None)])
+    df = frame(
+        [base() for _ in range(100)] + [base(path="b.json")] + [base(label=1, repo=None, path=None, ident_credential=1)]
+    )
     w = training_weights(df, NAMES)
     assert np.allclose(w[:100], 0.1)
     assert w[100] == 1.0 and w[101] == 1.0
@@ -104,7 +106,9 @@ def test_random_literals_named_like_credentials_are_ambiguous() -> None:
 
 
 def test_hard_coded_keys_do_not_decide_when_to_stop() -> None:
-    df = frame([base(ident_credential_tail=1), *[base(path="b.json") for _ in range(4)], base(label=1)])
+    df = frame(
+        [base(ident_credential_tail=1), *[base(path="b.json") for _ in range(4)], base(label=1, ident_credential=1)]
+    )
     assert stopping_weights(df, NAMES).tolist() == [0.0, 0.5, 0.5, 0.5, 0.5, 1.0]
 
 
@@ -142,9 +146,9 @@ def test_a_secret_that_looks_like_a_checksum_counts_less_unless_something_calls_
         ]
     )
     assert bare_hash_positives(df, NAMES).tolist() == [True, True, *[False] * 5]
-    assert training_weights(df, NAMES).tolist() == [1.0] * 7
-    monkeypatch.setattr(models, "BARE_HASH_WEIGHT", 0.25)
     assert training_weights(df, NAMES).tolist() == [0.25, 0.25, *[1.0] * 5]
+    monkeypatch.setattr(models, "BARE_HASH_WEIGHT", 1.0)
+    assert training_weights(df, NAMES).tolist() == [1.0] * 7
 
 
 def test_the_margin_for_new_repositories_depends_on_how_alarms_cluster() -> None:
