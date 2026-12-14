@@ -99,6 +99,10 @@ jobs:
           cd ..
           aegis --version
           aegis scan --fail-on never -- src
+          # Outside this repository, where nothing of node_modules can stand in for a file the package lacks.
+          d="$(mktemp -d)" && cp cli/aegis-secretscan-*.tgz "$d" && cd "$d" && npm install --silent --prefix "$d/app" ./aegis-secretscan-*.tgz
+          git init -q && echo 'x = 1' > a.py && node app/node_modules/aegis-secretscan/dist/aegis.cjs scan a.py | tee out.txt
+          grep -q 'stage-2 wasm' out.txt
 
       - name: Set up Node.js 18 (oldest supported by the CLI)
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
