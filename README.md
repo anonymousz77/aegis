@@ -111,12 +111,13 @@ severity, which are listed but fail nothing by default.
 | Meaning only | 0.520 | 70.5% |
 | **Both, as shipped** | **0.653** | **84.8%** |
 
-**Speed**, on a GitHub runner with four threads ([scan](docs/results/perf/scan.json), [search](docs/results/search)):
+**Speed** on GitHub runners with four threads, whose processors differ ([fast](docs/results/perf/scan.json) and
+[slow](docs/results/perf/scan-epyc-7763.json) scan, [search](docs/results/search)):
 
 | | Measured | Budget |
 |---|---:|---:|
-| Scan on save, 300 to 500 lines, p95 | 3.9 ms | 50 ms |
-| Workspace scan with the model, one thread | 569 files/s | – |
+| Scan on save, 300 to 500 lines, p95 | 3.9 to 11.5 ms | 50 ms |
+| Workspace scan with the model, one thread | 231 to 569 files/s | – |
 | Search in 100,000 blocks of code, p95 | 129 ms | 150 ms |
 | First index of 10,000 files | **8 to 12 min, missed** | 5 min |
 

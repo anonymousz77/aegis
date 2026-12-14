@@ -1,0 +1,55 @@
+{
+  "machine": {
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "threads": 4,
+    "node": "v22.16.0",
+    "os": "linux"
+  },
+  "corpus": {
+    "files": 7483,
+    "lines": 2163237,
+    "megabytes": 82.7
+  },
+  "features": 79,
+  "stage2_inference": {
+    "native_batch_of_64_ms": {
+      "p50": 0.49,
+      "p95": 0.55,
+      "p99": 0.59,
+      "max": 3.98
+    },
+    "wasm_batch_of_64_ms": {
+      "p50": 0.48,
+      "p95": 0.54,
+      "p99": 0.93,
+      "max": 3.8
+    }
+  },
+  "scan_on_save": {
+    "files": 730,
+    "lines_per_file": "300 to 500",
+    "stage1_ms": {
+      "p50": 0.34,
+      "p95": 1,
+      "p99": 1.76,
+      "max": 4.71
+    },
+    "both_stages_native_ms": {
+      "p50": 5.37,
+      "p95": 11.53,
+      "p99": 16.08,
+      "max": 74.49
+    },
+    "both_stages_wasm_ms": {
+      "p50": 5.42,
+      "p95": 12.32,
+      "p99": 24.89,
+      "max": 73.61
+    }
+  },
+  "workspace_scan_one_thread": {
+    "stage1_files_per_s": 3190,
+    "both_stages_native_files_per_s": 231,
+    "both_stages_wasm_files_per_s": 235
+  }
+}
