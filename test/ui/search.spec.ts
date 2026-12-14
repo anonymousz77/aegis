@@ -1,3 +1,4 @@
+import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
@@ -247,6 +248,12 @@ async function lowContrast(page: Page): Promise<string[]> {
   })
 }
 
+/** Roles, names, target sizes and the rest of WCAG 2.2 AA that a program can check. */
+async function violations(page: Page): Promise<string[]> {
+  const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  return result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html.slice(0, 120)).join(' | ')}`)
+}
+
 for (const theme of Object.keys(THEMES)) {
   for (const width of [260, 420, 900]) {
     test(`${theme} theme at ${width} px: readable, nothing cut off or overlapping`, async ({ page }) => {
@@ -254,16 +261,20 @@ for (const theme of Object.keys(THEMES)) {
       const host = await openView(page, theme)
       await page.screenshot({ path: path.join(SHOTS, `${theme}-${width}-start.png`) })
       expect(await lowContrast(page)).toEqual([])
+      expect(await violations(page)).toEqual([])
       await host.post({ type: 'focus' })
       await ask(page, host, 'retry a failed request')
       await page.getByRole('option').nth(1).hover()
       await page.screenshot({ path: path.join(SHOTS, `${theme}-${width}-results.png`) })
       expect(await lowContrast(page)).toEqual([])
+      expect(await violations(page)).toEqual([])
+      await expect(page.getByRole('option').first()).toHaveAccessibleName('WebhookQueue.redeliver 48–56 deliver.ts src/webhooks')
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
       await host.post({ type: 'state', state: { kind: 'setup', megabytes: '23', host: 'huggingface.co', damaged: false } })
       await expect(page.getByRole('button', { name: 'Download Model' })).toBeVisible()
       await page.screenshot({ path: path.join(SHOTS, `${theme}-${width}-setup.png`) })
       expect(await lowContrast(page)).toEqual([])
+      expect(await violations(page)).toEqual([])
       expect(host.problems).toEqual([])
     })
   }

@@ -18,7 +18,8 @@ your own machine, in VS Code, in the terminal and in CI.
     classes of 11 languages are indexed as units; keyword and meaning search are combined.
 *   **Sends nothing.** One small module is the only code that may connect, and it allows one thing: the pinned,
     verified model for search, after you agree. Tests check the built files and trace the connections of a running
-    scan and search. **Aegis: Verify Offline Mode** shows what the module allowed and refused. The model can also come from a folder, for computers without internet access.
+    scan and search. **Aegis: Verify Offline Mode** shows what the module allowed and refused. The model can also come
+    from a folder, for computers without internet access.
 *   **Hides nothing.** Every report says how many files were skipped or checked less closely. A
     damaged model stops the scan instead of weakening it.
 
