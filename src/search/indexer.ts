@@ -29,7 +29,7 @@ const SKIP_DIRS = new Set(['.git', '.hg', '.svn', 'node_modules', '.venv', 'venv
 const SKIP_FILES =
   /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|go\.sum|cargo\.lock|poetry\.lock|pipfile\.lock|gemfile\.lock|composer\.lock|uv\.lock)$|\.(min\.(js|css)|map|snap|svg|csv|tsv|lock)$/i
 /** Likely to hold credentials: never copied into an index. */
-const SECRET_FILES = /(^|\/)(\.env(\.[^/]*)?|[^/]*\.(pem|key|p12|pfx|jks|keystore))$/i
+const SECRET_FILES = /(^|\/)(\.env(\.[^/]*)?|\.(envrc|npmrc|pypirc|netrc|pgpass|git-credentials|htpasswd)|[^/]*\.(env|pem|key|p12|pfx|jks|keystore))$/i
 
 export interface IndexProgress {
   phase: 'listing' | 'embedding' | 'saving'
@@ -251,6 +251,26 @@ export class Indexer {
     let savedAt = started
     const maxChunks = this.o.maxChunks ?? Infinity
 
+    /** Takes files older than `before` out of the index, the oldest first, until `excess` chunks are gone; none if that is not enough. */
+    const makeRoom = (excess: number, before: number, self?: string): boolean => {
+      if (excess <= 0) return true
+      const busy = new Set([self, ...[...pending, ...embedding.map((e) => e.file)].map((f) => f.rel)])
+      const older = index
+        .filePaths()
+        .map((rel) => ({ rel, at: index.file(rel)?.mtimeMs ?? 0, chunks: index.file(rel)?.chunks.length ?? 0 }))
+        .filter((f) => f.at < before && f.chunks > 0 && !busy.has(f.rel))
+        .sort((a, b) => a.at - b.at)
+      if (older.reduce((n, f) => n + f.chunks, 0) < excess) return false
+      for (let i = 0; excess > 0; i++) {
+        index.removeFile(older[i].rel)
+        excess -= older[i].chunks
+      }
+      limited = true
+      return true
+    }
+    // The limit may have been lowered since the index was written.
+    makeRoom(index.chunkCount - maxChunks, Infinity)
+
     const store = async (round: typeof embedding): Promise<void> => {
       for (const { file, vectors } of round) {
         let all: Float32Array[]
@@ -260,7 +280,8 @@ export class Indexer {
           if (signal?.aborted) continue // the files that were finished in time are kept
           if (!(err instanceof PoisonedTextError)) throw err
           // One file must not keep all others out of the index, now and at every later start.
-          index.removeFile(file.rel)
+          // Remembered without chunks, so that it is tried again only when it has changed.
+          index.setFile(file.rel, file, [], [], [])
           skipped++
           this.o.onWarning?.(`${file.rel} was left out of the search index: ${err.message}`)
           continue
@@ -298,7 +319,7 @@ export class Indexer {
       if (p === 'skipped') skipped++
       else if (p !== 'unchanged') {
         const more = p.chunks.length - (index.file(rel)?.chunks.length ?? 0)
-        if (index.chunkCount + embeddingGrowth + growth + more > maxChunks) {
+        if (!makeRoom(index.chunkCount + embeddingGrowth + growth + more - maxChunks, p.mtimeMs, rel)) {
           index.removeFile(rel)
           limited = true
           skipped++

@@ -45,6 +45,11 @@ export function maskPreview(token: string): string {
   return token.slice(0, 2) + '•'.repeat(token.length - 4) + token.slice(-2)
 }
 
+/** Of `://user:password@` only the password is secret; its length decides what may be shown. */
+export function secretPart(ruleId: string | null, value: string): string {
+  return ruleId === URL_PASSWORD_RULE ? value.slice(value.indexOf(':', 3) + 1, -1) : value
+}
+
 function entropyBucketLabel(bits: number, charset: Charset): string {
   const max = charset === 'hex' ? 4.0 : 6.0
   const ratio = bits / max
@@ -136,7 +141,7 @@ export function scanRules(text: string, opts: ScanOptions): Finding[] {
         severity,
         startOffset: start,
         endOffset: end,
-        maskedPreview: maskPreview(token),
+        maskedPreview: maskPreview(secretPart(rule.id, token)),
         signals,
         source: 'rule',
       })

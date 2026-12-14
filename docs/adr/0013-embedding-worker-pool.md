@@ -14,7 +14,7 @@ A pool of `min(4, cores − 1)` `worker_threads` (shared between the folders of 
 workspace), each with its own tokenizer and ORT session (`intraOpNumThreads = 1`, so total
 threads = pool size). Workers get messages of up to 8 chunks and run the model once per chunk,
 truncated to 128 tokens. While they embed one round of files, the indexing thread reads and chunks the
-next one and stores the previous one. The pool restarts crashed workers (max 3 per 5 minutes), retries an in-flight batch once
+next one and stores the previous one. The pool restarts crashed workers (it gives up after more than 12 crashes without any result), retries an in-flight batch once
 and can be cancelled. A typed query goes ahead of everything that waits.
 
 The pool, the parser and the index live in one **search worker** per workspace folder. The extension

@@ -18,11 +18,11 @@ Fixes go into the latest release.
     Mode*. Detection needs no download. The telemetry that ONNX Runtime brings along is switched off, and a
     test traces that it stays silent.
 *   **Findings are masked** in the editor, in the terminal and in SARIF and JSON reports: at most the first and
-    last two characters, and nothing of a value under 16. The baseline file holds salted fingerprints, not values.
+    last two characters, and nothing of a value under 16. Of a URL with a password, only the password counts. The baseline file holds salted fingerprints, not values.
 *   **What looks like a credential is blanked before code is indexed** for search: every match of a rule, every
-    random-looking value from 20 characters on, and every value assigned to a name such as `password` (in program
-    code only quoted ones, since the others are expressions). `.env` and key files are never read into
-    the index.
+    random-looking value from 20 characters on, and every literal assigned to a name such as `password` (in program
+    code only quoted ones, since the others are expressions; in prose the first word after the name). `.env`,
+    key files and files such as `.npmrc` are never read into the index.
 *   **Folders you have not trusted** in VS Code are scanned for credentials, but nothing in them is run: no
     git command and no search index until you trust the folder.
 

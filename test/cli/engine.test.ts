@@ -53,6 +53,14 @@ describe('scan engine', () => {
     expect((await engine.scanText(source, 'a.ts', { lines: new Set([2]) })).findings).toHaveLength(1)
   })
 
+  it('judges a password in a URL by its own length, not by that of the match', async () => {
+    const engine = createEngine({ salt: SALT })
+    const short = (await engine.scanText(`db = "postgres://postgres:${['q7', 'zk4p'].join('')}@db.internal/app"\n`, 'a.ts')).findings
+    expect(short.map((f) => [f.ruleId, f.guessable, f.maskedPreview])).toEqual([['generic-uri-credential', true, '•'.repeat(8)]])
+    const long = (await engine.scanText(`db = "postgres://postgres:${['q7zk4pw9', 'x2mv8rt3'].join('')}@db.internal/app"\n`, 'a.ts')).findings
+    expect(long.map((f) => [f.guessable, f.maskedPreview])).toEqual([[undefined, `q7${'•'.repeat(12)}t3`]])
+  })
+
   it('tags history findings with their commit', async () => {
     const engine = createEngine({ salt: SALT })
     const { findings } = await engine.scanText(source, 'a.ts', { commit: 'c'.repeat(40) })

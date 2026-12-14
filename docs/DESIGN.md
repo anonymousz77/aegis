@@ -282,11 +282,11 @@ the ONNX model, metrics JSON, PR-curve CSV/PNG, and the findings of every scanne
 ### Semantic search
 
 ```text
- git file list + FileSystemWatcher (ignore rules, exclude globs, ≤ 1 MB, text only; no .env or key files)
+ git file list + FileSystemWatcher (ignore rules, exclude globs, ≤ 1 MB, text only; no files made for credentials)
    │  content hash (SHA-1 of bytes) vs manifest → changed / added / deleted files
    ▼
- what a vendor rule or the entropy gate reports is blanked, and so is every value assigned to a name
-   such as `password`; line numbers stay the same
+ what a vendor rule or the entropy gate reports is blanked, and so is every literal assigned to a name
+   such as `password` (in prose its first word); line numbers stay the same
    ▼
  chunker (web-tree-sitter WASM, grammars from @vscode/tree-sitter-wasm)
    TS/TSX/JS, Python, Go, Java, Rust, C#, C/C++, Ruby, PHP, Bash → function / method / class chunks
@@ -473,10 +473,10 @@ The activation event is `onStartupFinished`.
 | Download interrupted | `.part` file present | Next attempt resumes with `Range`; server ignoring `Range` (200) → restart from 0. |
 | Stage-2 model damaged, or no runtime can run it | SHA-256; a probe row for each runtime | Editor: vendor rules only, the status bar warns and gives the reason. CLI: exit code 2, unless `--no-stage2` is given. Neither switches to the entropy gate (ADR-0001). |
 | Native ORT missing or failing | loading, the session or the probe row throws | WASM backend (onnxruntime-web in Node) is used; slower but correct. darwin-x64 always uses it. |
-| Embedding worker crashes or runs out of memory | `error`/`exit` event | The pool starts a new one (at most 3 in 5 minutes) and tries the texts once more. A file whose texts stop two workers is left out, and the log names it. |
+| Embedding worker crashes or runs out of memory | `error`/`exit` event | The pool starts a new one and tries the texts once more; after more than 12 crashes without any result it stops. A file whose texts stop two workers is left out, and the log names it. |
 | Search worker crashes | `error`/`exit` event | The search page says so, and the next start continues from the index saved last. A crash inside native code of ONNX Runtime can take the extension host down; VS Code restarts it. |
 | Index damaged / version mismatch | sizes, ranges and version are checked on opening | Discard and rebuild in the background. |
-| Huge workspace | chunk count reaches `maxChunks` | The first build leaves out the files changed longest ago, later updates what no longer fits; the search page says so and names the setting. |
+| Huge workspace | chunk count reaches `maxChunks` | The first build leaves out the files changed longest ago, and a file changed later takes the place of the oldest ones; the search page says so and names the setting. |
 | Files > 1 MiB | size | Vendor rules only (a few ms per MB); over 16 MiB not read. The summary, JSON and SARIF state how many. |
 | Binary files | NUL-byte sniff | Skipped and counted. |
 | More than 2,000 candidates in a file | extractor | Those behind a credential name are scored first; the number left out is stated. |
@@ -502,7 +502,7 @@ Assets: source code, secrets found in it, the user's trust that nothing leaves t
 | **Elevation — opening an untrusted folder** | A repository's git settings (`include.path` can even name a network share) | In a folder that is not trusted in VS Code, Aegis runs no git command and builds no index. The CLI has no such question; SECURITY.md says so. |
 | **Tampering — suppressions in a pull request** | The change that adds a secret also adds its `aegis-allow` comment, baseline or allowlist entry | The check passes: Aegis cannot know who may allow what. The suppression is visible in the diff, and the summary counts suppressed findings. Teams should require an owner's review for `.aegis-baseline.json` and `.aegis/` (CODEOWNERS). |
 | **Denial of service** | Huge or adversarial files | Size limits, candidate cap, cancellable scans, worker restarts bounded. |
-| **Information disclosure — secrets in the search index** | Index files under the editor's storage folder | What a vendor rule or the entropy gate reports, and every value assigned to a credential name, is blanked before chunking, `.env` and key files are never read, files are written with mode 0600. |
+| **Information disclosure — secrets in the search index** | Index files under the editor's storage folder | What a vendor rule or the entropy gate reports, and every literal assigned to a credential name, is blanked before chunking (in prose only the first word after the name). `.env`, key files and files such as `.npmrc` are never read, files are written with mode 0600. |
 | **Spoofing — webview** | Script injection via file contents in search results | Webview CSP `default-src 'none'`, nonce scripts, results rendered with `textContent` only. |
 | **Information disclosure — demo page leaks pasted code** | Bug or injected script sends text | CSP `connect-src 'none'`, `form-action 'none'`, no third-party scripts; a second policy blocks every load before *Scan* is enabled; enforced by test. A navigation is not covered by any policy. |
 

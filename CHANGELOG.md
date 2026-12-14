@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `aegis` command line (npm package `aegis-secretscan`) with text, JSON and SARIF output.
 - GitHub Action with code scanning upload.
 - Network guard: the search model is the only download, pinned by address and SHA-256. *Verify Offline Mode* shows every request.
+- ONNX Runtime's own telemetry is switched off before the library loads. A test on GitHub traces the connections.
 - *Install Search Model from Folder*, for computers without internet access. Every release carries the files.
 - Every report states how many files were skipped, checked with the vendor rules only, or held more values than the model scores.
 - The command line stops with an error when its model is damaged, instead of deciding in another way.

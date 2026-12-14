@@ -1,7 +1,7 @@
 /**
  * Pool of embedding workers (ADR-0013). Texts are handed to idle workers in
- * small batches and returned in input order. A crashed worker is replaced and its batch retried once; too many
- * crashes in a short time stop the pool instead of looping.
+ * small batches and returned in input order. A crashed worker is replaced and its batch retried once; then the
+ * whole request is given up. Too many crashes without any result in between stop the pool instead of looping.
  */
 import { Worker } from 'node:worker_threads'
 import type { WorkerRequest, WorkerResponse, WorkerStartupData } from '../workers/inference.worker'
@@ -11,16 +11,21 @@ export interface PoolOptions {
   workerData: WorkerStartupData
   size: number
   batchSize?: number
-  /** Crashes tolerated within `crashWindowMs` before the pool gives up. */
+  /** Crashes in a row, without one finished batch, that are tolerated before the pool gives up. */
   maxCrashes?: number
-  crashWindowMs?: number
   onWarning?: (message: string) => void
 }
 
 /** These texts stopped two workers in a row; the pool itself goes on. */
 export class PoisonedTextError extends Error {}
 
+/** The batches of one `embed` call. */
+interface Request {
+  failed: Error | null
+}
+
 interface Job {
+  request: Request
   texts: string[]
   attempts: number
   signal?: AbortSignal
@@ -37,16 +42,19 @@ interface Slot {
 /** Texts per message. A typed query waits for at most one batch, so it stays small. */
 const BATCH = 8
 const MAX_ATTEMPTS = 2
+/** Several files in a row may stop their workers (twice each); a broken runtime fails every time. */
+const MAX_CRASHES = 12
 
 export class EmbedPool {
   private readonly slots = new Set<Slot>()
   private readonly queue: Job[] = []
-  private readonly crashes: number[] = []
+  private crashes = 0
   private failure: Error | null = null
   private closed = false
   private nextId = 1
   private texts = 0
   private slow = false
+  private _backend: 'native' | 'wasm' | 'fake' | null = null
 
   constructor(private readonly options: PoolOptions) {
     for (let i = 0; i < Math.max(1, options.size); i++) this.spawn()
@@ -57,25 +65,31 @@ export class EmbedPool {
     return this.texts
   }
 
+  /** What the workers compute with, once one of them has started. */
+  get backend(): string | null {
+    return this._backend
+  }
+
   /** `urgent` texts (a typed query) go before everything that is waiting. */
   async embed(texts: readonly string[], signal?: AbortSignal, urgent = false): Promise<Float32Array[]> {
     if (texts.length === 0) return []
     const size = this.options.batchSize ?? BATCH
+    const request: Request = { failed: null }
     const batches: Promise<Float32Array[]>[] = []
     for (let i = 0; i < texts.length; i += size) {
       const part = texts.slice(i, i + size)
       batches.push(
-        this.run(part, signal, urgent).then(({ vectors, dim }) => part.map((_, r) => vectors.slice(r * dim, (r + 1) * dim)))
+        this.run(request, part, signal, urgent).then(({ vectors, dim }) => part.map((_, r) => vectors.slice(r * dim, (r + 1) * dim)))
       )
     }
     return (await Promise.all(batches)).flat()
   }
 
-  private run(texts: string[], signal: AbortSignal | undefined, urgent: boolean): Promise<{ vectors: Float32Array; dim: number }> {
+  private run(request: Request, texts: string[], signal: AbortSignal | undefined, urgent: boolean): Promise<{ vectors: Float32Array; dim: number }> {
     return new Promise((resolve, reject) => {
       const error = this.failure ?? (this.closed ? new Error('the embedding pool is closed') : null)
       if (error) return reject(error)
-      this.queue[urgent ? 'unshift' : 'push']({ texts, attempts: 0, signal, resolve, reject })
+      this.queue[urgent ? 'unshift' : 'push']({ request, texts, attempts: 0, signal, resolve, reject })
       this.dispatch()
     })
   }
@@ -84,8 +98,8 @@ export class EmbedPool {
     for (const slot of this.slots) {
       if (!slot.ready || slot.job) continue
       let job = this.queue.shift()
-      while (job?.signal?.aborted) {
-        job.reject(new Error('embedding cancelled'))
+      while (job && (job.signal?.aborted || job.request.failed)) {
+        job.reject(job.request.failed ?? new Error('embedding cancelled'))
         job = this.queue.shift()
       }
       if (!job) return
@@ -106,11 +120,13 @@ export class EmbedPool {
     slot.worker.on('message', (msg: WorkerResponse) => {
       if (msg.type === 'ready') {
         slot.ready = true
+        this._backend = msg.backend
         if (msg.backend === 'wasm' && !this.slow) {
           this.slow = true
           this.options.onWarning?.('no native ONNX Runtime on this machine: indexing uses WebAssembly and takes longer')
         }
       } else if (msg.type === 'embedBatchResult') {
+        this.crashes = 0
         this.texts += slot.job?.texts.length ?? 0
         slot.job?.resolve({ vectors: msg.vectors, dim: msg.dim })
         slot.job = null
@@ -130,15 +146,13 @@ export class EmbedPool {
   private onExit(slot: Slot, why: string): void {
     this.slots.delete(slot)
     if (this.closed || this.failure) return
-    const now = Date.now()
-    this.crashes.push(now)
-    while (this.crashes[0] < now - (this.options.crashWindowMs ?? 5 * 60_000)) this.crashes.shift()
+    this.crashes++
     const { job } = slot
     if (job) {
       if (job.attempts < MAX_ATTEMPTS) this.queue.unshift(job)
-      else job.reject(new PoisonedTextError(`embedding failed twice: ${why}`))
+      else job.reject((job.request.failed = new PoisonedTextError(`embedding failed twice: ${why}`)))
     }
-    if (!slot.ready || this.crashes.length > (this.options.maxCrashes ?? 3)) {
+    if (!slot.ready || this.crashes > (this.options.maxCrashes ?? MAX_CRASHES)) {
       // It never started, or keeps dying: restarting will not help.
       this.failure = new Error(`the embedding workers stopped: ${why}`)
       for (const j of this.queue.splice(0)) j.reject(this.failure)

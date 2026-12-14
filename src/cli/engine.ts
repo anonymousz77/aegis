@@ -6,8 +6,8 @@ import { fingerprint, fingerprintRuleId, isFingerprintLine, type Baseline, type 
 import type { FindingSource } from '../core/secrets/pipeline'
 import { SEVERITY_RANK } from '../core/secrets/pipeline'
 import type { Severity } from '../core/secrets/rules'
-import { SHORT_SECRET } from '../core/secrets/pipeline'
-import { scanWithStage2, type Decider } from '../core/secrets/stage2'
+import { secretPart, SHORT_SECRET } from '../core/secrets/pipeline'
+import { scanRulesOnly, scanWithStage2, type Decider } from '../core/secrets/stage2'
 import { LineIndex, isInlineAllowed } from '../core/suppress'
 
 export type FailOn = Severity | 'never'
@@ -42,6 +42,8 @@ export interface TextScanResult {
   suppressed: Suppressed
   /** Candidates over the limit per file, which the model did not see. */
   notScored: number
+  /** The model could not be used, so only the vendor rules looked at this text. */
+  withoutModel: boolean
 }
 
 /** The model cannot be used. The scan stops: without it, its result would mean something else. */
@@ -59,6 +61,8 @@ export interface EngineOptions {
   allowlist?: Baseline | null
   /** What decides about values no vendor rule knows; the entropy gate by default. */
   stage2?: Decider
+  /** Receives a failure to score a text, which then gets the vendor rules only. Without it the scan stops. */
+  onModelFailure?: (err: Error) => void
   /**
    * The active baseline and allowlist. They are scanned like any file; only
    * their own salt and fingerprint lines are ignored.
@@ -105,9 +109,13 @@ export function createEngine(opts: EngineOptions): Engine {
   return {
     async scanText(text, file, scanOpts = {}): Promise<TextScanResult> {
       let notScored = 0
+      let withoutModel = !scanOpts.rulesOnly && decider === 'rules'
       const raw = await scanWithStage2(text, { filePath: file }, scanOpts.rulesOnly ? 'rules' : decider, (n) => (notScored = n)).catch(
         (err: unknown) => {
-          throw new ModelError(`scoring ${file} failed (${(err as Error).message})`)
+          if (!opts.onModelFailure) throw new ModelError(`scoring ${file} failed (${(err as Error).message})`)
+          opts.onModelFailure(err as Error)
+          withoutModel = true
+          return scanRulesOnly(text, { filePath: file })
         }
       )
       const index = new LineIndex(text)
@@ -144,13 +152,13 @@ export function createEngine(opts: EngineOptions): Engine {
           maskedPreview: f.maskedPreview,
           fingerprint: fingerprint(salt, fingerprintRuleId(f), secret),
         }
-        if (!opts.baseline && secret.length < SHORT_SECRET) out.guessable = true
+        if (!opts.baseline && secretPart(f.ruleId, secret).length < SHORT_SECRET) out.guessable = true
         if (f.source) out.source = f.source
         if (f.probability !== undefined) out.probability = f.probability
         if (scanOpts.commit) out.commit = scanOpts.commit
         findings.push(out)
       }
-      return { findings, suppressed, notScored }
+      return { findings, suppressed, notScored, withoutModel }
     },
   }
 }

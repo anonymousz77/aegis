@@ -13,6 +13,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { parseArgs } from 'node:util'
 import { EMBEDDING_MODEL_ID, embeddingModelPaths } from '../net'
+import { silenceOrt } from '../runtime/quietOrt'
 import { Indexer } from '../search/indexer'
 import { EMBEDDING_DIM } from '../search/model'
 import { CodeParser } from '../search/parser'
@@ -139,6 +140,7 @@ async function repo(root: string, workers: number, dir: string): Promise<Record<
   parser.dispose()
   return {
     workers,
+    backend: pool.backend,
     files: built.files,
     skipped: built.skipped,
     chunks: built.chunks,
@@ -153,6 +155,7 @@ async function repo(root: string, workers: number, dir: string): Promise<Record<
 }
 
 async function main(): Promise<void> {
+  silenceOrt() // the workers refuse the native runtime without it
   const { values: a, positionals } = parseArgs({
     allowPositionals: true,
     options: {
