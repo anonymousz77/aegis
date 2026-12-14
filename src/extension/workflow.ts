@@ -97,6 +97,7 @@ export async function moveToEnv(document: vscode.TextDocument, start: number, en
   const secret = text.slice(start, end)
   const existingEnv = readIfExists(envFile)
   const gitignore = path.join(root, '.gitignore')
+  if (isSymlink(gitignore)) throw new Error('.gitignore is a symbolic link; refusing to edit it.')
   const ignoreText = readIfExists(gitignore)
   const keys = dotenvKeys(existingEnv ?? '')
   const index = new LineIndex(text)
