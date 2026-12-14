@@ -1,0 +1,39 @@
+{
+  "chunks": 100000,
+  "insert_ms_per_chunk": 1.255,
+  "hybrid_query_ms": {
+    "p50": 78.84,
+    "p95": 129.33,
+    "p99": 161.83
+  },
+  "keyword_part_ms": {
+    "p50": 77.95,
+    "p95": 131.78,
+    "p99": 155.94
+  },
+  "vector_part_ms": {
+    "p50": 0.62,
+    "p95": 1.01,
+    "p99": 1.23
+  },
+  "vector_part_by_exact_search_ms": {
+    "p50": 50.89,
+    "p95": 51.79,
+    "p99": 52.23
+  },
+  "hybrid_query_ms_after_reopen": {
+    "p50": 78.95,
+    "p95": 127.69,
+    "p99": 144.48
+  },
+  "index_memory_mb": 416.9,
+  "disk_mb": 258.6,
+  "save_ms": 557.3,
+  "open_ms": 898.1,
+  "machine": {
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "threads": 4,
+    "node": "v22.16.0",
+    "os": "linux"
+  }
+}

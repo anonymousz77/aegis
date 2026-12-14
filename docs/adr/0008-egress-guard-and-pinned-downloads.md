@@ -38,3 +38,7 @@ The M1 script trusted TLS plus a pinned commit, with no hash check, no resume, a
 
 *   The stage-2 model is small and shipped inside the VSIX and the CLI. The build compiles its SHA-256
     into the code, and the loader refuses any other file.
+*   The guard sees only JavaScript. Native libraries are checked separately: ONNX Runtime's builds report usage to
+    Microsoft by default since they carry its telemetry library. `src/runtime/quietOrt.ts` switches that off before
+    the library can load. CI traces its system calls in a machine without a network, with telemetry on as a
+    control (it tries to connect) and the way Aegis loads it (it must not).

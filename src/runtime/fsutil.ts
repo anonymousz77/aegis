@@ -54,7 +54,13 @@ export function writeFileAtomic(file: string, data: string | Uint8Array, mode = 
   fs.mkdirSync(dir, { recursive: true })
   const tmp = path.join(dir, `.${path.basename(file)}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`)
   try {
-    fs.writeFileSync(tmp, data, { flag: 'wx', mode })
+    const fd = fs.openSync(tmp, 'wx', mode)
+    try {
+      fs.writeFileSync(fd, data)
+      fs.fsyncSync(fd) // or a power failure could leave the new name with none of the content
+    } finally {
+      fs.closeSync(fd)
+    }
     fs.renameSync(tmp, file)
   } catch (err) {
     fs.rmSync(tmp, { force: true })
