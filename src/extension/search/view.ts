@@ -95,6 +95,8 @@ export class SearchViewProvider implements vscode.WebviewViewProvider {
       script: view.webview.asWebviewUri(uri('out', 'webview', 'search.js')).toString(),
       style: view.webview.asWebviewUri(uri('media', 'search.css')).toString(),
     })
+    // Not left to the page: indexing must start even if it loads late or not at all.
+    this.controller.open().catch((err) => this.log.error('search view', err))
   }
 
   /** Shows the view with the cursor in the field, optionally with a question in it. */

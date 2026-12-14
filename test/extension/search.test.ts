@@ -291,7 +291,15 @@ describe('SearchViewProvider', () => {
     expect(searchPage({ cspSource: 'a', nonce: 'b', script: 'c', style: 'd' })).not.toContain('undefined')
   })
 
-  it('holds messages until the page is ready, then opens search', async () => {
+  it('opens search when the view is shown, whether or not its page ever loads', async () => {
+    expect(controller.open).toHaveBeenCalledTimes(1)
+    controller.open.mockRejectedValueOnce(new Error('no disk'))
+    provider.resolveWebviewView({ webview: view.webview, onDidDispose: () => undefined } as unknown as vscode.WebviewView)
+    await new Promise((r) => setImmediate(r))
+    expect(log.error).toHaveBeenCalledWith('search view', expect.objectContaining({ message: 'no disk' }))
+  })
+
+  it('holds messages until the page is ready, then looks again whether search can start', async () => {
     await provider.focus('retry')
     expect(commands.executeCommand).toHaveBeenCalledWith('aegis.searchView.focus')
     expect(posted).toEqual([])
@@ -300,7 +308,7 @@ describe('SearchViewProvider', () => {
       { type: 'state', state: controller.state },
       { type: 'focus', query: 'retry' },
     ])
-    expect(controller.open).toHaveBeenCalledOnce()
+    expect(controller.open).toHaveBeenCalledTimes(2)
   })
 
   it('answers searches and opens a result only by its position in the answer', async () => {
