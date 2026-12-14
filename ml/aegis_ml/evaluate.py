@@ -474,9 +474,14 @@ def value_shape(token: str) -> str:
     return " ".join(k if n == 1 else f"{k}{n}" for k, n in out)
 
 
+# From this probability on, the report lists a clean file although it raises no alarm: these files decide
+# how low the threshold can be.
+NEARLY = 0.3
+
+
 def validation_report(data: Data, m: Calibrated, vocab: list[str] | None, limit: int = 250) -> str:
     """Where the model is wrong on validation data: missed secrets by format and place,
-    and the clean files with a false alarm. Names places and shapes, never a value."""
+    and the clean files with a false alarm, or close to one. Names places and shapes, never a value."""
     va = subset(data, "val")
     p = m.prob(design_matrix(va, data.xcols, m.extra["variant"], vocab))
     pos = va["label"].to_numpy() == 1
@@ -491,8 +496,11 @@ def validation_report(data: Data, m: Calibrated, vocab: list[str] | None, limit:
     for r in low.head(limit).itertuples():
         out.append(f"rejected p={r.p:.3f} {r.format} in {r.template}, name {r.ident_kind}: {value_shape(str(r.tok))}")
     worst = va[~pos].assign(p=p[~pos]).sort_values("p", ascending=False).drop_duplicates(["repo", "path"])
-    for r in worst[worst["p"] >= m.tau].head(limit).itertuples():
-        out.append(f"alarm p={r.p:.3f} {r.repo} {r.path}:{r.line} {r.ntype}/{r.ident_kind}: {value_shape(str(r.tok))}")
+    alarmed = worst["p"] >= m.tau
+    for kind, rows in (("alarm", worst[alarmed]), ("close", worst[~alarmed & (worst["p"] >= NEARLY)])):
+        for r in rows.head(limit).itertuples():
+            where = f"{r.repo} {r.path}:{r.line} {r.ntype}/{r.ident_kind}"
+            out.append(f"{kind} p={r.p:.3f} {where}: {value_shape(str(r.tok))}")
     return "\n".join(out)
 
 

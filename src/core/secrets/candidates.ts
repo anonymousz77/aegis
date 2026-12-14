@@ -19,7 +19,7 @@ import { REFERENCE, URL_PASSWORD } from './rules'
  * SECRET_KEY) or a password (`Maple42!river`) is proposed whole, even without a
  * telling identifier.
  * Of `name=value` inside one token only the value is proposed, and strings that
- * are public by definition (pinned commits, constants of specifications) never are.
+ * are public by definition (pinned commits, constants of specifications, invitations) never are.
  */
 
 export type CandidateOrigin = 'string' | 'assignment' | 'keyword'
@@ -121,6 +121,8 @@ const GUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const GUID_CALL = /\bGuid\w*\(\s*"$/i
 /** W3C trace context: version, trace, parent, flags. Sent in the clear with every request. */
 const TRACE_PARENT = /^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$/
+/** Directly before the code of an invitation to a Slack workspace: a link made to be published. */
+const INVITATION = 'shared_invite/'
 
 /** Printed in specifications and textbooks, so in use everywhere and never secret. */
 const PUBLIC_VALUES = new Set([
@@ -146,6 +148,7 @@ export function extractCandidates(text: string, onDropped?: (count: number) => v
 
   const add = (token: string, start: number, quote: QuoteKind, origin: CandidateOrigin): void => {
     if (token.length > MAX_CANDIDATE_LENGTH || PUBLIC_VALUES.has(token) || TRACE_PARENT.test(token)) return
+    if (token.includes(INVITATION) || text.startsWith(INVITATION, start - INVITATION.length)) return
     if (GUID.test(token)) {
       const before = text.slice(Math.max(0, start - GIT_REF_BEHIND), start)
       const named = (before.endsWith('{') && text[start + token.length] === '}') || GUID_CALL.test(before)
