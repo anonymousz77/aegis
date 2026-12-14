@@ -302,6 +302,29 @@ describe('embedding and storing side by side', () => {
     }
   }, 60_000)
 
+  it('saves a long first build in steps, so a crash does not cost all of it', async () => {
+    const { index, indexer } = many()
+    vi.useFakeTimers({ toFake: ['performance'] })
+    try {
+      const saved: number[] = []
+      const save = index.save.bind(index)
+      vi.spyOn(index, 'save').mockImplementation(() => {
+        saved.push(index.chunkCount)
+        save()
+      })
+      const setFile = index.setFile.bind(index)
+      vi.spyOn(index, 'setFile').mockImplementation((...args) => {
+        vi.advanceTimersByTime(1000) // each file takes a second
+        setFile(...args)
+      })
+      await indexer.build()
+      expect(saved).toEqual([256, 512, 600])
+      expect(SearchIndex.open(path.join(root, '.index'), 'm', 2).index.chunkCount).toBe(600)
+    } finally {
+      vi.useRealTimers()
+    }
+  }, 60_000)
+
   it('keeps the finished files when the build is cancelled', async () => {
     const { index, indexer } = many()
     const ac = new AbortController()

@@ -16,6 +16,8 @@ import type { SearchIndex } from './searchIndex'
 export const MAX_INDEXED_FILE = 1024 * 1024
 /** Single changes are written to disk this long after the first one; until then a crash only means reading those files again. */
 export const SAVE_AFTER_MS = 5 * 60 * 1000
+/** A crash during a long build costs at most this much work. */
+const SAVE_STEP_MS = 2 * 60 * 1000
 /** Past this length changed paths are not handed to git one by one: Windows allows a command line of 32,767 characters. */
 const MAX_PATHS_LENGTH = 8000
 /** Texts embedded per round: large enough to fill every worker, small enough to show progress. */
@@ -245,6 +247,7 @@ export class Indexer {
     let embedding: Array<{ file: Pending; vectors: Promise<Float32Array[]> }> = []
     let embeddingGrowth = 0
     let limited = false
+    let savedAt = started
     const maxChunks = this.o.maxChunks ?? Infinity
 
     const store = async (round: typeof embedding): Promise<void> => {
@@ -259,6 +262,9 @@ export class Indexer {
         index.setFile(file.rel, file, file.chunks, file.documents, all)
         updated++
       }
+      if (performance.now() - savedAt < SAVE_STEP_MS) return
+      this.save()
+      savedAt = performance.now()
     }
     /**
      * Hands the collected files to the workers, then stores the round before. Reading,
