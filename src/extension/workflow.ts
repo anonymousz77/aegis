@@ -280,8 +280,8 @@ export async function installPreCommitHook(folder: string): Promise<string> {
   const root = await repoRoot(folder)
   if (!root) throw new Error(`${folder} is not inside a git repository.`)
   const dir = await hooksDir(root)
-  const result = installHook(dir, { failOn: 'high', confineTo: [root, await gitCommonDir(root)] })
-  return `Pre-commit hook ${result} (${path.relative(root, dir) || dir}). It runs \`aegis scan --staged --fail-on high\`; install the CLI with \`${CLI_INSTALL}\`.`
+  const result = installHook(dir, { failOn: 'medium', confineTo: [root, await gitCommonDir(root)] })
+  return `Pre-commit hook ${result} (${path.relative(root, dir) || dir}). It runs \`aegis scan --staged --fail-on medium\`; install the CLI with \`${CLI_INSTALL}\`.`
 }
 
 export async function uninstallPreCommitHook(folder: string): Promise<string> {

@@ -405,7 +405,7 @@ async function baselineCommand(args: readonly string[], io: CliIo): Promise<numb
 
 async function hookCommand(args: readonly string[], io: CliIo): Promise<number> {
   const [action, ...rest] = args
-  const { values } = parseArgs({ args: rest, strict: true, options: { 'fail-on': { type: 'string', default: 'high' } } })
+  const { values } = parseArgs({ args: rest, strict: true, options: { 'fail-on': { type: 'string', default: 'medium' } } })
   const root = await repoRoot(io.cwd)
   if (!root) throw new UsageError('hook needs a git repository')
   const dir = await hooksDir(root)

@@ -17,7 +17,7 @@ inputs:
     default: ''
   fail-on:
     description: Fail the job when a finding is at or above this severity (low, medium, high, never).
-    default: high
+    default: medium
   baseline:
     description: Baseline file. Empty uses .aegis-baseline.json when it exists.
     default: ''
