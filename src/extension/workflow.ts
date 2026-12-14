@@ -211,12 +211,13 @@ export interface HistoryReport {
   notes: string[]
 }
 
-function loadFingerprints(root: string, rel: string): Baseline | null {
+function loadFingerprints(root: string, rel: string, problems: string[]): Baseline | null {
   try {
     const raw = readIfExists(path.join(root, rel))
     return raw === null ? null : parseBaseline(JSON.parse(raw))
   } catch {
-    return null // the diagnostics path already warned about an invalid file
+    problems.push(`${rel.split(path.sep).join('/')} is not a valid Aegis fingerprint file and was ignored.`)
+    return null
   }
 }
 
@@ -232,8 +233,9 @@ export async function scanGitHistory(
   const total = await commitCount(root).catch(() => 0)
   const ac = new AbortController()
   const sub = token.onCancellationRequested(() => ac.abort())
-  const baseline = loadFingerprints(root, BASELINE_FILE)
-  const allowlist = loadFingerprints(root, ALLOWLIST_FILE)
+  const problems: string[] = []
+  const baseline = loadFingerprints(root, BASELINE_FILE, problems)
+  const allowlist = loadFingerprints(root, ALLOWLIST_FILE, problems)
   const fingerprintFiles = new Set([...(baseline ? [BASELINE_FILE] : []), ...(allowlist ? [ALLOWLIST_FILE.split(path.sep).join('/')] : [])])
   const engine = createEngine({
     salt: await fingerprintSalt(root),
@@ -259,7 +261,7 @@ export async function scanGitHistory(
           `${(f.commit ?? '').slice(0, 10)}  ${safe(path.join(root, f.file))}:${f.line}:${f.column}  ${f.severity}  ${safe(f.vendor)}  ${safe(f.maskedPreview)}`
       )
     const shallow = await isShallow(root)
-    const notes = describeCoverage(result.coverage, { full: FULL_SCAN_BYTES, max: MAX_SCAN_BYTES })
+    const notes = [...problems, ...describeCoverage(result.coverage, { full: FULL_SCAN_BYTES, max: MAX_SCAN_BYTES })]
     if (shallow) notes.unshift('This is a shallow clone: commits before the clone depth were not scanned. Run "git fetch --unshallow" and scan again.')
     return { lines, findings: result.findings.length, commits: result.commits, cancelled: false, notes }
   } catch (err) {

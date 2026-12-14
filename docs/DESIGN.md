@@ -57,7 +57,7 @@ missed says so.
 |---|------|-----------|--------|
 | G1 | Warnings worth reading | On open-source repositories the model has never seen, the model raises an alarm in at most 5 of 1,000 clean files (files without a credential), a high-severity alarm in at most 1 of 1,000, and at least 95% of the generated credentials found that were put into other files | [stage 2](./results/stage2/README.md) |
 | G2 | Credentials of unknown providers | Each family of providers, such as payment or cloud services, is left out of training in turn and then searched for. At least 90% are found on average, and the result of every family is published | [stage 2](./results/stage2/README.md) |
-| G3 | Comparison with other scanners | Aegis, gitleaks, TruffleHog and detect-secrets on the same files, with their outputs committed (credentials masked). No pass mark: a measurement | [benchmark](./results/benchmark/README.md) |
+| G3 | Comparison with other scanners | Aegis, gitleaks, TruffleHog and detect-secrets on the same files, with every finding committed as file, line and rule. No pass mark: a measurement | [benchmark](./results/benchmark/README.md) |
 | G4 | Useful semantic search | Both searches together beat each one alone, in every language of CodeSearchNet (MRR@10) | **Met**: [search](./results/search/README.md) |
 | G5 | Fast and small | Every [performance budget](#performance-budgets) | **One missed**, the first index |
 | G6 | No connection | Scanning, indexing, searching and the CLI open none; the downloader reaches only the addresses in the manifest and refuses a file with another hash | **Met**: tests on every pull request |
@@ -91,15 +91,15 @@ missed says so.
 
 *   **Given** Aegis is installed and a workspace is open.
 *   **When** the developer types or pastes `const stripeKey = "sk_live_…"` and saves.
-*   **Then** within 50 ms (p95) an Error diagnostic appears on the token with the vendor, a masked
-    preview, the stage-2 confidence and the signals that fired; the lightbulb offers *Move to
+*   **Then** within 50 ms (p95) an Error diagnostic appears on the token with the vendor and the stage-2
+    confidence; hovering shows a masked preview and the signals that fired; the lightbulb offers *Move to
     environment variable*, *Add to baseline* and *Allow here*. Nothing leaves the machine.
 
 ### CUJ 2: A credential from a provider Aegis has no rule for
 
 *   **Given** a token like `acme_live_9fJ2…` (unknown vendor) assigned to `ACME_TOKEN`.
 *   **When** the file is scanned.
-*   **Then** stage-1 proposes it as a candidate (shape + entropy), stage-2 scores it above the
+*   **Then** stage-1 proposes it as a candidate (shape and the name it is assigned to), stage-2 scores it above the
     calibrated threshold, and it is reported as "Credential of an unknown vendor" with its probability.
 
 ### CUJ 3: A lockfile full of hashes
@@ -115,7 +115,7 @@ missed says so.
 *   **When** the developer runs *Aegis: Semantic Search* and types "retry an HTTP request with
     exponential backoff".
 *   **Then** the webview lists ranked functions with file, line range and a highlighted preview in
-    under 150 ms (p95, warm index); ↑/↓/Enter/Esc work without a mouse; Enter opens the range.
+    under 150 ms (p95, warm index); ↑/↓/Enter/Esc work without a mouse; Enter opens the file at its first line.
 
 ### CUJ 5: Scanning history before open-sourcing a repo
 
@@ -218,19 +218,21 @@ transport (`GIT_ALLOW_PROTOCOL=none`, `GIT_NO_LAZY_FETCH=1`), so a scan of a par
     hides low unless `aegis.secretsSeverityThreshold` is set to `low`. A rule brings its own severity, and a
     test file or a name like `exampleKey` lowers it. A vendor's format that is high by itself never falls below medium this
     way, so the editor always shows it. Low, and so hidden, are the published example keys of a vendor,
-    placeholder passwords in URLs, and JSON Web Tokens and Stripe test keys in a test or with such a name.
+    JSON Web Tokens and Stripe test keys in a test or with such a name, and with the model switched off also
+    random hexadecimal strings and random-looking values in tests.
 *   **What blocks.** The CLI fails from medium on. The pre-commit hook and the GitHub Action fail only on
-    high, because they stop other people's work: what they stop should be certain. They print the rest.
+    high, because they stop other people's work: what they stop should be certain. The hook prints the rest; the Action
+    puts it into the report.
 *   **Without the model** there are two cases. If the user switches it off (`aegis.stage2.enabled`,
     `--no-stage2`), the *entropy gate* decides about the values no rule knows: from 20 characters on,
     it reports what looks random, as medium at most. On open-source code it raises far more false alarms
     than the model. If the model should be there and cannot be used, or the file is larger than 1 MiB,
-    only the rules count. In both cases a password in a URL is reported unless it is a placeholder.
+    only the rules count. In both cases a password in a URL is reported, but a placeholder only as low, or not at all with the rules
+    only.
 *   **Why rule hits are not filtered by stage-2.** Vendor rules are precise (prefix + exact length +
     charset, sometimes checksums). Letting a learned model suppress a `ghp_…` token would trade a
-    rare false positive for a possible missed leak. Stage-2 instead annotates rule hits with a
-    probability and can only lower high to medium, when its score is very low and context
-    signals agree (test file, example identifier). The one exception is a password inside a URL, which
+    rare false positive for a possible missed leak. Stage 2 only annotates them with a
+    probability; a very low one adds a signal for the reader and changes nothing else. The one exception is a password inside a URL, which
     has no format a rule could check. Rationale in ADR-0001.
 *   **Every step is linear in the size of the file.** A scanned repository may be hostile, so patterns
     are bounded and line features look at 400 characters on each side of a token.
@@ -256,7 +258,7 @@ transport (`GIT_ALLOW_PROTOCOL=none`, `GIT_NO_LAZY_FETCH=1`), so a scan of a par
    generators/         70 credential formats in 9 provider families (real checksums where the format
                        has one) and a generator of formats that no provider uses
    mine/               shallow clones of pinned commits of open-source repositories (MIT, Apache-2.0,
-                       BSD or ISC, checked against the LICENSE file); candidates from the shipped extractor
+                       BSD, ISC, 0BSD or Unlicense according to GitHub); candidates from the shipped extractor
    inject.py           puts generated credentials into real files and into templates
    build_positives.py  the same for the whole dataset; the value is assigned to a name like
                        `api_key`, to a neutral one such as `value`, or to none
@@ -271,12 +273,11 @@ transport (`GIT_ALLOW_PROTOCOL=none`, `GIT_NO_LAZY_FETCH=1`), so a scan of a par
    codesearch.py       questions and functions for the evaluation of semantic search
 ```
 
-**Data policy.** Generated secrets are never committed. They match GitHub push-protection patterns
+**Data policy.** Generated secrets are never committed in one piece. They match GitHub push-protection patterns
 and would make the repository look like a leak. Every dataset is regenerated from code + seeds
 (`make -C ml data`). Committed artifacts: generator code, the OSS manifest (repo, commit, license,
-SPDX), mined-negative *counts by type*, feature-parity fixtures (feature vectors only, no tokens),
-the ONNX model, metrics JSON, PR-curve CSV/PNG, and raw competitor outputs with matched secrets
-masked. ADR-0012.
+SPDX), mined-negative *counts by type*, parity fixtures (generated files whose credentials are cut into pieces of at most 6 characters),
+the ONNX model, metrics JSON, PR-curve CSV/PNG, and the findings of every scanner reduced to file, line and rule. ADR-0012.
 
 ### Semantic search
 
@@ -291,7 +292,7 @@ masked. ADR-0012.
    TS/TSX/JS, Python, Go, Java, Rust, C#, C/C++, Ruby, PHP, Bash → function / method / class chunks
    other text → windows of at most 60 lines (10 shared with the next) and 6,000 characters
    ▼
- embed pool (N = min(4, cores-1) worker_threads; tokenizer + ORT session per worker;
+ embed pool (N = min(4, cores-1) worker_threads; shared between the folders; tokenizer + ORT session per worker;
    one model run per chunk, for its first 128 tokens; vectors L2-normalised Float32[384])
    ▼
  index (in memory + persisted under context.storageUri/search/<folder hash>/)
@@ -307,8 +308,8 @@ above runs in one search worker per workspace folder (ADR-0013). The host sends 
 the command runs for the first time.
 
 The files that were changed last are indexed first. They can be searched within seconds, long before a
-large workspace is complete, and when the index is full the files left out are the ones nobody touched
-for longest.
+large workspace is complete. When the index is full, the first build leaves out the files nobody touched for
+longest; later, a new file or one that has grown is left out until there is room.
 
 Every save writes new files under a new number, then the index manifest, which names that number. Each file is
 written to a temporary name, flushed to the disk and renamed, and the old files are removed last. So a crash leaves
@@ -348,15 +349,16 @@ ADR-0005 (pure-TS HNSW vs native), ADR-0006 (RRF), ADR-0007 (tree-sitter WASM), 
     `WebSocket` or `XMLHttpRequest`; a **runtime** test runs scan / index / search / CLI under a
     harness that patches `net.Socket.prototype.connect`, `dns.lookup`, `tls.connect` and
     `globalThis.fetch` and asserts zero calls; CI also traces the system calls of the real ONNX Runtime (see
-    below); a **downloader** test serves files from a local HTTPS
-    server and checks resume, hash mismatch, redirect-to-unlisted-host and non-manifest URL rejection.
+    below); **downloader and guard** tests check resume, hash
+    mismatch, redirects to unlisted hosts and addresses outside the manifest with a simulated server, and a
+    resumed download from a local HTTPS server.
 *   **The telemetry of ONNX Runtime is switched off.** Microsoft's native builds report usage over HTTPS by
     default. `src/runtime/quietOrt.ts` sets `ORT_DISABLE_TELEMETRY` before the library can load, and a worker in
     which it is missing uses the WebAssembly build, which has none. CI runs the library under `strace`, once as it
     comes, which must show attempts to connect, and once the way Aegis loads it, which must show none. The
     CLI and the website only use WebAssembly.
 *   The command *Aegis: Verify Offline Mode* reports the guard's counters (allowed / blocked attempts
-    of Aegis's own code since activation) and the manifest state of every model file.
+    of Aegis's own code since activation) and the state of the search model.
 
 ADR-0008.
 
@@ -399,7 +401,7 @@ ADR-0008.
     release, verifies its attestation, runs it, uploads the SARIF report via
     `github/codeql-action/upload-sarif`, and fails per `fail-on`. The upload needs the permission
     `security-events: write` and code scanning, which is free for public repositories. Elsewhere
-    `upload-sarif: false` leaves the report in the log and in the file.
+    `upload-sarif: false` leaves the report in its file, and the log shows a summary line.
 
 ### Website and demo (`site/`)
 
@@ -469,12 +471,12 @@ The activation event is `onStartupFinished`.
 |---|---|---|
 | Embedding model missing / hash mismatch | downloader verification | The search page offers the download again, or a folder to install from; secret detection unaffected. |
 | Download interrupted | `.part` file present | Next attempt resumes with `Range`; server ignoring `Range` (200) → restart from 0. |
-| Stage-2 model fails to load (corrupt VSIX, unsupported CPU) | `InferenceSession.create` throws | Editor: vendor rules only, the status bar warns and gives the reason. CLI: exit code 2, unless `--no-stage2` is given. Neither switches to the entropy gate (ADR-0001). |
-| Native ORT binary missing for platform | `require` throws | WASM backend (onnxruntime-web in Node) is used; slower but correct. darwin-x64 always uses it. |
+| Stage-2 model damaged, or no runtime can run it | SHA-256; a probe row for each runtime | Editor: vendor rules only, the status bar warns and gives the reason. CLI: exit code 2, unless `--no-stage2` is given. Neither switches to the entropy gate (ADR-0001). |
+| Native ORT missing or failing | loading, the session or the probe row throws | WASM backend (onnxruntime-web in Node) is used; slower but correct. darwin-x64 always uses it. |
 | Embedding worker crashes or runs out of memory | `error`/`exit` event | The pool starts a new one (at most 3 in 5 minutes) and tries the texts once more. A file whose texts stop two workers is left out, and the log names it. |
 | Search worker crashes | `error`/`exit` event | The search page says so, and the next start continues from the index saved last. A crash inside native code of ONNX Runtime can take the extension host down; VS Code restarts it. |
 | Index damaged / version mismatch | sizes, ranges and version are checked on opening | Discard and rebuild in the background. |
-| Huge workspace | chunk count reaches `maxChunks` | The files changed longest ago are left out; the search page says so and names the setting. |
+| Huge workspace | chunk count reaches `maxChunks` | The first build leaves out the files changed longest ago, later updates what no longer fits; the search page says so and names the setting. |
 | Files > 1 MiB | size | Vendor rules only (a few ms per MB); over 16 MiB not read. The summary, JSON and SARIF state how many. |
 | Binary files | NUL-byte sniff | Skipped and counted. |
 | More than 2,000 candidates in a file | extractor | Those behind a credential name are scored first; the number left out is stated. |
@@ -482,7 +484,7 @@ The activation event is `onStartupFinished`.
 | Shallow clone | `git rev-parse --is-shallow-repository` | The history scan says that older commits were not scanned. |
 | Git not installed / not a repo | spawn error / exit code | History scan and hook commands show an actionable error. |
 | Pathological regex input | per-file candidate cap + size limits | Bounded work; regexes are reviewed for catastrophic backtracking (no nested quantifiers). |
-| Malicious `.aegis-baseline.json` | JSON schema validation | Invalid file ignored with a warning; never executed. |
+| Damaged or malicious `.aegis-baseline.json` | every field is checked | Editor: ignored, with a warning. CLI, hook and Action: exit code 2. |
 
 ## Threat model (STRIDE, focused on the privacy promise)
 
@@ -496,7 +498,7 @@ Assets: source code, secrets found in it, the user's trust that nothing leaves t
 | **Tampering — model supply chain** | Swapped model file on the CDN | SHA-256 pinned in a committed manifest; URLs pinned to commit SHAs; mismatch → refuse. Redirects may lead to any host under `.hf.co` or `.huggingface.co`, so the hash, not the host, is what counts. |
 | **Tampering — release artifacts** | Modified VSIX / npm tarball | Built in GitHub Actions from tags. Each file gets a signed build attestation, and the GitHub Action verifies the CLI's before it runs it. Also npm provenance, SHA-256 checksums and a CycloneDX SBOM. |
 | **Elevation — quick-fix writes** | Path traversal in `.env` path | `.env` path resolved inside the workspace folder only; no shell invocation. |
-| **Elevation — git invocation** | Crafted file names in history; a repository's own git settings | `execFile` with argument arrays, never a shell string; external diff and text conversion programs are switched off, every transport is refused. |
+| **Elevation — git invocation** | Crafted file names in history; a repository's own git settings | `execFile` and `spawn` with argument arrays, never a shell string; external diff and text conversion programs are switched off, every transport is refused. |
 | **Elevation — opening an untrusted folder** | A repository's git settings (`include.path` can even name a network share) | In a folder that is not trusted in VS Code, Aegis runs no git command and builds no index. The CLI has no such question; SECURITY.md says so. |
 | **Tampering — suppressions in a pull request** | The change that adds a secret also adds its `aegis-allow` comment, baseline or allowlist entry | The check passes: Aegis cannot know who may allow what. The suppression is visible in the diff, and the summary counts suppressed findings. Teams should require an owner's review for `.aegis-baseline.json` and `.aegis/` (CODEOWNERS). |
 | **Denial of service** | Huge or adversarial files | Size limits, candidate cap, cancellable scans, worker restarts bounded. |
@@ -513,7 +515,7 @@ Aegis has no telemetry by design, so observability is local:
 *   **Status bar** shows the state (ready, indexing n%, or running without the stage-2 model, with the
     reason) and opens *Verify Offline Mode*.
 *   ***Aegis: Verify Offline Mode*** reports allowed and blocked connections since activation and the
-    state of every model file.
+    state of the search model.
 *   **Coverage.** A clean result never hides a file nobody read: the CLI summary, the JSON `stats`,
     the SARIF `invocations` and the editor's notification state how many files were skipped, checked
     with the vendor rules only, or held more values than the model scores. `--verbose` names them.
@@ -523,12 +525,12 @@ Aegis has no telemetry by design, so observability is local:
 | Layer | Tooling | What it covers |
 |---|---|---|
 | Unit | Vitest | rules, entropy, features, scorer decision logic, baseline/HMAC, SARIF writer, BM25, HNSW (recall@10 vs brute force ≥ 0.95), RRF, chunker per language, downloader, guard, env-var quick-fix text edits per language, history parser. |
-| Property | fast-check | candidate extractor never returns spans outside text; masking shows at most 4 characters, and none of a value under 16; HNSW search returns valid ids; baseline round-trip; feature vector finite and fixed length. |
+| Property | fast-check | candidate extractor never returns spans outside text; HNSW search returns valid ids; feature vector finite and fixed length; fingerprints, calibration, line positions, chunker. |
 | Parity | Vitest + Python | TS features == committed fixtures used for training; ONNX native vs WASM probabilities equal within 1e-6; Python ORT vs Node ORT on the same rows. |
 | Contract | Vitest | SARIF validated against the official 2.1.0 JSON schema; worker message protocol. |
 | Extension | Vitest with a small `vscode` stand-in | activation, diagnostics, hover, code actions, workspace scan with cancellation, search controller and view, offline verification. |
 | Egress | Vitest (Node harness), strace | static bundle scan + runtime socket interception across scan/index/search/CLI; system calls of the native ONNX Runtime. |
-| Search view | Playwright in Chromium | the built webview in three themes and three widths: keyboard, contrast and other axe checks, CSP. |
+| Search view | Playwright in Chromium | the built webview in three themes and three widths: keyboard, contrast, nothing cut off, CSP. |
 | E2E (site) | Playwright | demo works; CSP blocks connections and loads; 375/768/1440 without overflow; axe accessibility checks; links of every page. |
 | Performance | bench scripts | budgets table; JSON results committed. |
 | ML | pytest | generators produce valid formats (checksums), miner license filter, split leakage checks (no repo in two splits), metric functions vs scikit-learn. |
@@ -547,7 +549,7 @@ Coverage thresholds in CI: `src/core/**` and `src/net/**` ≥ 90% lines, overall
     ubuntu-latest, ubuntu-24.04-arm, macos-latest arm64, macos x64 image) and smoke-tested.
 *   **Publish:** GitHub Release (always); VS Code Marketplace (`vsce publish --packagePath`, needs
     `VSCE_PAT`), Open VSX (`ovsx publish --packagePath`, needs `OVSX_PAT`), npm
-    (`npm publish --provenance` from `cli/`, trusted publishing or `NPM_TOKEN`). Each publish job is
+    (`npm publish --provenance` of the release's CLI file, needs `NPM_TOKEN`). Each publish job is
     skipped with a clear notice when its credential is absent, so a missing token never blocks the
     others.
 *   **Rollback:** Marketplace and Open VSX allow publishing a higher patch version that reverts;

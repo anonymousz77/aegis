@@ -13,14 +13,15 @@ Fixes go into the latest release.
 
 *   **Your code stays on your machine.** Detection, indexing and search run locally. There is no
     telemetry.
-*   **One download.** The search model comes from one fixed address after you agree, and is used only if
+*   **One download.** The search model comes from fixed addresses on huggingface.co after you agree, and is used only if
     its SHA-256 matches. A guard blocks every other request and counts it: run *Aegis: Verify Offline
     Mode*. Detection needs no download. The telemetry that ONNX Runtime brings along is switched off, and a
     test traces that it stays silent.
 *   **Findings are masked** in the editor, in the terminal and in SARIF and JSON reports: at most the first and
     last two characters, and nothing of a value under 16. The baseline file holds salted fingerprints, not values.
 *   **What looks like a credential is blanked before code is indexed** for search: every match of a rule, every
-    random-looking value and every value assigned to a name such as `password`. `.env` and key files are never read into
+    random-looking value from 20 characters on, and every value assigned to a name such as `password` (in program
+    code only quoted ones, since the others are expressions). `.env` and key files are never read into
     the index.
 *   **Folders you have not trusted** in VS Code are scanned for credentials, but nothing in them is run: no
     git command and no search index until you trust the folder.

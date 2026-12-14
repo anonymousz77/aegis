@@ -14,14 +14,13 @@ Hard negatives come from third-party code with licenses that must be honoured.
 
 *   Positives are generated deterministically from seeds by `ml/aegis_ml/generators`; datasets are
     rebuilt by `make -C ml data` and stored outside the repo (default `$AEGIS_DATA_DIR`).
-*   Negatives are mined from a pinned list of repositories (`ml/sources.yaml`: URL, commit SHA,
-    SPDX license). Only MIT, Apache-2.0, BSD-2/3-Clause, ISC and 0BSD repositories are used; the
-    license is checked via the GitHub API *and* the LICENSE file at the pinned commit. Each mined
+*   Negatives are mined from a pinned list of repositories (`ml/sources.yaml`: name
+    and split; `ml/sources.lock.json`: commit and SPDX license). Only MIT, Apache-2.0, BSD-2/3-Clause, ISC, 0BSD and
+    Unlicense repositories are used, by what the GitHub API says; a license file must exist at the pinned commit. Each mined
     candidate records `{repo, commit, path, line, license}`. Candidates matching any vendor rule are
     dropped from negatives to avoid label noise from documentation example keys.
 *   Committed: generator and miner code, `sources.yaml`, per-type negative counts, aggregated
-    metrics, PR-curve data, and test fixtures that contain feature vectors or tokens constructed from
-    parts at runtime.
+    metrics, PR-curve data, and test fixtures whose tokens are stored in pieces and joined at runtime.
 
 ## Alternatives
 
@@ -33,4 +32,5 @@ Hard negatives come from third-party code with licenses that must be honoured.
 
 ## Consequences
 
-*   `ml/README.md` documents the exact rebuild; CI runs a reduced-size rebuild + training smoke test.
+*   `ml/README.md` documents the exact rebuild; CI runs the unit tests of the pipeline; `train.yml` rebuilds the
+    data and trains on demand.

@@ -31,5 +31,5 @@ probabilities of training time. A Vitest test asserts that the current code repr
 
 ## Consequences
 
-*   `make -C ml features` depends on `npm run build:ml`.
+*   `make -C ml features` depends on `npm run build`.
 *   Changing a feature requires bumping `FEATURE_SCHEMA_VERSION` and retraining; CI fails otherwise.
