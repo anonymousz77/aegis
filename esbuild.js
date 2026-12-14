@@ -22,6 +22,7 @@ const cliVersion = JSON.parse(fs.readFileSync(path.join(__dirname, 'cli', 'packa
 const GRAMMARS = ['typescript', 'tsx', 'javascript', 'python', 'go', 'java', 'rust', 'c-sharp', 'cpp', 'ruby', 'php', 'bash']
 
 /** onnxruntime-web files the CLI needs for WASM inference in Node (ADR-0004). */
+const ORT_NOTICES = 'onnxruntime-ThirdPartyNotices.txt'
 const ORT_WEB_FILES = ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']
 
 /**
@@ -33,6 +34,8 @@ const ORT_WEB_FILES = ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.was
 async function stageCliAssets() {
   const dist = path.join(__dirname, 'cli', 'dist')
   for (const f of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) fs.copyFileSync(path.join(__dirname, f), path.join(__dirname, 'cli', f))
+  fs.mkdirSync(path.join(__dirname, 'cli', 'LICENSES'), { recursive: true })
+  fs.copyFileSync(path.join(__dirname, 'LICENSES', ORT_NOTICES), path.join(__dirname, 'cli', 'LICENSES', ORT_NOTICES))
   for (const sub of ['models', 'ort']) fs.rmSync(path.join(dist, sub), { recursive: true, force: true })
   if (!stage2Sha256()) return
   fs.mkdirSync(path.join(dist, 'models'), { recursive: true })

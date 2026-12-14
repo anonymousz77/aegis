@@ -27,7 +27,7 @@ import {
 import { describeCoverage, FULL_SCAN_BYTES, fullCoverage, MAX_SCAN_BYTES, type Coverage } from '../core/coverage'
 import type { Stage2Model } from '../core/secrets/stage2'
 import { addSuppressed, createEngine, emptySuppressed, meetsThreshold, ModelError, type CliFinding, type Engine, type FailOn, type ScanTextOptions, type Suppressed } from './engine'
-import { GitError, gitCommonDir, hooksDir, isShallow, listFiles, repoRoot, stagedAddedLines, stagedBlob, stagedDeletions, stagedFiles } from './git'
+import { GitError, gitCommonDir, hooksDir, isShallow, ignoredPaths, listFiles, repoRoot, stagedAddedLines, stagedBlob, stagedDeletions, stagedFiles } from './git'
 import { decodeText, nodeRandom, within, writeFileAtomic } from '../runtime/fsutil'
 import { scanHistory } from './history'
 import { fingerprintSalt } from './salt'
@@ -278,21 +278,32 @@ function loadFingerprintFile(full: string, given?: string): Baseline | null {
   }
 }
 
-async function workingTreeFiles(ctx: ScanContext): Promise<string[]> {
-  if (ctx.isRepo) return listFiles(ctx.root, ctx.pathspecs)
+/** Calls `leftOut` for everything under the requested paths that is not going to be read. */
+async function workingTreeFiles(ctx: ScanContext, leftOut: (path: string, why: string) => void): Promise<string[]> {
+  if (ctx.isRepo) {
+    const files = new Set(await listFiles(ctx.root, ctx.pathspecs))
+    // A file that the user names is scanned, whatever git thinks of it.
+    const named = new Set(ctx.pathspecs.filter((p) => p !== '' && !files.has(p) && fs.lstatSync(path.join(ctx.root, p), { throwIfNoEntry: false })?.isFile()))
+    for (const p of await ignoredPaths(ctx.root, ctx.pathspecs)) if (!named.has(p)) leftOut(p, 'ignored by git')
+    return [...files, ...named]
+  }
   const out: string[] = []
   const walk = (rel: string): void => {
     const full = path.join(ctx.root, rel)
     const st = fs.lstatSync(full)
-    if (st.isSymbolicLink()) return
+    if (st.isSymbolicLink()) return leftOut(toPosix(rel), 'a link')
     if (st.isFile()) {
       out.push(toPosix(rel))
       return
     }
     if (!st.isDirectory()) return
     for (const name of fs.readdirSync(full).sort()) {
-      if (SKIP_DIRS.has(name)) continue
-      walk(rel ? path.join(rel, name) : name)
+      const child = rel ? path.join(rel, name) : name
+      if (SKIP_DIRS.has(name)) {
+        if (name !== '.git') leftOut(toPosix(child), 'a dependency folder')
+        continue
+      }
+      walk(child)
     }
   }
   for (const spec of ctx.pathspecs.length ? ctx.pathspecs : ['']) walk(spec)
@@ -335,8 +346,12 @@ async function scanInto(
 }
 
 async function scanFiles(ctx: ScanContext, engine: Engine, maxFileSize: number, verbose: (s: string) => void, collect?: BaselineInput[]): Promise<ScanTotals> {
-  const files = await workingTreeFiles(ctx)
   const totals: ScanTotals = { findings: [], suppressed: emptySuppressed(), files: 0, coverage: fullCoverage() }
+  const leftOut = (p: string, why: string): void => {
+    totals.coverage.leftOut++
+    verbose(`left out ${p}: ${why}`)
+  }
+  const files = await workingTreeFiles(ctx, leftOut)
   for (const file of files) {
     const full = path.join(ctx.root, file)
     let st: fs.Stats
@@ -345,7 +360,10 @@ async function scanFiles(ctx: ScanContext, engine: Engine, maxFileSize: number, 
     } catch {
       continue // listed by git but deleted in the working tree
     }
-    if (!st.isFile()) continue
+    if (!st.isFile()) {
+      leftOut(file, st.isSymbolicLink() ? 'a link' : 'a repository of its own')
+      continue
+    }
     if (st.size > readLimit(maxFileSize)) {
       totals.coverage.tooLarge++
       verbose(`NOT scanned ${file}: ${st.size} bytes`)

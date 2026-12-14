@@ -11,7 +11,7 @@ aegis scan     # working tree (respects .gitignore)
 
 | Command | What it does |
 |---|---|
-| `aegis scan [paths…]` | Scans files: tracked and untracked, not ignored. Outside a git repository it walks the directory and skips `node_modules`, VCS and virtualenv folders. |
+| `aegis scan [paths…]` | Scans files: tracked and untracked, not ignored unless you name the file itself (`aegis scan .env`). Outside a git repository it walks the directory and skips `node_modules`, VCS and virtualenv folders. |
 | `aegis scan --staged` | Scans lines added in the index (for pre-commit hooks). The full staged blob gives the detector its context, but only added lines are reported. |
 | `aegis scan --history [--since <date>]` | Scans every line ever added on the current branch, including merge resolutions. Reports each secret once, at the oldest commit that added it. |
 | `aegis baseline create` / `update [paths…]` | Records current findings in `.aegis-baseline.json` so later scans report only new ones. `update` keeps the salt, and with paths it refreshes only those. |
@@ -43,7 +43,7 @@ Exit codes: `0` clean, `1` findings at or above `--fail-on`, `2` usage or runtim
 ```yaml
 repos:
   - repo: https://github.com/anonymousz77/aegis
-    rev: v1.0.1
+    rev: v1.0.2
     hooks:
       - id: aegis
 ```
@@ -53,7 +53,7 @@ The hook runs the `aegis` binary from your PATH, so install the CLI first.
 ## GitHub Action
 
 ```yaml
-- uses: anonymousz77/aegis@v1.0.1
+- uses: anonymousz77/aegis@v1.0.2
   with:
     fail-on: medium # or high: fewer false alarms, but about one credential in five passes
 ```

@@ -178,6 +178,12 @@ export async function repoRoot(cwd: string): Promise<string | null> {
   }
 }
 
+/** Untracked files under `pathspecs` that git ignores. A folder that is ignored as a whole is one entry with a `/` at its end. */
+export async function ignoredPaths(root: string, pathspecs: readonly string[]): Promise<string[]> {
+  const specs = pathspecs.map((p) => p || '.')
+  return nulList(await text(root, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory', '--', ...specs]))
+}
+
 /** Tracked and untracked, non-ignored files under `pathspecs` (repo-relative, forward slashes). */
 export async function listFiles(root: string, pathspecs: readonly string[]): Promise<string[]> {
   const specs = pathspecs.map((p) => p || '.')

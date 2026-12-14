@@ -154,6 +154,27 @@ describe('aegis scan', () => {
     expect(r.code).toBe(0)
   })
 
+  it('says what git ignores, and scans an ignored file that is named', async () => {
+    write('.gitignore', '.env\nbuild/\n')
+    write('.env', `TOKEN=${PAT2}\n`)
+    write('build/a.js', `const t = "${PAT2}"\n`)
+    write('build/b.js', 'x\n')
+    fs.mkdirSync(path.join(repo, 'inner'))
+    execFileSync('git', ['init', '-q'], { cwd: path.join(repo, 'inner') })
+    write('inner/c.js', `const t = "${PAT2}"\n`)
+
+    const all = await run('scan', '--verbose')
+    expect(all.out).not.toContain('.env:')
+    expect(all.out).toContain('3 ignored or linked paths left out')
+    for (const line of ['left out .env: ignored by git', 'left out build/: ignored by git', 'left out inner/: a repository of its own']) expect(all.err).toContain(line)
+
+    const named = await run('scan', '.env')
+    expect(named.code).toBe(1)
+    expect(named.out).toContain('.env:1')
+    expect(named.out).not.toContain('left out')
+    expect((await run('scan', 'build')).out).toContain('1 ignored or linked path left out')
+  })
+
   it('scans a directory that is not a git repository', async () => {
     // Outside the project checkout, so no enclosing repository is found.
     const plain = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aegis-plain-')))
@@ -167,6 +188,7 @@ describe('aegis scan', () => {
       const code = await main(['scan', '--format', 'json'], io)
       expect(code).toBe(1)
       expect(JSON.parse(out).findings.map((f: { file: string }) => f.file)).toEqual(['src/app.ts'])
+      expect(JSON.parse(out).stats.coverage.leftOut).toBe(1)
     } finally {
       fs.rmSync(plain, { recursive: true, force: true })
     }

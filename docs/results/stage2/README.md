@@ -84,7 +84,8 @@ Another 600 test credentials have formats of vendors that were invented for the 
 *   **Unseen families got harder.** The third model found 93.6% of them on average. This one has seen
     three times as many kinds of benign strings and is more careful with what it does not know.
 *   **LightGBM and scikit-learn are a tie.** All six candidates found 98.8% to 99.4% of the test
-    credentials, with 3.4 to 4.5 alarmed files per 1,000. The shipped one was ahead on validation by one credential.
+    credentials, with 3.4 to 4.5 alarmed files per 1,000. Of the two trained with the chosen
+    features, the shipped one was ahead on validation by one credential.
 
 ## A transformer instead of trees
 
