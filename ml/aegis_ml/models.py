@@ -88,10 +88,13 @@ def look_alike_weights(df: pd.DataFrame, names: list[str]) -> np.ndarray:
     return out
 
 
-def negative_weights(df: pd.DataFrame, names: list[str]) -> np.ndarray:
+def training_weights(df: pd.DataFrame, names: list[str]) -> np.ndarray:
     """1/sqrt(n) for n negatives of one length and character class in one file:
-    a data file with 2,000 IDs counts like ~45 examples instead of 2,000."""
+    a data file with 2,000 IDs counts like ~45 examples instead of 2,000. 1 for
+    positives, except `bare_hash_positives`."""
     out: np.ndarray = np.where(df["label"].to_numpy() == 1, 1.0, look_alike_weights(df, names))
+    if BARE_HASH_WEIGHT != 1:
+        out[bare_hash_positives(df, names)] = BARE_HASH_WEIGHT
     return out
 
 
@@ -108,6 +111,29 @@ def ambiguous_negatives(df: pd.DataFrame, names: list[str]) -> np.ndarray:
         & (_col(df, names, "word_segment_frac") < 0.5)
         & (_col(df, names, "placeholder_like") == 0)
         & (_col(df, names, "path_lockfile") == 0)
+        & (_col(df, names, "file_extension") == 0)  # `"assetToken": "a9f98b23/icon.png"`
+        & (_col(df, names, "is_map_key") == 0)
+    )
+    return out
+
+
+# Weight of a training secret that nothing on its line or the lines beside it calls a credential and
+# that has the shape of a hash or UUID. 1 = like every other example.
+BARE_HASH_WEIGHT = float(os.environ.get("AEGIS_BARE_HASH_WEIGHT", "1"))
+
+
+def bare_hash_positives(df: pd.DataFrame, names: list[str]) -> np.ndarray:
+    """Secrets of hexadecimal digits without any word about credentials around them.
+
+    40% of the generated placements have a neutral name or none. For most formats
+    that is harmless, but in real code a bare `x = "<40 hex digits>"` is nearly always a
+    commit or a checksum. Counted in full, these examples teach the opposite."""
+    out: np.ndarray = (
+        (df["label"].to_numpy() == 1)
+        & ((_col(df, names, "charset_hex") == 1) | (_col(df, names, "is_uuid") == 1))
+        & (_col(df, names, "ident_credential") == 0)
+        & (_col(df, names, "line_credential_kw") == 0)
+        & (_col(df, names, "near_credential_kw") == 0)
     )
     return out
 

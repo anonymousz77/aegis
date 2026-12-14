@@ -5,11 +5,14 @@
 # `split` assigns whole repositories to train / val / test so no repository's
 # code appears in two splits.
 #
-# Test-set hygiene: a test repository serves one final run. After the first
-# iteration its false positives were analysed; after the second its results were
-# known; after the third its files were used in the first scanner comparison. Each
-# time the used test repositories moved to train / val and new ones were added,
-# whose files are never inspected before the next final evaluation.
+# Test-set hygiene: a test repository serves one final run. After every final run its
+# repositories were studied or used elsewhere (false positives after the first, third and
+# fourth, the scanner comparison after the third), so they moved to train and new ones
+# were added, whose files are never inspected before the next final run.
+#
+# The repositories marked "fifth iteration" were drawn by a seeded shuffle within each
+# language from a list of well-known projects with a permissive license. Validation was
+# replaced as a whole: its false alarms had been studied, so it promised too much.
 repos:
   # --- train
   - {name: expressjs/express, split: train}
@@ -69,47 +72,208 @@ repos:
   - {name: koajs/koa, split: train}
   - {name: go-gitea/gitea, split: train}
   - {name: phoenixframework/phoenix, split: train}
-  # --- val
-  - {name: tailwindlabs/tailwindcss, split: val}
-  - {name: vuejs/core, split: val}
-  - {name: fastify/fastify, split: val}
-  - {name: pydantic/pydantic, split: val}
-  - {name: pallets/jinja, split: val}
-  - {name: fastapi/sqlmodel, split: val}
-  - {name: spf13/cobra, split: val}
-  - {name: caddyserver/caddy, split: val}
-  - {name: labstack/echo, split: val}
-  - {name: hyperium/hyper, split: val}
-  - {name: spring-projects/spring-petclinic, split: val}
-  - {name: mockito/mockito, split: val}
-  - {name: symfony/console, split: val}
-  - {name: puma/puma, split: val}
-  - {name: terraform-aws-modules/terraform-aws-vpc, split: val}
-  - {name: remix-run/react-router, split: val}
-  - {name: aio-libs/aiohttp, split: val}
-  - {name: go-chi/chi, split: val}
-  - {name: ktorio/ktor, split: val}
-  - {name: guzzle/guzzle, split: val}
-  - {name: App-vNext/Polly, split: val}
-  - {name: prometheus-community/helm-charts, split: val}
-  - {name: tokio-rs/axum, split: val}
-  - {name: gofiber/fiber, split: val}
-  - {name: slimphp/Slim, split: val}
-  - {name: TanStack/query, split: val}
-  - {name: grafana/helm-charts, split: val}
-  # --- test (added for the fourth iteration; never inspected before the final run)
-  - {name: pallets/click, split: test}
-  - {name: tornadoweb/tornado, split: test}
-  - {name: psf/black, split: test}
-  - {name: nodejs/undici, split: test}
-  - {name: reduxjs/redux-toolkit, split: test}
-  - {name: argoproj/argo-cd, split: test}
-  - {name: go-gorm/gorm, split: test}
-  - {name: kubernetes-sigs/kustomize, split: test}
-  - {name: spring-projects/spring-boot, split: test}
-  - {name: InsertKoinIO/koin, split: test}
-  - {name: launchbadge/sqlx, split: test}
-  - {name: fastlane/fastlane, split: test}
-  - {name: composer/composer, split: test}
-  - {name: NLog/NLog, split: test}
-  - {name: apple/swift-nio, split: test}
+  - {name: tailwindlabs/tailwindcss, split: train}
+  - {name: vuejs/core, split: train}
+  - {name: fastify/fastify, split: train}
+  - {name: pydantic/pydantic, split: train}
+  - {name: pallets/jinja, split: train}
+  - {name: fastapi/sqlmodel, split: train}
+  - {name: spf13/cobra, split: train}
+  - {name: caddyserver/caddy, split: train}
+  - {name: labstack/echo, split: train}
+  - {name: hyperium/hyper, split: train}
+  - {name: spring-projects/spring-petclinic, split: train}
+  - {name: mockito/mockito, split: train}
+  - {name: symfony/console, split: train}
+  - {name: puma/puma, split: train}
+  - {name: terraform-aws-modules/terraform-aws-vpc, split: train}
+  - {name: remix-run/react-router, split: train}
+  - {name: aio-libs/aiohttp, split: train}
+  - {name: go-chi/chi, split: train}
+  - {name: ktorio/ktor, split: train}
+  - {name: guzzle/guzzle, split: train}
+  - {name: App-vNext/Polly, split: train}
+  - {name: prometheus-community/helm-charts, split: train}
+  - {name: tokio-rs/axum, split: train}
+  - {name: gofiber/fiber, split: train}
+  - {name: slimphp/Slim, split: train}
+  - {name: TanStack/query, split: train}
+  - {name: grafana/helm-charts, split: train}
+  - {name: pallets/click, split: train}
+  - {name: tornadoweb/tornado, split: train}
+  - {name: psf/black, split: train}
+  - {name: nodejs/undici, split: train}
+  - {name: reduxjs/redux-toolkit, split: train}
+  - {name: argoproj/argo-cd, split: train}
+  - {name: go-gorm/gorm, split: train}
+  - {name: kubernetes-sigs/kustomize, split: train}
+  - {name: spring-projects/spring-boot, split: train}
+  - {name: InsertKoinIO/koin, split: train}
+  - {name: launchbadge/sqlx, split: train}
+  - {name: fastlane/fastlane, split: train}
+  - {name: composer/composer, split: train}
+  - {name: NLog/NLog, split: train}
+  - {name: apple/swift-nio, split: train}
+  # --- train, added for the fifth iteration
+  - {name: activeadmin/activeadmin, split: train}
+  - {name: apache/kafka, split: train}
+  - {name: astral-sh/ruff, split: train}
+  - {name: aws/aws-sam-cli, split: train}
+  - {name: Azure/azure-sdk-for-js, split: train}
+  - {name: babel/babel, split: train}
+  - {name: briannesbitt/Carbon, split: train}
+  - {name: cakephp/cakephp, split: train}
+  - {name: dbt-labs/dbt, split: train}
+  - {name: denoland/deno, split: train}
+  - {name: docker-library/official-images, split: train}
+  - {name: doctrine/orm, split: train}
+  - {name: dotnet/efcore, split: train}
+  - {name: elixir-ecto/ecto, split: train}
+  - {name: eslint/eslint, split: train}
+  - {name: explosion/spaCy, split: train}
+  - {name: expressjs/session, split: train}
+  - {name: fastapi/typer, split: train}
+  - {name: felangel/bloc, split: train}
+  - {name: fluxcd/flux2, split: train}
+  - {name: fmtlib/fmt, split: train}
+  - {name: getmoto/moto, split: train}
+  - {name: google/googletest, split: train}
+  - {name: goreleaser/goreleaser, split: train}
+  - {name: gorilla/mux, split: train}
+  - {name: gorilla/websocket, split: train}
+  - {name: Homebrew/brew, split: train}
+  - {name: huggingface/datasets, split: train}
+  - {name: influxdata/telegraf, split: train}
+  - {name: jaegertracing/jaeger, split: train}
+  - {name: jenkinsci/docker, split: train}
+  - {name: jupyter/notebook, split: train}
+  - {name: knative/serving, split: train}
+  - {name: Kotlin/kotlinx.coroutines, split: train}
+  - {name: kubernetes-sigs/kind, split: train}
+  - {name: kubernetes/ingress-nginx, split: train}
+  - {name: langchain-ai/langchain, split: train}
+  - {name: libuv/libuv, split: train}
+  - {name: micronaut-projects/micronaut-core, split: train}
+  - {name: microsoft/playwright, split: train}
+  - {name: mobxjs/mobx, split: train}
+  - {name: moby/moby, split: train}
+  - {name: mozilla/pdf.js, split: train}
+  - {name: mui/material-ui, split: train}
+  - {name: nats-io/nats-server, split: train}
+  - {name: node-fetch/node-fetch, split: train}
+  - {name: nunit/nunit, split: train}
+  - {name: nuxt/nuxt, split: train}
+  - {name: octokit/octokit.js, split: train}
+  - {name: pallets/werkzeug, split: train}
+  - {name: payloadcms/payload, split: train}
+  - {name: pinojs/pino, split: train}
+  - {name: playframework/playframework, split: train}
+  - {name: pmndrs/zustand, split: train}
+  - {name: prisma/orm, split: train}
+  - {name: prometheus/alertmanager, split: train}
+  - {name: quarkusio/quarkus, split: train}
+  - {name: realm/SwiftLint, split: train}
+  - {name: redis/go-redis, split: train}
+  - {name: redis/ioredis, split: train}
+  - {name: resilience4j/resilience4j, split: train}
+  - {name: rubocop/rubocop, split: train}
+  - {name: scikit-learn/scikit-learn, split: train}
+  - {name: seanmonstar/reqwest, split: train}
+  - {name: sharkdp/bat, split: train}
+  - {name: slackapi/bolt-js, split: train}
+  - {name: SnapKit/SnapKit, split: train}
+  - {name: stretchr/testify, split: train}
+  - {name: stripe/stripe-node, split: train}
+  - {name: stripe/stripe-python, split: train}
+  - {name: symfony/symfony, split: train}
+  - {name: terraform-aws-modules/terraform-aws-eks, split: train}
+  - {name: Textualize/rich, split: train}
+  - {name: uber-go/zap, split: train}
+  - {name: urfave/cli, split: train}
+  - {name: urllib3/urllib3, split: train}
+  - {name: valyala/fasthttp, split: train}
+  - {name: vitest-dev/vitest, split: train}
+  - {name: websockets/ws, split: train}
+  - {name: winstonjs/winston, split: train}
+  - {name: yiisoft/yii2, split: train}
+  # --- val, new in the fifth iteration
+  - {name: abseil/abseil-cpp, split: val}
+  - {name: angular/angular, split: val}
+  - {name: apache/airflow, split: val}
+  - {name: apollographql/apollo-client, split: val}
+  - {name: apple/swift-argument-parser, split: val}
+  - {name: argoproj/argo-workflows, split: val}
+  - {name: auth0/node-jsonwebtoken, split: val}
+  - {name: Automattic/mongoose, split: val}
+  - {name: capistrano/capistrano, split: val}
+  - {name: cli/cli, split: val}
+  - {name: cloudposse/terraform-aws-components, split: val}
+  - {name: crossplane/crossplane, split: val}
+  - {name: dapr/dapr, split: val}
+  - {name: derailed/k9s, split: val}
+  - {name: diesel-rs/diesel, split: val}
+  - {name: discordjs/discord.js, split: val}
+  - {name: docker/compose, split: val}
+  - {name: flutter/packages, split: val}
+  - {name: golang-jwt/jwt, split: val}
+  - {name: google/dagger, split: val}
+  - {name: grpc/grpc-go, split: val}
+  - {name: istio/istio, split: val}
+  - {name: jaredhanson/passport, split: val}
+  - {name: keycloak/keycloak, split: val}
+  - {name: minio/minio-go, split: val}
+  - {name: mkdocs/mkdocs, split: val}
+  - {name: moment/moment, split: val}
+  - {name: mybatis/mybatis-3, split: val}
+  - {name: nushell/nushell, split: val}
+  - {name: omniauth/omniauth, split: val}
+  - {name: onevcat/Kingfisher, split: val}
+  - {name: openai/openai-python, split: val}
+  - {name: pandas-dev/pandas, split: val}
+  - {name: pulumi/examples, split: val}
+  - {name: pypa/pip, split: val}
+  - {name: react-hook-form/react-hook-form, split: val}
+  - {name: request/request, split: val}
+  - {name: restsharp/RestSharp, split: val}
+  - {name: saltstack/salt, split: val}
+  - {name: sebastianbergmann/phpunit, split: val}
+  - {name: Seldaek/monolog, split: val}
+  - {name: sendgrid/sendgrid-nodejs, split: val}
+  - {name: sequelize/sequelize, split: val}
+  - {name: spatie/laravel-permission, split: val}
+  - {name: spf13/viper, split: val}
+  - {name: sqlalchemy/sqlalchemy, split: val}
+  - {name: starship/starship, split: val}
+  - {name: tauri-apps/tauri, split: val}
+  - {name: thephpleague/flysystem, split: val}
+  - {name: twilio/twilio-python, split: val}
+  - {name: typeorm/typeorm, split: val}
+  - {name: vercel/examples, split: val}
+  # --- test, added for the fifth iteration; never inspected before the final run
+  - {name: ant-design/ant-design, split: test}
+  - {name: astral-sh/uv, split: test}
+  - {name: boto/boto3, split: test}
+  - {name: chartjs/Chart.js, split: test}
+  - {name: containerd/containerd, split: test}
+  - {name: d3/d3, split: test}
+  - {name: devlooped/moq, split: test}
+  - {name: electron/electron, split: test}
+  - {name: filp/whoops, split: test}
+  - {name: GoogleCloudPlatform/microservices-demo, split: test}
+  - {name: helm/helm, split: test}
+  - {name: immerjs/immer, split: test}
+  - {name: jackc/pgx, split: test}
+  - {name: jestjs/jest, split: test}
+  - {name: JetBrains/Exposed, split: test}
+  - {name: knex/knex, split: test}
+  - {name: lostisland/faraday, split: test}
+  - {name: netty/netty, split: test}
+  - {name: nextauthjs/next-auth, split: test}
+  - {name: nikic/PHP-Parser, split: test}
+  - {name: panva/jose, split: test}
+  - {name: pointfreeco/swift-composable-architecture, split: test}
+  - {name: python-attrs/attrs, split: test}
+  - {name: rclone/rclone, split: test}
+  - {name: samuelcolvin/watchfiles, split: test}
+  - {name: Shopify/liquid, split: test}
+  - {name: sirupsen/logrus, split: test}

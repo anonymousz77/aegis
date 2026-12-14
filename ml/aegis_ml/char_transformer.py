@@ -35,7 +35,7 @@ from torch import nn
 from aegis_ml.dataset import Data, load, subset
 from aegis_ml.evaluate import file_codes, secret_ids
 from aegis_ml.metrics import clean_file_alarms, fit_calibrator, pr_auc, secret_level_recall, threshold_for_new_repos
-from aegis_ml.models import BUDGET_FILES_PER_1K, ambiguous_negatives, design_matrix, negative_weights
+from aegis_ml.models import BUDGET_FILES_PER_1K, ambiguous_negatives, design_matrix, training_weights
 
 MAX_CHARS = 96
 VOCAB = 97  # 0 pads, 1 is anything outside printable ASCII, 2.. are the 95 printable characters
@@ -160,7 +160,7 @@ def run(data: Data, with_features: bool, epochs: int, negatives_per_epoch: int, 
     chars, features = inputs(tr)
     model = CharTransformer(features.shape[1])
     started = time.perf_counter()
-    y, w = tr["label"].to_numpy(), negative_weights(tr, data.feature_names)
+    y, w = tr["label"].to_numpy(), training_weights(tr, data.feature_names)
     train(model, chars, features, y, w, epochs=epochs, negatives_per_epoch=negatives_per_epoch, seed=seed)
     minutes = (time.perf_counter() - started) / 60
 

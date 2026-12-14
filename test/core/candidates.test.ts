@@ -165,6 +165,33 @@ describe('strings that are public by definition', () => {
     expect(tokens('"da39a3ee5e6b4b0d3255bfef95601890afd80709"')).toEqual([])
   })
 
+  it('does not propose GUIDs in the notation of .NET and the Windows registry', () => {
+    const guid = ['020354EE-5073', '4BB5-9AA2', 'A7EADA8CAD09'].join('-')
+    for (const line of [
+      `<Project>{${guid}}</Project>`,
+      `<ProjectGuid>{${guid}}</ProjectGuid>`,
+      `Project("{${guid}}") = "Core", "Core.csproj", "{${guid}}"`,
+      `[assembly: Guid("${guid}")]`,
+    ]) {
+      expect(tokens(line), line).toEqual([])
+    }
+    expect(tokens(`server_token = "${guid}"`)).toEqual([guid])
+    expect(tokens(`apiKey="{${guid}}"`)).toEqual([`{${guid}}`])
+    expect(tokens(`value = "${guid}"`)).toEqual([guid])
+  })
+
+  it('does not propose trace identifiers of the W3C', () => {
+    const trace = ['00', 'ecdd1f5a7e1068ac9b0d044aa165ca4c', '3be53185e6024eb4', '01'].join('-')
+    expect(tokens(`traceparent: ${trace}`)).toEqual([])
+    expect(tokens(`headers = { traceparent: "${trace}" }`)).toEqual([])
+  })
+
+  it('does not propose the commit of a Composer package', () => {
+    expect(tokens(`"reference": "${sha}"`)).toEqual([])
+    expect(tokens(`'reference' => '${sha}',`)).toEqual([])
+    expect(tokens(`"preference": "${sha}"`)).toEqual([sha])
+  })
+
   it('does not propose a call that yields the secret', () => {
     expect(tokens('secret_key = base64.urlsafe_b64decode(fernet_key)')).toEqual([])
   })

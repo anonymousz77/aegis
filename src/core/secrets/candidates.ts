@@ -113,8 +113,14 @@ const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
  * `git checkout <sha>`, `pkg.git#<sha>`, `uses: owner/action@<sha>`.
  */
 export const GIT_REF =
-  /(?:\b(?:ref|rev|revision|commit|commit_?(?:id|sha|hash)|git_?(?:head|sha|ref|commit)|target_?commitish)\b['"]?[ \t]*(?::|=|=>)?[ \t]*['"`]?|\bgit[ \t]+(?:checkout|cherry-pick|reset[ \t]+--hard|revert|show)[ \t]+['"]?|\buses:[ \t]*['"]?[\w./-]{1,60}@|\.git[@#]|\/(?:commit|tree|blob)\/)$/i
+  /(?:\b(?:ref|reference|rev|revision|commit|commit_?(?:id|sha|hash)|git_?(?:head|sha|ref|commit)|target_?commitish)\b['"]?[ \t]*(?::|=|=>)?[ \t]*['"`]?|\bgit[ \t]+(?:checkout|cherry-pick|reset[ \t]+--hard|revert|show)[ \t]+['"]?|\buses:[ \t]*['"]?[\w./-]{1,60}@|\.git[@#]|\/(?:commit|tree|blob)\/)$/i
 const GIT_REF_BEHIND = 80
+
+const GUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+/** `Guid("…")`; together with `{…}` the notation .NET and the Windows registry use for names of things. */
+const GUID_CALL = /\bGuid\w*\(\s*"$/i
+/** W3C trace context: version, trace, parent, flags. Sent in the clear with every request. */
+const TRACE_PARENT = /^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$/
 
 /** Printed in specifications and textbooks, so in use everywhere and never secret. */
 const PUBLIC_VALUES = new Set([
@@ -136,7 +142,12 @@ export function extractCandidates(text: string): Candidate[] {
 
   const add = (token: string, start: number, quote: QuoteKind, origin: CandidateOrigin): void => {
     if (out.length >= MAX_CANDIDATES_PER_FILE) return
-    if (token.length > MAX_CANDIDATE_LENGTH || PUBLIC_VALUES.has(token)) return
+    if (token.length > MAX_CANDIDATE_LENGTH || PUBLIC_VALUES.has(token) || TRACE_PARENT.test(token)) return
+    if (GUID.test(token)) {
+      const before = text.slice(Math.max(0, start - GIT_REF_BEHIND), start)
+      const named = (before.endsWith('{') && text[start + token.length] === '}') || GUID_CALL.test(before)
+      if (named && !CREDENTIAL_IDENTIFIER.test(before.slice(-24))) return
+    }
     if (COMMIT.test(token)) {
       // A credential word beside it wins: `secret.revision = "…"` may hold a key.
       const before = text.slice(Math.max(0, start - GIT_REF_BEHIND), start)

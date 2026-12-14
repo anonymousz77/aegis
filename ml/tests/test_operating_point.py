@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 
+from aegis_ml import models
 from aegis_ml.metrics import (
     clean_file_alarms,
     fit_calibrator,
     threshold_for_file_budget,
     threshold_for_new_repos,
 )
-from aegis_ml.models import ambiguous_negatives, negative_weights
+from aegis_ml.models import ambiguous_negatives, bare_hash_positives, training_weights
 
 
 def test_budget_threshold_allows_exactly_the_budgeted_files() -> None:
@@ -57,6 +59,12 @@ NAMES = [
     "word_segment_frac",
     "placeholder_like",
     "path_lockfile",
+    "file_extension",
+    "is_map_key",
+    "is_uuid",
+    "ident_credential",
+    "line_credential_kw",
+    "near_credential_kw",
 ]
 
 
@@ -67,13 +75,15 @@ def frame(rows: list[dict[str, object]]) -> pd.DataFrame:
 def base(**over: object) -> dict[str, object]:
     return {
         "label": 0, "repo": "o/r", "path": "a.json", "len": 16, "charset_hex": 1, "charset_alnum": 1, "charset_base64": 1,
-        "ident_credential_tail": 0, "word_segment_frac": 0.0, "placeholder_like": 0, "path_lockfile": 0, **over,
+        "ident_credential_tail": 0, "word_segment_frac": 0.0, "placeholder_like": 0, "path_lockfile": 0,
+        "file_extension": 0, "is_map_key": 0, "is_uuid": 0, "ident_credential": 0, "line_credential_kw": 0,
+        "near_credential_kw": 0, **over,
     }  # fmt: skip
 
 
 def test_many_look_alikes_of_one_file_share_their_weight() -> None:
     df = frame([base() for _ in range(100)] + [base(path="b.json")] + [base(label=1, repo=None, path=None)])
-    w = negative_weights(df, NAMES)
+    w = training_weights(df, NAMES)
     assert np.allclose(w[:100], 0.1)
     assert w[100] == 1.0 and w[101] == 1.0
 
@@ -86,9 +96,31 @@ def test_random_literals_named_like_credentials_are_ambiguous() -> None:
             base(ident_credential_tail=1, placeholder_like=1),
             base(),
             base(label=1, ident_credential_tail=1),
+            base(ident_credential_tail=1, file_extension=1),
+            base(ident_credential_tail=1, is_map_key=1),
         ]
     )
-    assert ambiguous_negatives(df, NAMES).tolist() == [True, False, False, False, False]
+    assert ambiguous_negatives(df, NAMES).tolist() == [True, *[False] * 6]
+
+
+def test_a_secret_that_looks_like_a_checksum_counts_less_unless_something_calls_it_a_credential(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    df = frame(
+        [
+            base(label=1),
+            base(label=1, charset_hex=0, is_uuid=1),
+            base(label=1, charset_hex=0),
+            base(label=1, ident_credential=1),
+            base(label=1, line_credential_kw=1),
+            base(label=1, near_credential_kw=1),
+            base(),
+        ]
+    )
+    assert bare_hash_positives(df, NAMES).tolist() == [True, True, *[False] * 5]
+    assert training_weights(df, NAMES).tolist() == [1.0] * 7
+    monkeypatch.setattr(models, "BARE_HASH_WEIGHT", 0.25)
+    assert training_weights(df, NAMES).tolist() == [0.25, 0.25, *[1.0] * 5]
 
 
 def test_the_margin_for_new_repositories_depends_on_how_alarms_cluster() -> None:

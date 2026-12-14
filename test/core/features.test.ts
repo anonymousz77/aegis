@@ -12,7 +12,7 @@ function features(text: string, path = '/repo/src/app.ts'): number[][] {
 describe('stage-2 features', () => {
   it('has a fixed, unique, ordered schema', () => {
     expect(new Set(FEATURE_NAMES).size).toBe(FEATURE_COUNT)
-    expect(tokenFeatures('abc').length + 39).toBe(FEATURE_COUNT)
+    expect(tokenFeatures('abc').length + 43).toBe(FEATURE_COUNT)
   })
 
   it('token shape: hex hash, uuid, jwt, version, path, placeholder', () => {
@@ -153,6 +153,44 @@ describe('stage-2 features', () => {
     }
     expect(url('postgres', 'Postgres', 'db')[idx('url_password_is_user')]).toBe(1)
     expect(features(`const apiKey = "${strong}${strong}"`)[0][idx('in_url_password')]).toBe(0)
+  })
+
+  describe('context v8', () => {
+    const tok = 'Zm9vYmFyYmF6cXV4cXV1eA'
+    const last = (text: string, name: (typeof FEATURE_NAMES)[number]): number => features(text).at(-1)![idx(name)]
+
+    it('names of things that are public: projects, traces, alphabets', () => {
+      for (const id of ['projectId', 'PROJECT_2', 'boundary', 'traceId', 'deviceNumber', 'BASE62_ALPHABET', 'expected', 'Content-Type']) {
+        expect(last(`"${id}": "${tok}"`, 'ident_public'), id).toBe(1)
+      }
+      for (const id of ['projectKey', 'value', 'data', 'apiToken', 'trace_secret', 'header']) {
+        expect(last(`"${id}": "${tok}"`, 'ident_public'), id).toBe(0)
+      }
+    })
+
+    it('a token that is itself the name of an entry', () => {
+      for (const text of [`{ "${tok}": 3 }`, `'${tok}' => $baseDir . '/a.php',`, `map["${tok}"] = load()`]) {
+        expect(last(text, 'is_map_key'), text).toBe(1)
+      }
+      for (const text of [`key = "${tok}"`, `live ? "${tok}" : "none"`, `{ "a": "${tok}" }`, `map["a"] == "${tok}"`, `curl -H "x: ${tok}:"`]) {
+        expect(last(text, 'is_map_key'), text).toBe(0)
+      }
+    })
+
+    it('file names', () => {
+      expect(last('"token": "Purple7/v4/15/29/8c/mzl.ilzvldfr.png"', 'file_extension')).toBe(1)
+      expect(last('x = "2a912f38-5dbc-4fc3-a5b3-1bf184b2b021.ipa"', 'file_extension')).toBe(1)
+      expect(last(`x = "${tok}"`, 'file_extension')).toBe(0)
+      expect(last('x = "eyJhbGciOi.eyJzdWIiOi.c2lnbmF0"', 'file_extension')).toBe(0)
+    })
+
+    it('base64 that only holds text', () => {
+      const share = (text: string): number => last(`x = "${Buffer.from(text, 'latin1').toString('base64')}"`, 'decoded_text')
+      expect(share('Lorem ipsum dolor sit')).toBe(1)
+      expect(share('{"test":"data"}')).toBe(1)
+      expect(share('\x00\x01\x02\x03\x04\x05\x06\x07\x08\x0b\x0c\x0e\x0f')).toBe(0)
+      expect(last('x = "some-words.and.dots"', 'decoded_text')).toBe(0)
+    })
   })
 
   it('recognises the passwords of examples and default installations', () => {

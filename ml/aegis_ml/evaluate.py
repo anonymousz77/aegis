@@ -61,6 +61,7 @@ from aegis_ml.metrics import (  # noqa: E402
     threshold_for_file_budget,
 )
 from aegis_ml.models import (  # noqa: E402
+    BARE_HASH_WEIGHT,
     BUDGET_FILES_PER_1K,
     BUDGET_FILES_PER_1K_HIGH,
     CRED_WEIGHT,
@@ -69,7 +70,7 @@ from aegis_ml.models import (  # noqa: E402
     design_matrix,
     fit_calibrated,
     look_alike_weights,
-    negative_weights,
+    training_weights,
     vendor_identity_columns,
 )
 from aegis_ml.paths import REPO_ROOT, RESULTS_DIR, data_dir  # noqa: E402
@@ -97,7 +98,7 @@ def fit_variant(
     tr = tr[~ambiguous]
     va = subset(data, "val", exclude_family=exclude_family)
     vocab = vendor_identity_columns(tr) if variant == "vendor_identity" else None
-    weights = negative_weights(tr, data.feature_names)
+    weights = training_weights(tr, data.feature_names)
     # Human-labelled lines of real repositories. A held-out family must not return through them.
     ctr = cred_training(data, "train", generic_only=exclude_family is not None)
     cva = cred_training(data, "val", generic_only=exclude_family is not None)
@@ -194,7 +195,9 @@ def secret_ids(
 def inputs_digest() -> str:
     """Changes whenever the training code, its settings, its libraries or the dataset do."""
     h = hashlib.sha256()
-    h.update(f"{CRED_WEIGHT};{sklearn.__version__};{lightgbm.__version__};{np.__version__};".encode())
+    h.update(
+        f"{CRED_WEIGHT};{BARE_HASH_WEIGHT};{sklearn.__version__};{lightgbm.__version__};{np.__version__};".encode()
+    )
     for name in ("dataset.py", "evaluate.py", "metrics.py", "models.py"):
         h.update((Path(__file__).parent / name).read_bytes())
     for f in sorted((data_dir() / "datasets").glob("*.parquet")):
@@ -542,7 +545,7 @@ def value_shape(token: str) -> str:
     return " ".join(k if n == 1 else f"{k}{n}" for k, n in out)
 
 
-def validation_report(data: Data, m: Calibrated, vocab: list[str] | None, limit: int = 120) -> str:
+def validation_report(data: Data, m: Calibrated, vocab: list[str] | None, limit: int = 250) -> str:
     """Where the model is wrong on validation data: missed secrets by format and place,
     and the clean files with a false alarm. Names places and shapes, never a value."""
     va = subset(data, "val")

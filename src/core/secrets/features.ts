@@ -13,7 +13,7 @@ import { shannonEntropy } from './entropy'
  * Every feature is provider-agnostic: none encodes a vendor prefix or which
  * rule matched, so the classifier can generalise to unseen providers (G2).
  */
-export const FEATURE_SCHEMA_VERSION = 7
+export const FEATURE_SCHEMA_VERSION = 8
 
 export const FEATURE_NAMES = [
   // token shape
@@ -96,6 +96,11 @@ export const FEATURE_NAMES = [
   'url_host_local',
   'url_password_is_user',
   'default_password',
+  // schema v8: more signs that a random-looking value is public
+  'ident_public',
+  'is_map_key',
+  'file_extension',
+  'decoded_text',
 ] as const
 
 export type FeatureName = (typeof FEATURE_NAMES)[number]
@@ -117,6 +122,21 @@ const LINE_CODEC = /(decode|encode|hex|base64|hash|digest|checksum|signature|fin
 /** Last word of an identifier that names the credential itself (`apiKey`), not something about it (`tokenType`). */
 const CREDENTIAL_TAIL =
   /^(key|keys|secret|secrets|token|tokens|password|passwords|passwd|passphrase|pwd|pass|pat|credential|credentials|creds|bearer|apikey|dsn)$/
+/**
+ * Last word of an identifier for something that is shown, stored or sent in the clear: `projectId`,
+ * `boundary`, `BASE62_ALPHABET`. Found by counting which names open-source projects give to
+ * random-looking values; neutral ones (`value`, `data`, `header`) say nothing and are left out.
+ */
+const PUBLIC_TAIL = new Set(
+  (
+    'id ids uid uuid guid oid sid sha md hash digest checksum sum etag fingerprint commit revision rev reference ref version ' +
+    'project device trace traceparent span container image asset icon instance node pod cluster namespace region zone arn account tenant subscription ' +
+    'alphabet charset chars characters letters pattern regex regexp format type suite suites cipher algorithm toolchain target triple ' +
+    'slug title label message msg email mail host hostname domain date time timestamp number count size range length ' +
+    'signature sig mac opaque cursor before after branch tag build snapshot parent tree blob ' +
+    'expected expect actual query user username login href src link location path file filename url uri boundary nonce serial locale lang'
+  ).split(' ')
+)
 const DATA_EXT = new Set(['.snap', '.svg', '.csv', '.tsv', '.map', '.har', '.ipynb', '.lock', '.sum', '.po', '.pot', '.dat'])
 const LINE_BENIGN = /(integrity|sha\d+|sha-\d+|hash|checksum|digest|resolved|version|commit|uuid|guid|etag|fingerprint)/i
 const PLACEHOLDER =
@@ -130,6 +150,13 @@ const LOCAL_HOST =
 /** Passwords of examples and default installations, whatever number or mark follows. */
 const DEFAULT_PASSWORD =
   /^(?:my|your|the|some|db|super|test)?[-_]?(?:p[a@][s$][s$](?:w[o0]?r?d|phrase)?|pwd|s[e3]cr[e3]t|admin|administrator|root|user(?:name)?|guest|test(?:ing)?|demo|default|postgres|mysql|redis|mongo|rabbitmq|changeme|change[-_]?it|letmein|qwerty|welcome|foo(?:bar)?|bar|baz|abc|token|hunter)[-_]?(?:p[a@][s$][s$](?:w[o0]?r?d)?|pwd|s[e3]cr[e3]t|key)?[\d!@#$*?.]{0,6}$/i
+
+const FILE_EXTENSION =
+  /\.(?:png|jpe?g|gif|svg|webp|ico|(?:geo)?json|xml|html?|s?css|[cm]?[jt]s|[jt]sx|map|mdx?|txt|ya?ml|toml|csv|pdf|zip|t?gz|tar|jar|war|whl|dll|exe|so|dylib|ipa|apk|aab|deb|rpm|php|py|rb|go|rs|java|kt|cs|swift|[ch](?:pp)?|sh|sql|log|lock|pem|crt|cer|key|pub|wasm|woff2?|ttf|mp[34]|wav|proto|tmpl|snap)$/i
+/** Directly behind a token that names an entry: `"…": 1`, `'…' => 1`, `map["…"] = 1`. */
+const KEY_END = /^['"`](?:[ \t]{0,4}(?:=>|:)|\][ \t]{0,4}=(?!=))/
+/** `live ? "…" : "…"` is a choice between two values. */
+const CHOICE = /\?[ \t]{0,4}['"`]$/
 
 const LOCKFILE_NAMES = new Set([
   'package-lock.json',
@@ -318,6 +345,38 @@ function pemBlocks(text: string): Array<{ from: number; to: number; private: boo
     }
   }
   return blocks
+}
+
+/** True when the identifier's last word names something public. */
+function namesPublic(ident: string): boolean {
+  const w = words(ident)
+    .map((x) => x.toLowerCase().replace(/(?<=[a-z])\d+$/, ''))
+    .filter((x) => !/^\d+$/.test(x))
+  return PUBLIC_TAIL.has(w[w.length - 1] ?? '')
+}
+
+const BASE64_VALUE = new Map([...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].map((c, i) => [c, i]))
+BASE64_VALUE.set('-', 62).set('_', 63)
+
+/** Share of printable characters in what a base64 token decodes to: 1 for encoded text, about 0.37 for random bytes. */
+function decodedTextShare(token: string): number {
+  if (!/^[A-Za-z0-9+/_-]{8,}={0,2}$/.test(token)) return 0
+  let bits = 0
+  let held = 0
+  let bytes = 0
+  let printable = 0
+  for (const c of token.slice(0, 128)) {
+    const v = BASE64_VALUE.get(c)
+    if (v === undefined) break
+    held = ((held << 6) | v) & 0xfff
+    bits += 6
+    if (bits < 8) continue
+    bits -= 8
+    const byte = (held >> bits) & 0xff
+    bytes++
+    if ((byte >= 0x20 && byte < 0x7f) || byte === 0x0a || byte === 0x0d || byte === 0x09) printable++
+  }
+  return printable / bytes
 }
 
 /** True when the identifier's last meaningful word names a credential. */
@@ -555,6 +614,10 @@ export function featurize(text: string, filePath: string, candidates: readonly C
       urlUser !== undefined && LOCAL_HOST.test(text.slice(c.end + 1, c.end + 81)) ? 1 : 0,
       urlUser !== undefined && urlUser.toLowerCase() === c.token.toLowerCase() ? 1 : 0,
       DEFAULT_PASSWORD.test(c.token) ? 1 : 0,
+      ident && namesPublic(ident) ? 1 : 0,
+      KEY_END.test(text.slice(c.end, c.end + 8)) && !CHOICE.test(before) ? 1 : 0,
+      FILE_EXTENSION.test(c.token) ? 1 : 0,
+      decodedTextShare(c.token),
     ]
     return [...tokenFeatures(c.token), ...context].map(sixDecimals)
   })
