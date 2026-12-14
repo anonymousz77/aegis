@@ -198,6 +198,16 @@ describe('strings that are public by definition', () => {
     expect(tokens(`headers = { traceparent: "${trace}" }`)).toEqual([])
   })
 
+  it('does not propose an invitation to a Slack workspace', () => {
+    const invite = ['enQtNzk4MTIwMzQ1Njc4LWQ1', 'ZGI3MzliYzZhZWEyNzYxYzA3NjE0'].join('')
+    const link = `https://join.slack.com/t/aegisers/shared_invite/${invite}`
+    expect(tokens(`Join [our Slack](${link}) and say hello`)).toEqual([])
+    expect(tokens(`slack = "${link}"`)).toEqual([])
+    expect(tokens(`slack: ${link}`)).toEqual([])
+    expect(tokens(`<a href="${link.replace('/enQt', '/zt-1a~enQt')}">`)).toEqual([])
+    expect(tokens(`invite = "${invite}"`)).toEqual([invite])
+  })
+
   it('does not propose the commit of a Composer package', () => {
     expect(tokens(`"reference": "${sha}"`)).toEqual([])
     expect(tokens(`'reference' => '${sha}',`)).toEqual([])

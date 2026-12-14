@@ -38,6 +38,7 @@ def test_rejected_secrets_and_false_alarms_are_listed_once(monkeypatch: pytest.M
             row(**secret, split="test", secret_id="of the test data", x0=0.0),
             row(path="loud.py", x0=0.8),
             row(path="loud.py", line=9, x0=0.7),
+            row(path="close.py", x0=0.4),
             row(path="quiet.py", x0=0.1),
             row(path="of_the_test_data.py", split="test", x0=0.99),
         ]
@@ -54,4 +55,6 @@ def test_rejected_secrets_and_false_alarms_are_listed_once(monkeypatch: pytest.M
     assert report.count("rejected p=") == 1
     assert "alarm p=0.800 o/r loud.py:3 other/none: a12" in report
     assert report.count("alarm p=") == 1
+    assert "close p=0.400 o/r close.py:3 other/none: a12" in report
+    assert report.count("close p=") == 1 and "quiet.py" not in report
     assert "lantern" not in report and "test_data" not in report
