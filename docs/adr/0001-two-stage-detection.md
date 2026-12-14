@@ -33,7 +33,7 @@ stage-2 and must decide how much authority it gets.
 
 | Option | Pros | Cons |
 |---|---|---|
-| Model decides everything (rules become features) | One decision surface; could cut rule FPs on fixtures | A model error hides a real `ghp_…` token; rule identity as a feature caused the OOD gap |
+| Model decides everything (rules become features) | One decision surface; could cut rule FPs on fixtures | A model error hides a real `ghp_…` token; the model could come to depend on the rules it knows |
 | Stage-2 only on entropy hits (current gate) | Fewer model calls | Misses short or low-entropy credentials the gate drops; caps achievable recall |
 | **Chosen: rules authoritative, model filters generic candidates** | Precision from the model where FPs live; recall of rules preserved | Rule false positives (e.g. example keys) still need allowlists/known-example lists |
 
