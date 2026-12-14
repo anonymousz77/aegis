@@ -17,6 +17,9 @@ export interface PoolOptions {
   onWarning?: (message: string) => void
 }
 
+/** These texts stopped two workers in a row; the pool itself goes on. */
+export class PoisonedTextError extends Error {}
+
 interface Job {
   texts: string[]
   attempts: number
@@ -133,7 +136,7 @@ export class EmbedPool {
     const { job } = slot
     if (job) {
       if (job.attempts < MAX_ATTEMPTS) this.queue.unshift(job)
-      else job.reject(new Error(`embedding failed twice: ${why}`))
+      else job.reject(new PoisonedTextError(`embedding failed twice: ${why}`))
     }
     if (!slot.ready || this.crashes.length > (this.options.maxCrashes ?? 3)) {
       // It never started, or keeps dying: restarting will not help.

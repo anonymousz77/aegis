@@ -34,7 +34,7 @@ aegis baseline create
 git add .aegis-baseline.json
 ```
 
-From then on only new findings are reported. The file holds salted fingerprints and no values. `aegis baseline update` drops findings that are gone.
+From then on only new findings are reported. The file holds salted fingerprints and no values. In a pull request, look at changes to this file as carefully as at code: an entry in it hides a finding. `aegis baseline update` drops findings that are gone.
 
 ## Before every commit
 

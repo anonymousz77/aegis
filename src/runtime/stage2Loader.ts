@@ -3,6 +3,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { FEATURE_COUNT } from '../core/secrets/features'
 import { parseStage2Meta, type Stage2Meta, type Stage2Model } from '../core/secrets/stage2'
+import { assertOrtSilenced } from './quietOrt'
 import { scorerFromSession, Stage2LoadError, type OrtModule, type OrtSession } from './stage2Scorer'
 
 export { scorerFromSession, Stage2LoadError, type OrtModule, type OrtSession }
@@ -39,8 +40,11 @@ export interface LoadOptions {
 export function defaultLoadModule(backend: OrtBackend): OrtModule {
   // Lazy requires keep the native binding and the WASM runtime out of activation;
   // both stay external to the bundle so they resolve their own binaries.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  if (backend === 'native') return require('onnxruntime-node') as OrtModule
+  if (backend === 'native') {
+    assertOrtSilenced()
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('onnxruntime-node') as OrtModule
+  }
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const web = require('onnxruntime-web') as OrtModule
   if (web.env?.wasm) {

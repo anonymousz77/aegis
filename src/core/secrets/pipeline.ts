@@ -37,8 +37,11 @@ export function stepDown(severity: Severity): Severity {
   return 'low'
 }
 
+/** Shorter values are passwords, and four known characters and the length would be half of one. */
+export const SHORT_SECRET = 16
+
 export function maskPreview(token: string): string {
-  if (token.length <= 6) return '•'.repeat(token.length)
+  if (token.length < SHORT_SECRET) return '•'.repeat(8)
   return token.slice(0, 2) + '•'.repeat(token.length - 4) + token.slice(-2)
 }
 
@@ -117,6 +120,8 @@ export function scanRules(text: string, opts: ScanOptions): Finding[] {
       )
 
       let severity = contextSeverity
+      // A vendor's format in a test is still worth a warning, and the editor hides what is low.
+      if (severity === 'low' && rule.baseSeverity === 'high' && !signals.includes('known_example_value')) severity = 'medium'
       if (rule.id === URL_PASSWORD_RULE) {
         const password = match[2]
         if (password && isPlaceholderPassword(password) && !signals.includes('known_example_value')) {

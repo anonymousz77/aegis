@@ -13,18 +13,23 @@ Aegis is a VS Code extension and CLI that does two jobs entirely on the develope
 
 1.  **Secret detection.** It finds credentials (API keys, tokens, private keys, connection strings) in
     source files before they are committed. Detection runs in two stages. Stage 1 matches the formats of
-    known vendors, and those matches are always reported. It also proposes every other value that could
-    be a credential. Stage 2, a small model of gradient-boosted trees, decides about the proposed values
-    only: hashes, UUIDs, lockfile integrity strings and fixtures stay quiet, while credentials of
-    providers without a rule are still caught.
+    12 kinds of credentials from AWS, GitHub, Slack, Stripe and Google, plus JSON Web Tokens, private keys and
+    passwords in URLs. A match of a format is always reported. Stage 1 also proposes every other value that could
+    be a credential. Stage 2, a small model of gradient-boosted trees, decides about the proposed values:
+    most hashes, UUIDs and lockfile integrity strings stay quiet, and most credentials of
+    providers without a rule are still found.
 2.  **Semantic code search.** It indexes the workspace into function- and class-sized chunks, embeds
     them with a small model on the device (all-MiniLM-L6-v2, 23 MB, below "MiniLM"), and answers natural-language queries with hybrid lexical
-    (BM25) + vector retrieval fused by reciprocal rank fusion (RRF).
+    (BM25) + vector retrieval. Reciprocal rank fusion (RRF) merges the two lists.
+
+Abbreviations used below: **ORT** is ONNX Runtime, which runs both models. **HNSW** is the graph that finds
+similar vectors quickly. **MRR@10** rates a search by the position of the right answer among the first ten.
+**CSP** is the content security policy of a web page. **SARIF** is the report format of GitHub code scanning.
+**τ** is the probability from which the model's verdict is reported, and **τ_high** the one for high severity.
 
 The product promise is that **no source code, snippet, or code-derived payload leaves the machine.**
-That promise is enforced in code (an egress guard with tests), not only stated. The only network
-access the extension may ever make is a one-time download of pinned model files whose SHA-256 hashes
-are committed in a manifest. The GitHub Action runs on GitHub, not on the developer's machine, and uploads
+Code and tests enforce that promise. The extension makes one kind of connection, after asking: a download of
+pinned model files whose SHA-256 hashes are committed in a manifest. The GitHub Action runs on GitHub, not on the developer's machine, and uploads
 its report to GitHub code scanning: paths, line numbers and masked previews.
 
 ## The Problem
@@ -114,7 +119,7 @@ missed says so.
 ### CUJ 5: Scanning history before open-sourcing a repo
 
 *   **Given** a repository with 5 years of history, with the branch to be published checked out.
-*   **When** the developer runs *Aegis: Scan Git History*.
+*   **When** the developer runs *Aegis: Scan Git History for Secrets*.
 *   **Then** a cancellable progress notification shows commits processed, and the output channel lists
     each finding with its commit, file and line.
 
@@ -148,7 +153,7 @@ missed says so.
  │       │  ├─▶ core/        detection: rules, features, decision (pure TypeScript)   │
  │       │  ├─▶ runtime/     ONNX Runtime with the stage-2 model                      │
  │       │  ├─▶ cli/         git, history, hook and scan code shared with the CLI     │
- │       │  └─▶ net/guard ─▶ net/downloader ──(HTTPS, addresses in the manifest)──────┼─▶ huggingface.co
+ │       │  └─▶ net/downloader ─▶ net/guard ──(HTTPS, addresses in the manifest)──────┼─▶ huggingface.co
  │       │                                                                            │   (once)
  │       │ messages                                                                   │
  │       ▼                                                                            │
@@ -167,8 +172,8 @@ missed says so.
      ─▶ features from core/ through Node ─▶ trees ─▶ ONNX model ─▶ evaluation
 ```
 
-**Boundaries.** ESLint enforces the first two rows (for `src/net/**` as a whole), a test of the built bundles the first; the others
-are conventions.
+**Boundaries.** A test of the built bundles enforces the first row, ESLint the second (and the first for
+everything outside `src/net/`); the others are conventions.
 
 | Module | Rule | Why |
 |---|---|---|
@@ -208,8 +213,13 @@ transport (`GIT_ALLOW_PROTOCOL=none`, `GIT_NO_LAZY_FETCH=1`), so a scan of a par
  Finding { ruleId|null, vendor, severity, span, maskedPreview, probability, signals[], fingerprint }
 ```
 
-*   **Severities** are high, medium and low, shown in the editor as error, warning and information. A
-    rule brings its own. Tests, examples and placeholders lower it.
+*   **Severities** are high, medium and low. The editor shows high as an error and medium as a warning. It
+    hides low unless `aegis.secretsSeverityThreshold` is set to `low`. A rule brings its own severity, and a
+    test file or a name like `exampleKey` lowers it. A vendor's format that is high by itself never falls below medium this
+    way, so the editor always shows it. Low, and so hidden, are the published example keys of a vendor,
+    placeholder passwords in URLs, and JSON Web Tokens and Stripe test keys in a test or with such a name.
+*   **What blocks.** The CLI fails from medium on. The pre-commit hook and the GitHub Action fail only on
+    high, because they stop other people's work: what they stop should be certain. They print the rest.
 *   **Without the model** there are two cases. If the user switches it off (`aegis.stage2.enabled`,
     `--no-stage2`), the *entropy gate* decides about the values no rule knows: from 20 characters on,
     it reports what looks random, as medium at most. On open-source code it raises far more false alarms
@@ -218,7 +228,7 @@ transport (`GIT_ALLOW_PROTOCOL=none`, `GIT_NO_LAZY_FETCH=1`), so a scan of a par
 *   **Why rule hits are not filtered by stage-2.** Vendor rules are precise (prefix + exact length +
     charset, sometimes checksums). Letting a learned model suppress a `ghp_…` token would trade a
     rare false positive for a possible missed leak. Stage-2 instead annotates rule hits with a
-    probability and can only *lower* severity by one step when its score is very low and context
+    probability and can only lower high to medium, when its score is very low and context
     signals agree (test file, example identifier). The one exception is a password inside a URL, which
     has no format a rule could check. Rationale in ADR-0001.
 *   **Every step is linear in the size of the file.** A scanned repository may be hostile, so patterns
@@ -234,8 +244,9 @@ transport (`GIT_ALLOW_PROTOCOL=none`, `GIT_NO_LAZY_FETCH=1`), so a scan of a par
     without names cannot come to depend on them. ADR-0002/0003.
 *   **Single feature implementation.** Features are implemented once, in TypeScript
     (`src/core/secrets/features.ts`). The Python pipeline computes features by streaming JSONL
-    through `node out/ml/featurize.cjs`, so training and serving cannot drift. A parity test asserts
-    that the committed feature vectors for 200 fixture candidates match byte-for-byte. ADR-0002.
+    through `node out/ml/featurize.cjs`, so training and serving cannot drift. A parity test reads
+    generated files, whose secrets are stored in pieces so that no scanner takes them for real ones, and compares
+    candidates, feature vectors and probabilities with the ones written at training time. ADR-0002.
 
 ### Stage-2 ML pipeline (`ml/`)
 
@@ -272,7 +283,8 @@ masked. ADR-0012.
  git file list + FileSystemWatcher (ignore rules, exclude globs, ≤ 1 MB, text only; no .env or key files)
    │  content hash (SHA-1 of bytes) vs manifest → changed / added / deleted files
    ▼
- what a vendor rule or the entropy gate reports is blanked; line numbers stay the same
+ what a vendor rule or the entropy gate reports is blanked, and so is every value assigned to a name
+   such as `password`; line numbers stay the same
    ▼
  chunker (web-tree-sitter WASM, grammars from @vscode/tree-sitter-wasm)
    TS/TSX/JS, Python, Go, Java, Rust, C#, C/C++, Ruby, PHP, Bash → function / method / class chunks
@@ -289,17 +301,17 @@ masked. ADR-0012.
  query: embed(query) → HNSW top-50 (cosine ≥ 0.3) ; BM25 top-50 → weighted RRF (k = 5) → top-20 → webview
 ```
 
-Everything above runs in one search worker per workspace folder (ADR-0013); the extension host only
-sends requests and publishes state. Nothing is loaded or indexed until the search view is opened or
+The file watcher runs in the extension host, and the embedding workers are threads of their own. Everything else
+above runs in one search worker per workspace folder (ADR-0013). The host sends requests and publishes state. Nothing is loaded or indexed until the search view is opened or
 the command runs for the first time.
 
 The files that were changed last are indexed first. They can be searched within seconds, long before a
 large workspace is complete, and when the index is full the files left out are the ones nobody touched
 for longest.
 
-Every save writes new files under a new number, then the manifest, which names that number. Each file is
-written to a temporary name and renamed, and the old files are removed last. So a crash leaves either the
-old or the new index, never a mix. Index format version mismatch → rebuild. A long build is
+Every save writes new files under a new number, then the index manifest, which names that number. Each file is
+written to a temporary name, flushed to the disk and renamed, and the old files are removed last. So a crash leaves
+either the old or the new index, never a mix. Index format version mismatch → rebuild. A long build is
 saved every 2 minutes and at its end. Single changes are saved together within 5 minutes and when search
 closes, because writing a large index means 250 MB; after a crash the next start reads those files again.
 
@@ -334,10 +346,16 @@ ADR-0005 (pure-TS HNSW vs native), ADR-0006 (RRF), ADR-0007 (tree-sitter WASM), 
     module other than the guard references `http`, `https`, `net`, `tls`, `dgram`, `dns`, `fetch`,
     `WebSocket` or `XMLHttpRequest`; a **runtime** test runs scan / index / search / CLI under a
     harness that patches `net.Socket.prototype.connect`, `dns.lookup`, `tls.connect` and
-    `globalThis.fetch` and asserts zero calls; a **downloader** test serves files from a local HTTPS
+    `globalThis.fetch` and asserts zero calls; CI also traces the system calls of the real ONNX Runtime (see
+    below); a **downloader** test serves files from a local HTTPS
     server and checks resume, hash mismatch, redirect-to-unlisted-host and non-manifest URL rejection.
+*   **The telemetry of ONNX Runtime is switched off.** Microsoft's native builds report usage over HTTPS by
+    default. `src/runtime/quietOrt.ts` sets `ORT_DISABLE_TELEMETRY` before the library can load, and a worker in
+    which it is missing uses the WebAssembly build, which has none. CI runs the library under `strace`, once as it
+    comes, which must show attempts to connect, and once the way Aegis loads it, which must show none. The
+    CLI and the website only use WebAssembly.
 *   The command *Aegis: Verify Offline Mode* reports the guard's counters (allowed / blocked attempts
-    since activation) and the manifest state of every model file.
+    of Aegis's own code since activation) and the manifest state of every model file.
 
 ADR-0008.
 
@@ -357,7 +375,8 @@ ADR-0008.
     with the rule ID `generic` for values no rule knows;
     the raw secret is never stored. Findings whose fingerprint is in the baseline are suppressed;
     line numbers are informational only, so edits above a baselined secret do not resurface it.
-    ADR-0009. The allowlist has the same format and its own salt. Which one to use: the comment for one
+    ADR-0009. An entry made with `generic` also covers the same value once a later release has a rule for it.
+    Both files apply to the whole repository. The allowlist has the same format and its own salt. Which one to use: the comment for one
     line, the allowlist for a value that is meant to be public, the baseline for everything that was
     there when a team starts with Aegis.
 *   **Workspace scan**: `withProgress` (cancellable), files processed in batches of 50 with
@@ -377,7 +396,9 @@ ADR-0008.
     severity from its rule.
 *   **GitHub Action** (`action.yml`, composite): downloads the CLI of its own version from the GitHub
     release, verifies its attestation, runs it, uploads the SARIF report via
-    `github/codeql-action/upload-sarif`, and fails per `fail-on`.
+    `github/codeql-action/upload-sarif`, and fails per `fail-on`. The upload needs the permission
+    `security-events: write` and code scanning, which is free for public repositories. Elsewhere
+    `upload-sarif: false` leaves the report in the log and in the file.
 
 ### Website and demo (`site/`)
 
@@ -424,8 +445,17 @@ can be searched meanwhile, and later only changed files are embedded again. Numb
 `docs/results/search/README.md`.
 
 **What a large workspace costs.** An index takes about 4 KB of memory per chunk. The limit
-`aegis.search.maxChunks` counts for each workspace folder and is 200,000 by default, which is about
-14,000 files of ordinary size. While the first index is built, every embedding worker also holds a copy of
+`aegis.search.maxChunks` counts for each workspace folder and is 100,000 by default, about
+7,000 files of ordinary size. The budgets hold up to there. The setting can be raised, at this price:
+
+| Chunks of random text | Question, p95 | Memory | On disk | Opening |
+|---:|---:|---:|---:|---:|
+| 100,000 | 129 ms | 417 MB | 259 MB | 0.9 s |
+| 150,000 | 213 ms | 605 MB | 387 MB | 1.4 s |
+| 200,000 | 290 ms | 767 MB | 516 MB | 2.0 s |
+
+Nearly all of the time is the keyword part, which random text makes slow: every word is common. In the pinned
+repository, with a similar number of chunks, a question takes 20 ms. While the first index is built, every embedding worker also holds a copy of
 the model: the whole process takes about 1.3 GB with three workers.
 
 **Keeping activation under 200 ms.** `activate()` only registers providers and commands. Heavy
@@ -440,12 +470,15 @@ The activation event is `onStartupFinished`.
 | Download interrupted | `.part` file present | Next attempt resumes with `Range`; server ignoring `Range` (200) → restart from 0. |
 | Stage-2 model fails to load (corrupt VSIX, unsupported CPU) | `InferenceSession.create` throws | Editor: vendor rules only, the status bar warns and gives the reason. CLI: exit code 2, unless `--no-stage2` is given. Neither switches to the entropy gate (ADR-0001). |
 | Native ORT binary missing for platform | `require` throws | WASM backend (onnxruntime-web in Node) is used; slower but correct. darwin-x64 always uses it. |
-| Worker crash | `error`/`exit` event | Pool restarts the worker (max 3 restarts / 5 min), in-flight batch retried once, then marked failed. |
-| Index corrupted / version mismatch | manifest checksum / version | Discard and rebuild in the background. |
+| Embedding worker crashes or runs out of memory | `error`/`exit` event | The pool starts a new one (at most 3 in 5 minutes) and tries the texts once more. A file whose texts stop two workers is left out, and the log names it. |
+| Search worker crashes | `error`/`exit` event | The search page says so, and the next start continues from the index saved last. A crash inside native code of ONNX Runtime can take the extension host down; VS Code restarts it. |
+| Index damaged / version mismatch | sizes, ranges and version are checked on opening | Discard and rebuild in the background. |
 | Huge workspace | chunk count reaches `maxChunks` | The files changed longest ago are left out; the search page says so and names the setting. |
 | Files > 1 MiB | size | Vendor rules only (a few ms per MB); over 16 MiB not read. The summary, JSON and SARIF state how many. |
 | Binary files | NUL-byte sniff | Skipped and counted. |
 | More than 2,000 candidates in a file | extractor | Those behind a credential name are scored first; the number left out is stated. |
+| Aegis CLI missing when the pre-commit hook runs | `command -v` | The hook says so and lets the commit pass. A clone without Aegis must stay usable, so the gate that counts is the one in CI. |
+| Shallow clone | `git rev-parse --is-shallow-repository` | The history scan says that older commits were not scanned. |
 | Git not installed / not a repo | spawn error / exit code | History scan and hook commands show an actionable error. |
 | Pathological regex input | per-file candidate cap + size limits | Bounded work; regexes are reviewed for catastrophic backtracking (no nested quantifiers). |
 | Malicious `.aegis-baseline.json` | JSON schema validation | Invalid file ignored with a warning; never executed. |
@@ -457,16 +490,18 @@ Assets: source code, secrets found in it, the user's trust that nothing leaves t
 | Threat | Vector | Mitigation |
 |---|---|---|
 | **Information disclosure — code exfiltration** | A future change or dependency opens a socket | Guard is the only network module; static bundle scan + runtime socket test in CI; dependencies audited; the one download is asked for first. |
-| **Information disclosure — secrets in logs** | Findings printed in output channel / SARIF / telemetry | Only masked previews (`ab••••yz`) are ever shown or written; SARIF contains masked snippets; no telemetry exists. A test greps all output for the raw token. |
+| **Information disclosure — secrets in logs** | Findings printed in output channel / SARIF / telemetry | Only masked previews (`ab••••yz`) are shown or written, and eight dots for values under 16 characters. Reports leave out the fingerprint of such a value, unless a baseline supplies a random salt. No telemetry. A test greps all output for the raw token. |
 | **Information disclosure — secrets in baseline** | Baseline committed to a public repo | HMAC-SHA256 fingerprints with a per-baseline random salt; raw values never written. Low-entropy passwords could still be brute-forced from a fingerprint; documented in ADR-0009. |
 | **Tampering — model supply chain** | Swapped model file on the CDN | SHA-256 pinned in a committed manifest; URLs pinned to commit SHAs; mismatch → refuse. Redirects may lead to any host under `.hf.co` or `.huggingface.co`, so the hash, not the host, is what counts. |
 | **Tampering — release artifacts** | Modified VSIX / npm tarball | Built in GitHub Actions from tags. Each file gets a signed build attestation, and the GitHub Action verifies the CLI's before it runs it. Also npm provenance, SHA-256 checksums and a CycloneDX SBOM. |
 | **Elevation — quick-fix writes** | Path traversal in `.env` path | `.env` path resolved inside the workspace folder only; no shell invocation. |
 | **Elevation — git invocation** | Crafted file names in history; a repository's own git settings | `execFile` with argument arrays, never a shell string; external diff and text conversion programs are switched off, every transport is refused. |
+| **Elevation — opening an untrusted folder** | A repository's git settings (`include.path` can even name a network share) | In a folder that is not trusted in VS Code, Aegis runs no git command and builds no index. The CLI has no such question; SECURITY.md says so. |
+| **Tampering — suppressions in a pull request** | The change that adds a secret also adds its `aegis-allow` comment, baseline or allowlist entry | The check passes: Aegis cannot know who may allow what. The suppression is visible in the diff, and the summary counts suppressed findings. Teams should require an owner's review for `.aegis-baseline.json` and `.aegis/` (CODEOWNERS). |
 | **Denial of service** | Huge or adversarial files | Size limits, candidate cap, cancellable scans, worker restarts bounded. |
-| **Information disclosure — secrets in the search index** | Index files under the editor's storage folder | What a vendor rule or the entropy gate reports is blanked before chunking, `.env` and key files are never read, files are written with mode 0600. |
+| **Information disclosure — secrets in the search index** | Index files under the editor's storage folder | What a vendor rule or the entropy gate reports, and every value assigned to a credential name, is blanked before chunking, `.env` and key files are never read, files are written with mode 0600. |
 | **Spoofing — webview** | Script injection via file contents in search results | Webview CSP `default-src 'none'`, nonce scripts, results rendered with `textContent` only. |
-| **Demo page leaks pasted code** | Bug or injected script sends text | CSP `connect-src 'none'`, `form-action 'none'`, no third-party scripts; a second policy blocks every load before *Scan* is enabled; enforced by test. A navigation is not covered by any policy. |
+| **Information disclosure — demo page leaks pasted code** | Bug or injected script sends text | CSP `connect-src 'none'`, `form-action 'none'`, no third-party scripts; a second policy blocks every load before *Scan* is enabled; enforced by test. A navigation is not covered by any policy. |
 
 ## Observability
 
@@ -487,11 +522,11 @@ Aegis has no telemetry by design, so observability is local:
 | Layer | Tooling | What it covers |
 |---|---|---|
 | Unit | Vitest | rules, entropy, features, scorer decision logic, baseline/HMAC, SARIF writer, BM25, HNSW (recall@10 vs brute force ≥ 0.95), RRF, chunker per language, downloader, guard, env-var quick-fix text edits per language, history parser. |
-| Property | fast-check | candidate extractor never returns spans outside text; masking never reveals more than 4 chars; HNSW search returns valid ids; baseline round-trip; feature vector finite and fixed length. |
+| Property | fast-check | candidate extractor never returns spans outside text; masking shows at most 4 characters, and none of a value under 16; HNSW search returns valid ids; baseline round-trip; feature vector finite and fixed length. |
 | Parity | Vitest + Python | TS features == committed fixtures used for training; ONNX native vs WASM probabilities equal within 1e-6; Python ORT vs Node ORT on the same rows. |
 | Contract | Vitest | SARIF validated against the official 2.1.0 JSON schema; worker message protocol. |
 | Extension | Vitest with a small `vscode` stand-in | activation, diagnostics, hover, code actions, workspace scan with cancellation, search controller and view, offline verification. |
-| Egress | Vitest (Node harness) | static bundle scan + runtime socket interception across scan/index/search/CLI. |
+| Egress | Vitest (Node harness), strace | static bundle scan + runtime socket interception across scan/index/search/CLI; system calls of the native ONNX Runtime. |
 | Search view | Playwright in Chromium | the built webview in three themes and three widths: keyboard, contrast and other axe checks, CSP. |
 | E2E (site) | Playwright | demo works; CSP blocks connections and loads; 375/768/1440 without overflow; axe accessibility checks; links of every page. |
 | Performance | bench scripts | budgets table; JSON results committed. |
@@ -526,9 +561,9 @@ Coverage thresholds in CI: `src/core/**` and `src/net/**` ≥ 90% lines, overall
 *   **Pros:** simple, explainable, zero model size.
 *   **Cons:** entropy thresholds cannot separate a 40-char hex SHA from a 40-char hex API key; the
     false-positive rate on lockfiles and fixtures is what drives developers to disable scanners.
-*   **Reason for rejection:** Rejected by author: fails G1 and G2 by construction.
+*   **Reason for rejection:** entropy alone raised an alarm in hundreds of 1,000 clean files ([results](./results/stage2/README.md)).
 
-### Alternative B: Fine-tuned transformer as the only stage-2
+### Alternative B: A small character transformer as stage 2
 
 *   **Pros:** learns context from raw text; can generalise across formats.
 *   **Cons:** slower on a CPU; larger; harder to explain.
@@ -539,24 +574,39 @@ Coverage thresholds in CI: `src/core/**` and `src/net/**` ≥ 90% lines, overall
 
 *   **Pros:** better embeddings, no local CPU cost.
 *   **Cons:** sends code off the machine.
-*   **Reason for rejection:** Rejected by author: violates the core promise.
+*   **Reason for rejection:** it breaks the core promise.
 
 ### Alternative D: Native vector database (LanceDB / sqlite-vec / hnswlib-node)
 
-*   See ADR-0005. Rejected because each adds a native binary per platform, while the
-    workspace scale (≤ 200k chunks) is well within pure-TS HNSW's range. Comparing with every vector
-    needs no graph at all, but takes too long at that size; ADR-0005 has the times.
+*   **Pros:** mature and fast; filters and storage included.
+*   **Cons:** one more native library for each of five platforms.
+*   **Reason for rejection:** an index of one workspace does not need it (ADR-0005).
+
+### Alternative E: Compare a question with every vector
+
+*   **Pros:** exact and trivial, no graph to maintain.
+*   **Cons:** 51 ms at 100,000 chunks, where the graph needs about 1 ms.
+*   **Reason for rejection:** a close call at the default limit. The graph leaves room for larger workspaces and
+    slower computers, and finds 97 to 99% of the same results (ADR-0005).
+
+### Alternative F: Adopt all rules of gitleaks
+
+*   **Pros:** more than 200 formats at once, maintained by others.
+*   **Cons:** many of them are a provider's name near a random string, the case the model is there for; each has
+    to be translated from Go's regular expressions and checked for speed on hostile input.
+*   **Reason for rejection:** rules are kept for formats that identify themselves. More can be added
+    one by one.
 
 ---
 
 ## Non-Functional Requirements
 
 *   **Security & privacy:** see Threat model. No telemetry. Masked previews only.
-*   **Compatibility:** VS Code ≥ 1.85 (Electron 27, Node 18.18) — bundles target `node18`.
+*   **Compatibility:** VS Code ≥ 1.85 (Electron 25, Node 18.15) and Node ≥ 18.18 for the CLI; bundles target `node18`.
 *   **Accessibility:** webview and site meet WCAG 2.1 AA; full keyboard operation; respects
     `prefers-reduced-motion`.
-*   **Rollout & rollback:** feature settings (`aegis.stage2.enabled`, `aegis.search.enabled`) allow
-    disabling each subsystem without uninstalling.
+*   **Rollout & rollback:** `aegis.stage2.enabled` and `aegis.search.enabled` switch off the model and search. Detection itself
+    has no switch besides disabling the extension.
 
 ---
 
@@ -568,7 +618,29 @@ Coverage thresholds in CI: `src/core/**` and `src/net/**` ≥ 90% lines, overall
 *   **Static analysis:** `npm run typecheck`, `npm run lint`
 *   **ML:** `uv run --project ml pytest`, `make -C ml all` (regenerates data, trains, evaluates)
 *   **Site:** in `site/`: `npm run build`, `npx playwright test`, `npm run lighthouse`
-*   **Coverage:** core/net ≥ 90% lines; overall ≥ 80%
+
+---
+
+## Known limits
+
+*   **The credentials in the training and test data are generated.** The files around them are real. How
+    many real leaks Aegis finds is not measured.
+*   **Passwords are the weakest spot.** A short password looks like any other word, so the name it is assigned to
+    has to give it away.
+*   **The published share of found credentials is an average.** Single families of providers are lower; the results
+    list each one.
+*   **Only the checked-out branch's history is scanned**, and nothing that git ignores.
+
+## Future work
+
+*   Int8 vectors in the search index: a quarter of the memory, and a higher limit.
+*   Per-language stage-2 context features from tree-sitter (string-literal node kinds) instead of
+    regex heuristics.
+*   An index file that grows. Today every save writes the whole index.
+*   Keywords of all files first, vectors afterwards, so that exact names can be found almost at once.
+*   Keep the vectors of functions that did not change when their file does.
+*   Score all values of a file that holds more than 2,000 of them, in batches.
+*   Evaluate the trees in TypeScript. The CLI and the demo would not need ONNX Runtime any more.
 
 ---
 
@@ -582,14 +654,3 @@ Coverage thresholds in CI: `src/core/**` and `src/net/**` ≥ 90% lines, overall
 *   Reciprocal Rank Fusion: Cormack, Clarke & Büttcher, SIGIR 2009
 *   HNSW: Malkov & Yashunin, 2016 (arXiv:1603.09320)
 *   CodeSearchNet: Husain et al., 2019 (arXiv:1909.09436)
-
-## Future work
-
-*   Int8 vectors in the search index: a quarter of the memory, and a higher limit.
-*   Per-language stage-2 context features from tree-sitter (string-literal node kinds) instead of
-    regex heuristics.
-*   An index file that grows. Today every save writes the whole index.
-*   Keywords of all files first, vectors afterwards, so that exact names can be found almost at once.
-*   Keep the vectors of functions that did not change when their file does.
-*   Score all values of a file that holds more than 2,000 of them, in batches.
-*   Evaluate the trees in TypeScript. The CLI and the demo would not need ONNX Runtime any more.

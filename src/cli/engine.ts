@@ -6,6 +6,7 @@ import { fingerprint, fingerprintRuleId, isFingerprintLine, type Baseline, type 
 import type { FindingSource } from '../core/secrets/pipeline'
 import { SEVERITY_RANK } from '../core/secrets/pipeline'
 import type { Severity } from '../core/secrets/rules'
+import { SHORT_SECRET } from '../core/secrets/pipeline'
 import { scanWithStage2, type Decider } from '../core/secrets/stage2'
 import { LineIndex, isInlineAllowed } from '../core/suppress'
 
@@ -23,6 +24,8 @@ export interface CliFinding {
   maskedPreview: string
   /** ADR-0009 fingerprint under the baseline salt (or the run salt without a baseline). */
   fingerprint: string
+  /** Without a baseline the salt follows from the address of the repository; a short password could be tried out from the fingerprint. */
+  guessable?: true
   source?: FindingSource
   probability?: number
   commit?: string
@@ -120,12 +123,12 @@ export function createEngine(opts: EngineOptions): Engine {
           suppressed.inline++
           continue
         }
-        if (opts.allowlist?.has(opts.allowlist.fingerprintOf({ ruleId: f.ruleId, secret }))) {
+        if (opts.allowlist?.covers({ ruleId: f.ruleId, secret })) {
           suppressed.allowlist++
           continue
         }
         scanOpts.collect?.push({ ruleId: f.ruleId, secret, file, line: start.line })
-        if (opts.baseline?.has(opts.baseline.fingerprintOf({ ruleId: f.ruleId, secret }))) {
+        if (opts.baseline?.covers({ ruleId: f.ruleId, secret })) {
           suppressed.baseline++
           continue
         }
@@ -141,6 +144,7 @@ export function createEngine(opts: EngineOptions): Engine {
           maskedPreview: f.maskedPreview,
           fingerprint: fingerprint(salt, fingerprintRuleId(f), secret),
         }
+        if (!opts.baseline && secret.length < SHORT_SECRET) out.guessable = true
         if (f.source) out.source = f.source
         if (f.probability !== undefined) out.probability = f.probability
         if (scanOpts.commit) out.commit = scanOpts.commit

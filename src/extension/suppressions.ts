@@ -58,7 +58,7 @@ export class SuppressionStore {
     for (const rel of [ALLOWLIST_FILE, BASELINE_FILE]) {
       const store = this.load(path.join(root, rel))
       if (store && path.resolve(fsPath) === path.resolve(root, rel) && isFingerprintLine(lineAt(text, f.startOffset))) return true
-      if (store?.has(store.fingerprintOf({ ruleId: f.ruleId, secret }))) return true
+      if (store?.covers({ ruleId: f.ruleId, secret })) return true
     }
     return false
   }

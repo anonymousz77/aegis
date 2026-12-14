@@ -68,6 +68,7 @@ from aegis_ml.models import (  # noqa: E402
     ambiguous_negatives,
     design_matrix,
     fit_calibrated,
+    stopping_weights,
     training_weights,
     vendor_identity_columns,
 )
@@ -106,10 +107,10 @@ def fit_variant(
         y, n_train = tr["label"].to_numpy().copy(), len(tr)
         del tr
         Xv = design_matrix(va, data.xcols, variant, vocab, dtype=dtype, file=Path(tmp) / "val.f")
-        yv = va["label"].to_numpy().copy()
+        yv, wv = va["label"].to_numpy().copy(), stopping_weights(va, data.feature_names)
         repos = va["repo"].astype(str).to_numpy()
         del va  # fitting needs the memory more
-        m = fit_calibrated(kind, X, y, weights, Xv, yv, clean, repos, data.files_per_repo["val"], seed, data.xcols)
+        m = fit_calibrated(kind, X, y, weights, Xv, yv, wv, clean, repos, data.files_per_repo["val"], seed, data.xcols)
         del X, Xv  # Windows cannot delete a mapped file
     m.extra = {
         "variant": variant,

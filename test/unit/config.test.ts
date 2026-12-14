@@ -26,13 +26,13 @@ describe('ConfigService', () => {
     it('has search settings with safe defaults', () => {
       const { search, stage2Enabled } = new ConfigService().get()
       expect(stage2Enabled).toBe(true)
-      expect(search).toMatchObject({ enabled: true, maxChunks: 200_000 })
+      expect(search).toMatchObject({ enabled: true, maxChunks: 100_000 })
       expect(search.exclude).toContain('**/dist')
     })
 
     it('ignores search settings of the wrong type and keeps the limit in range', () => {
       setMockConfig({ 'search.exclude': ['docs', 7, null], 'search.maxChunks': 'many' })
-      expect(new ConfigService().get().search).toMatchObject({ exclude: ['docs'], maxChunks: 200_000 })
+      expect(new ConfigService().get().search).toMatchObject({ exclude: ['docs'], maxChunks: 100_000 })
       setMockConfig({ 'search.exclude': 'docs', 'search.maxChunks': 5, 'search.enabled': false })
       const { search } = new ConfigService().get()
       expect(search).toMatchObject({ enabled: false, maxChunks: 1000 })

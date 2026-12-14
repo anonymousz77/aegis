@@ -12,7 +12,7 @@ import { describeCoverage, FULL_SCAN_BYTES, fullCoverage, MAX_SCAN_BYTES, type C
 import { LineIndex } from '../core/suppress'
 import type { Decider } from '../core/secrets/stage2'
 import { createEngine } from '../cli/engine'
-import { commitCount, gitCommonDir, hooksDir, insideRepository, isEnvIgnored, isEnvTracked, repoRoot } from '../cli/git'
+import { commitCount, gitCommonDir, hooksDir, insideRepository, isEnvIgnored, isEnvTracked, isShallow, repoRoot } from '../cli/git'
 import { scanHistory } from '../cli/history'
 import { installHook, uninstallHook } from '../cli/hook'
 import { CLI_INSTALL } from '../cli/install'
@@ -258,7 +258,9 @@ export async function scanGitHistory(
         (f) =>
           `${(f.commit ?? '').slice(0, 10)}  ${safe(path.join(root, f.file))}:${f.line}:${f.column}  ${f.severity}  ${safe(f.vendor)}  ${safe(f.maskedPreview)}`
       )
+    const shallow = await isShallow(root)
     const notes = describeCoverage(result.coverage, { full: FULL_SCAN_BYTES, max: MAX_SCAN_BYTES })
+    if (shallow) notes.unshift('This is a shallow clone: commits before the clone depth were not scanned. Run "git fetch --unshallow" and scan again.')
     return { lines, findings: result.findings.length, commits: result.commits, cancelled: false, notes }
   } catch (err) {
     if (ac.signal.aborted) return { lines: [], findings: 0, commits: 0, cancelled: true, notes: [] }

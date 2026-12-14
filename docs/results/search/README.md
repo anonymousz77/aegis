@@ -55,22 +55,32 @@ the test part was searched once, with the shipped setting.
 ## Speed and memory
 
 Measured on GitHub's hosted runners with 4 threads, never on a laptop. The processor changes from run to
-run, so two are listed.
+run, so three are listed.
 
-| | AMD EPYC 9V45 | AMD EPYC 9V74 | Budget |
-|---|---:|---:|---:|
-| First index of 7,330 files (105,000 chunks) | 6 min 7 s | 8 min 36 s | |
-| The same per 10,000 files | **8.4 min** | **11.7 min** | 5 min, **missed** |
-| Opening the same repository again, nothing changed | 0.4 s | 0.4 s | |
-| A typed question, model included, p95 | 18 ms | 14 ms | 150 ms, met |
-| Both searches in 100,000 random chunks, p95 | 111 ms | 107 ms | 150 ms, met |
-| Memory of an index of 100,000 chunks | 417 MB | 417 MB | 500 MB, met |
-| Its size on disk | 259 MB | 259 MB | |
+| | AMD EPYC 9V45 | AMD EPYC 9V74 | Intel Xeon 8573C | Budget |
+|---|---:|---:|---:|---:|
+| First index of 7,330 files (105,000 chunks) | 6 min 7 s | 8 min 36 s | 8 min 50 s | |
+| The same per 10,000 files | **8.4 min** | **11.7 min** | **12.1 min** | 5 min, **missed** |
+| Opening the same repository again, nothing changed | 0.4 s | 0.4 s | 0.3 s | |
+| A typed question, model included, p95 | 18 ms | 14 ms | 20 ms | 150 ms, met |
+| Both searches in 100,000 random chunks, p95 | 111 ms | 107 ms | 129 ms | 150 ms, met |
+| Memory of an index of 100,000 chunks | 417 MB | 417 MB | 417 MB | 500 MB, met |
+| Its size on disk | 259 MB | 259 MB | 259 MB | |
 
 The whole process, with three copies of the model, takes about 1.3 GB while it builds that first index.
-Files: [`search-epyc-9v45`](../perf/search-epyc-9v45) and [`search-epyc-9v74`](../perf/search-epyc-9v74).
+Files: [`search-epyc-9v45`](../perf/search-epyc-9v45), [`search-epyc-9v74`](../perf/search-epyc-9v74) and
+[`search-xeon-8573c`](../perf/search-xeon-8573c).
 [`search-xeon-6973p`](../perf/search-xeon-6973p) is from before inserts into the vector index were made cheaper
 ([ADR-0005](../../adr/0005-ann-index-pure-ts-hnsw.md)).
+
+On the Xeon, larger indexes were measured as well. Beyond the default limit of 100,000 chunks the budgets no
+longer hold:
+
+| Random chunks | Both searches, p95 | Graph alone, p95 | Every vector compared, median | Memory |
+|---:|---:|---:|---:|---:|
+| 100,000 | 129 ms | 1.0 ms | 51 ms | 417 MB |
+| 150,000 | 213 ms | 1.3 ms | 77 ms | 605 MB |
+| 200,000 | 290 ms | 1.5 ms | 102 ms | 767 MB |
 
 Files for the quality numbers: `test-128.json`, `validation-128.json` (shipped setting) and `validation-256.json`. The workflow
 [`search-eval.yml`](../../../.github/workflows/search-eval.yml) repeats the measurement.

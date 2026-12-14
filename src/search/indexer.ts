@@ -11,6 +11,7 @@ import { chunkDocument, type Chunk } from '../core/search/chunk'
 import { blankSecrets } from '../core/search/redact'
 import { decodeText, within } from '../runtime/fsutil'
 import type { CodeParser } from './parser'
+import { PoisonedTextError } from './pool'
 import type { SearchIndex } from './searchIndex'
 
 export const MAX_INDEXED_FILE = 1024 * 1024
@@ -257,7 +258,12 @@ export class Indexer {
           all = await vectors
         } catch (err) {
           if (signal?.aborted) continue // the files that were finished in time are kept
-          throw err
+          if (!(err instanceof PoisonedTextError)) throw err
+          // One file must not keep all others out of the index, now and at every later start.
+          index.removeFile(file.rel)
+          skipped++
+          this.o.onWarning?.(`${file.rel} was left out of the search index: ${err.message}`)
+          continue
         }
         index.setFile(file.rel, file, file.chunks, file.documents, all)
         updated++

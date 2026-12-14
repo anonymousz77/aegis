@@ -63,7 +63,7 @@ const sharedOptions = {
   bundle: true,
   platform: 'node',
   format: 'cjs',
-  target: ['node18'], // VS Code 1.85 ships Electron 27 → Node 18.18.x
+  target: ['node18'], // VS Code 1.85 ships Electron 25 → Node 18.15
   sourcemap: true,
   // Native addons ship their own .node binaries — esbuild can't bundle those,
   // so they must stay external and be resolved from node_modules at runtime.
@@ -95,7 +95,7 @@ const bundles = {
     outfile: 'out/webview/search.js',
     platform: 'browser',
     format: 'iife',
-    target: ['chrome118'], // Electron 27
+    target: ['chrome114'], // Electron 25
     sourcemap: false,
     external: [],
     define: {},

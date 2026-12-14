@@ -111,7 +111,7 @@ describe('decide (ADR-0001)', () => {
     expect(out[0]).toMatchObject({ ruleId: 'github-pat', source: 'rule', probability: 0.01, severity: 'high' })
   })
 
-  it('steps a rule hit down only when p < 0.05 and a context signal agrees', () => {
+  it('never lowers a vendor match so far that the editor hides it', () => {
     const testOpts = { filePath: '/repo/test/app.test.ts' }
     const text = `const t = "${FAKE_GITHUB_PAT}"`
     const rules = scanRules(text, testOpts)
@@ -119,7 +119,7 @@ describe('decide (ADR-0001)', () => {
     const baseline = rules[0].severity
     const low = decide(text, testOpts, rules, [cand(FAKE_GITHUB_PAT, start, 0.01)], meta)[0]
     expect(low.signals).toContain('stage2_low_probability')
-    expect(low.severity).not.toBe(baseline)
+    expect(low.severity).toBe('medium')
     const sure = decide(text, testOpts, rules, [cand(FAKE_GITHUB_PAT, start, 0.2)], meta)[0]
     expect(sure.severity).toBe(baseline)
     expect(sure.signals).not.toContain('stage2_low_probability')

@@ -14,7 +14,7 @@ const DEFAULTS: AegisConfig = {
   search: {
     enabled: true,
     exclude: ['**/dist', '**/build', '**/out', '**/target', '**/coverage', '**/vendor', '**/.next', '**/.turbo', '**/.aegis'],
-    maxChunks: 200_000,
+    maxChunks: 100_000,
   },
 }
 

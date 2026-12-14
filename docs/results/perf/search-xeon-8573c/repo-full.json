@@ -1,0 +1,27 @@
+{
+  "workers": 3,
+  "files": 7330,
+  "skipped": 194,
+  "chunks": 105265,
+  "index_seconds": 530.3,
+  "chunks_per_second": 198.5,
+  "minutes_per_10k_files": 12.06,
+  "rebuild_without_changes_seconds": 0.27,
+  "end_to_end_query_ms": {
+    "p50": 13.57,
+    "p95": 19.55,
+    "p99": 26.43
+  },
+  "exact_vector_search_ms": {
+    "p50": 54.59,
+    "p95": 57.17,
+    "p99": 59.73
+  },
+  "process_memory_mb": 1269.5,
+  "machine": {
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "threads": 4,
+    "node": "v22.16.0",
+    "os": "linux"
+  }
+}

@@ -12,13 +12,15 @@ Search needs one model. It is the only thing Aegis ever downloads: three files, 
 
 All network code is in one module, the guard. It allows a request only if the address is on that list. Tests on every change read the finished program and fail if any other part could open a connection. Other tests run detection, indexing, search and the command line with the network functions replaced by traps, and fail if one is touched.
 
+One library Aegis uses, Microsoft's ONNX Runtime, reports its own usage to Microsoft unless it is told not to. Aegis switches that off before the library starts. A test traces the library's system calls and fails on any attempt to connect.
+
 ## Check it
 
 Run **Aegis: Verify Offline Mode**. It shows how many requests were allowed and how many were blocked since VS Code started.
 
 ## What is stored
 
-The search index is kept in VS Code's storage folder for the workspace. It holds the words of your code, where they occur, and a vector for every function. The code itself is not copied, and credentials are blanked first. **Aegis: Rebuild Search Index** throws it away and starts again. Aegis has no telemetry.
+The search index is kept in VS Code's storage folder for the workspace. It holds the words of your code, where they occur, and a vector for every function. The code itself is not copied, and what looks like a credential is blanked first. So is every value assigned to a name such as `password`. **Aegis: Rebuild Search Index** throws it away and starts again. Aegis has no telemetry.
 
 ## This website
 
