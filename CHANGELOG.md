@@ -6,6 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-15
+
+Detection, model and search results are the same as in 1.0.0.
+
+### Changed
+
+- Command line: the report counts what was left out because git ignores it, or because it is a link, another repository or a
+  dependency folder. `--verbose` names these.
+- Command line: a file you name is scanned even if git ignores it, for example `aegis scan .env`.
+- Command line: a history scan says that it covers the current branch.
+
+### Fixed
+
+- The license notice of gitleaks, whose patterns 14 rules are based on, and the notices of the software inside ONNX Runtime are
+  part of the packages.
+- The software bill of materials lists only what the packages contain.
+
 ## [1.0.1] - 2026-12-15
 
 Detection, model and search results are the same as in 1.0.0.

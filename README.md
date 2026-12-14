@@ -20,7 +20,8 @@ your own machine, in VS Code, in the terminal and in CI.
     verified model for search, after you agree. Tests check the built files and trace the connections of a running
     scan and search. **Aegis: Verify Offline Mode** shows what the module allowed and refused. The model can also come
     from a folder, for computers without internet access.
-*   **Hides nothing.** Every report says how many files were skipped or checked less closely. A
+*   **Hides nothing.** The terminal's report says how many files were skipped, left out because git ignores them, or
+    checked less closely. A
     damaged model stops the scan instead of weakening it.
 
 ## Quickstart
@@ -29,7 +30,7 @@ your own machine, in VS Code, in the terminal and in CI.
 [latest release](https://github.com/anonymousz77/aegis/releases/latest) and install it:
 
 ```bash
-code --install-extension aegis-linux-x64-1.0.1.vsix   # or win32-x64, darwin-arm64, darwin-x64, linux-arm64
+code --install-extension aegis-linux-x64-1.0.2.vsix   # or win32-x64, darwin-arm64, darwin-x64, linux-arm64
 ```
 
 Open a folder. Findings appear as you type, in the editor and under *Problems*. For search, open the
@@ -39,18 +40,19 @@ Aegis view in the sidebar.
 
 ```bash
 npm install -g https://github.com/anonymousz77/aegis/releases/latest/download/aegis-secretscan.tgz
-aegis scan .                 # the files of a folder
-aegis scan --history         # everything ever committed
+aegis scan .                 # the files of a folder, without what git ignores
+aegis scan --history         # every commit of the current branch
 aegis hook install           # check staged changes before every commit
 ```
 
-**GitHub Actions.** Findings show up under *Security › Code scanning*:
+**GitHub Actions.** Findings show up under *Security › Code scanning*. In a private repository that needs GitHub Code
+Security; without it, add `with: { upload-sarif: 'false' }` and read the log:
 
 ```yaml
 permissions: { contents: read, security-events: write }
 steps:
   - uses: actions/checkout@v4
-  - uses: anonymousz77/aegis@v1.0.1
+  - uses: anonymousz77/aegis@v1.0.2
 ```
 
 ## How it works
@@ -59,7 +61,7 @@ steps:
 flowchart LR
   code[Changed file] --> rules[Vendor rules]
   code --> entropy[Entropy and context]
-  rules -->|always reported| finding[Finding]
+  rules -->|reported, whatever the model says| finding[Finding]
   entropy -->|candidates| features[79 features]
   features --> model[Boosted trees, ONNX]
   model -->|above the threshold| finding

@@ -3,7 +3,7 @@ import og from '../data/og.json'
 import '../styles/global.css'
 interface Props { title: string; description: string }
 const { title, description } = Astro.props
-const canonical = new URL(Astro.url.pathname, Astro.site).href
+const canonical = new URL(Astro.url.pathname.replace(/(.)\/$/, '$1'), Astro.site).href
 const image = new URL('/og.png', Astro.site).href
 ---
 
@@ -41,6 +41,7 @@ const image = new URL('/og.png', Astro.site).href
       <p>Aegis is free software under the Apache License 2.0.</p>
       <a href="/docs/install">Documentation</a>
       <a href="https://github.com/anonymousz77/aegis">Source code</a>
+      <a href="https://github.com/anonymousz77/aegis/blob/main/THIRD_PARTY_NOTICES.md">Licenses of fonts and libraries</a>
       <a href="https://github.com/anonymousz77/aegis/blob/main/SECURITY.md">Report a vulnerability</a>
     </footer>
   </body>

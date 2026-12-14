@@ -10,7 +10,7 @@ inputs:
     description: Space-separated paths to scan, relative to the repository root.
     default: '.'
   mode:
-    description: '"files" scans the checked-out tree; "history" scans every line ever added (needs fetch-depth: 0).'
+    description: '"files" scans the checked-out tree; "history" scans every line ever added on the checked-out branch (needs fetch-depth: 0).'
     default: files
   since:
     description: With mode "history", only commits after this date (git --since syntax).
@@ -32,7 +32,7 @@ inputs:
     default: 'true'
   version:
     description: Aegis release to run. Defaults to the one released with this action, so pinning the action pins the scanner; "latest" opts out.
-    default: '1.0.1'
+    default: '1.0.2'
   cli:
     description: Path to a local aegis.cjs to run instead of the released one (used to test unreleased builds).
     default: ''

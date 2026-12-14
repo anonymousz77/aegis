@@ -41,7 +41,7 @@ jobs:
 
       - name: Software bill of materials and checksums
         run: |
-          npm sbom --sbom-format cyclonedx --omit dev > dist/aegis-sbom.cdx.json
+          node scripts/sbom.mjs dist/aegis-sbom.cdx.json
           cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

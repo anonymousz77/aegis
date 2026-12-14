@@ -126,7 +126,7 @@ missed says so.
 
 ### CUJ 6: CI gate with GitHub code scanning
 
-*   **Given** the workflow uses `anonymousz77/aegis@v1.0.1`. The version of the action is also the version of
+*   **Given** the workflow uses `anonymousz77/aegis@v1.0.2`. The version of the action is also the version of
     the scanner.
 *   **When** a pull request adds a secret.
 *   **Then** the action writes SARIF 2.1.0, uploads it with `github/codeql-action/upload-sarif`, the
@@ -523,7 +523,7 @@ Aegis has no telemetry by design, so observability is local:
     state of the search model.
 *   **Coverage.** A clean result never hides a file nobody read: the CLI summary, the JSON `stats`,
     the SARIF `invocations` and the editor's notification state how many files were skipped, checked
-    with the vendor rules only, or held more values than the model scores. `--verbose` names them.
+    with the vendor rules only, left out on purpose (ignored by git, links, other repositories; command line only), or held more values than the model scores. `--verbose` names them.
 
 ## Testing strategy
 

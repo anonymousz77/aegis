@@ -13,6 +13,8 @@ export interface Coverage {
   binary: number
   /** Files over `MAX_SCAN_BYTES`. */
   tooLarge: number
+  /** Files and folders passed over on purpose: ignored by git, links, other repositories, dependency folders. A folder counts once. */
+  leftOut: number
   /** Files the system refused to hand over. */
   unreadable: number
   /** Files over the limit for a full scan. */
@@ -23,7 +25,7 @@ export interface Coverage {
   withoutModel: number
 }
 
-export const fullCoverage = (): Coverage => ({ binary: 0, tooLarge: 0, unreadable: 0, rulesOnly: 0, notScored: 0, withoutModel: 0 })
+export const fullCoverage = (): Coverage => ({ binary: 0, tooLarge: 0, leftOut: 0, unreadable: 0, rulesOnly: 0, notScored: 0, withoutModel: 0 })
 
 export function formatBytes(n: number): string {
   for (const [unit, size] of [['MB', 1024 * 1024], ['KB', 1024]] as const) if (n >= size && n % size === 0) return `${n / size} ${unit}`
@@ -37,6 +39,7 @@ export function describeCoverage(c: Coverage, limits: { full: number; max: numbe
   const out: string[] = []
   if (c.binary > 0) out.push(`${c.binary} binary ${c.binary === 1 ? 'file' : 'files'} skipped`)
   if (c.tooLarge > 0) out.push(`${files(c.tooLarge)} over ${formatBytes(limits.max)} NOT scanned`)
+  if (c.leftOut > 0) out.push(`${c.leftOut} ignored or linked ${c.leftOut === 1 ? 'path' : 'paths'} left out`)
   if (c.unreadable > 0) out.push(`${files(c.unreadable)} could NOT be read`)
   if (c.rulesOnly > 0) out.push(`${files(c.rulesOnly)} over ${formatBytes(limits.full)} checked with the vendor rules only`)
   if (c.notScored > 0) out.push(`${c.notScored} ${c.notScored === 1 ? 'value' : 'values'} over the limit per file not scored`)

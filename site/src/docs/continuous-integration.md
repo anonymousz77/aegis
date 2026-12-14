@@ -15,17 +15,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: anonymousz77/aegis@v1.0.1
+      - uses: anonymousz77/aegis@v1.0.2
 ```
 
-The job fails on findings of medium or high severity, and all findings appear under Security → Code scanning. The action runs only a release file whose signed build statement names this repository.
+The job fails on findings of medium or high severity, and all findings appear under Security → Code scanning. In a private repository that needs GitHub Code Security; without it, set `upload-sarif` to `false`. The action runs only a release file whose signed build statement names this repository.
 
 ## Inputs
 
 | Input | Default | Meaning |
 |---|---|---|
 | `path` | `.` | Paths to scan |
-| `mode` | `files` | `history` scans every line ever added; check out with `fetch-depth: 0` |
+| `mode` | `files` | `history` scans every line ever added on the checked-out branch; check out with `fetch-depth: 0` |
 | `since` | | With `history`: only commits after this date |
 | `max-file-size` | 1 MB | Larger files are checked with the rules only |
 | `fail-on` | `medium` | Severity that fails the job |

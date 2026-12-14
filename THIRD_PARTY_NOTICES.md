@@ -1,12 +1,14 @@
 # Third-party notices
 
-The extension and the command line contain the software below. Development tools are not shipped.
+The extension and the command line contain the software below, and so does the demo on the website. Development tools are
+not shipped.
 
 ## MIT License
 
 | Software | Copyright |
 |---|---|
 | [ONNX Runtime (onnxruntime-node, onnxruntime-web, onnxruntime-common)](https://github.com/microsoft/onnxruntime) | Copyright (c) Microsoft Corporation |
+| [gitleaks](https://github.com/gitleaks/gitleaks): patterns of 14 rules in `src/core/secrets/rules.ts`, some adapted | Copyright (c) 2019 Zachary Rice |
 | [Tree-sitter](https://github.com/tree-sitter/tree-sitter) | Copyright (c) 2018 Max Brunsfeld |
 | [@vscode/tree-sitter-wasm](https://github.com/microsoft/vscode-tree-sitter-wasm) | Copyright (c) Microsoft Corporation. |
 | [tree-sitter-typescript](https://github.com/tree-sitter/tree-sitter-typescript) | Copyright (c) 2017 Max Brunsfeld |
@@ -21,9 +23,9 @@ The extension and the command line contain the software below. Development tools
 | [tree-sitter-php](https://github.com/tree-sitter/tree-sitter-php) | Copyright (c) 2017 Josh Vera, GitHub<br>Copyright (c) 2019 Max Brunsfeld, Amaan Qureshi, Christian Frøystad, Caleb White |
 | [tree-sitter-bash](https://github.com/tree-sitter/tree-sitter-bash) | Copyright (c) 2017 Max Brunsfeld |
 
-The command line contains ONNX Runtime only. The extension contains everything in the table.
-ONNX Runtime contains further software, listed in its
-[ThirdPartyNotices.txt](https://github.com/microsoft/onnxruntime/blob/v1.31.1/ThirdPartyNotices.txt).
+The command line and the website contain ONNX Runtime and the patterns of gitleaks. The extension contains everything in
+the table. ONNX Runtime contains further software, listed in
+[LICENSES/onnxruntime-ThirdPartyNotices.txt](LICENSES/onnxruntime-ThirdPartyNotices.txt).
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -50,3 +52,8 @@ SOFTWARE
 
 The search model, [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) (Apache License 2.0), is
 not part of either package. It is downloaded when you agree to it.
+
+## SIL Open Font License 1.1
+
+The website uses the fonts Courier Prime, League Gothic and Libre Franklin. Copyright lines and license:
+[OFL-1.1.txt](https://github.com/anonymousz77/aegis/blob/main/LICENSES/OFL-1.1.txt).

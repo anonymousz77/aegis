@@ -75,7 +75,7 @@ export function packageTarget(target, outDir) {
   const stage = fs.mkdtempSync(path.join(os.tmpdir(), `aegis-${target}-`))
   try {
     // `.vscodeignore` is an allowlist; anything it does not name stays out even if it is copied here.
-    for (const f of ['package.json', 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'CHANGELOG.md', 'SECURITY.md', '.vscodeignore', 'media', 'models']) {
+    for (const f of ['package.json', 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'LICENSES', 'CHANGELOG.md', 'SECURITY.md', '.vscodeignore', 'media', 'models']) {
       const from = path.join(ROOT, f)
       if (fs.existsSync(from)) fs.cpSync(from, path.join(stage, f), { recursive: true })
     }
