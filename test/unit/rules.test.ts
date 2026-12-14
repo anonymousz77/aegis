@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { scanRules } from '../../src/core/secrets/pipeline'
 import { SECRET_RULES, isPlaceholderPassword } from '../../src/core/secrets/rules'
 import {
   FAKE_AWS_KEY,
@@ -102,6 +103,13 @@ describe('SECRET_RULES', () => {
     it('flags env-var interpolation and template placeholders', () => {
       expect(isPlaceholderPassword('$DB_PASSWORD')).toBe(true)
       expect(isPlaceholderPassword('<secret>')).toBe(true)
+      for (const p of ['$dbPassword', '$db_pass2', '#{password}', '${pass}', '$(get-password)']) expect(isPlaceholderPassword(p), p).toBe(true)
+    })
+
+    it('leaves template URLs alone and knows long user names', () => {
+      for (const p of ['{password}', '${pass}', '#{password}']) expect(scanRules(`postgres://app:${p}@db.acme.io/app`, { filePath: 'a.py' }), p).toEqual([])
+      const long = `postgres://${'u'.repeat(70)}:${['S3cr3t', 'P4ss9'].join('')}@db.acme.io/app`
+      expect(scanRules(long, { filePath: 'a.py' })).toHaveLength(1)
     })
 
     it('does not flag a real-looking password', () => {

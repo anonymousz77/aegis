@@ -34,6 +34,7 @@ def test_detect_secrets_runs_without_network_verification(commands: list[list[st
 def test_paths_are_the_same_however_a_tool_prints_them() -> None:
     for printed in ("/data/bench/corpus/neg/a/b.py", ".data/bench/corpus/neg/a/b.py", "./neg/a/b.py", "neg/a/b.py"):
         assert bench._rel(printed) == "neg/a/b.py"
+    assert bench._rel("neg/a/fuzz/corpus/seed.json") == "neg/a/fuzz/corpus/seed.json"
 
 
 def test_a_tool_that_finds_nothing_stops_the_comparison(
