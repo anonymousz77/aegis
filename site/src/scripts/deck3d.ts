@@ -6,7 +6,7 @@
  * Everything is drawn by a worker on a canvas handed over to it (deck-worker.ts), so the page stays
  * responsive while the graphics of the browser start. This side only passes on what is printed on the
  * cards, the colours, the size of the stage and the hand of the visitor. Without a worker that can
- * draw, the flat list shows.
+ * draw, the page shows pictures of the deck instead (Deck3D.astro).
  */
 import type { Card } from '../engine/sort'
 import { verdict } from './words'
@@ -31,7 +31,7 @@ function printed(card: Card): DeckCard {
 
 /**
  * Draws the deck; null when this browser cannot. `onLost` is called if drawing stops later (a failure in
- * the worker, a lost graphics context): the canvas is gone by then and the flat cards should show again.
+ * the worker, a lost graphics context): the canvas is gone by then and the pictures should take over.
  */
 export async function mountDeck(root: HTMLElement, cards: Card[], onStep: (step: Step) => void, onLost: () => void): Promise<{ go(step: Step): void } | null> {
   const stage = root.querySelector<HTMLElement>('.stage')!

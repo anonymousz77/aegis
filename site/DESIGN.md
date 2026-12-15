@@ -257,8 +257,11 @@ the card paper with the site's own fonts. Every surface is flat stock without li
 tones of steel, and each card's verdict stands along its punched edge like the spine of a book, so it can
 be read when the cards are close. The visitor can drag to turn the deck and pick a step. The flat cards stay
 in the page for screen readers: a script in the head marks a browser that can draw (`gl`), which reserves the
-deck's room before the first paint and hides the flat cards from the eye only; if drawing fails, the mark is
-taken away and the flat cards show. Reduced motion shows the sorted deck and nothing moves.
+deck's room before the first paint and hides the flat cards from the eye only. A browser without the means to
+draw keeps the flat cards. Where drawing fails after the page is up (WebGL refused, a lost graphics context),
+pictures of the same scene take the same room, one per step and colour mode (`scripts/deck-stills.mjs`
+renders them), so nothing on the page moves; that browser is shown the pictures directly for a week.
+Reduced motion shows the sorted deck and nothing moves.
 
 ### Tickets
 

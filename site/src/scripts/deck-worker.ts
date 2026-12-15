@@ -533,11 +533,13 @@ scope.onmessage = (event) => {
   if (failed) return
   switch (m.type) {
     case 'init': {
+      // Asked for here first: where WebGL 2 is refused, the page shows pictures without an error in the console.
+      const context = m.canvas.getContext('webgl2', { alpha: true, antialias: true, depth: true, stencil: false, premultipliedAlpha: true, powerPreference: 'low-power' })
+      if (!context) return fail()
       try {
-        renderer = new WebGLRenderer({ canvas: m.canvas, antialias: true, alpha: true, powerPreference: 'low-power' })
+        renderer = new WebGLRenderer({ canvas: m.canvas, context, antialias: true, alpha: true, powerPreference: 'low-power' })
       } catch {
-        scope.postMessage({ type: 'fail' })
-        return
+        return fail()
       }
       renderer.outputColorSpace = SRGBColorSpace
       inks = m.colours

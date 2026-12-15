@@ -246,6 +246,18 @@ h2 + .lead { margin-top: 1.1rem; }
 .deck3d .say { font-size: clamp(1.125rem, 1.7vw, 1.375rem); line-height: 1.45; min-height: 2.9em; max-width: 56ch; }
 .deck3d .hint { font-size: 0.875rem; }
 @media (pointer: coarse) { .deck3d .hint { display: none; } }
+/* Where the deck cannot be drawn: pictures of it, rendered from the same scene (scripts/deck-stills.mjs), in the same room. */
+.deck3d .hint .still, .deck-still .deck3d .hint .live { display: none; }
+.deck-still .deck3d .hint .still { display: inline; }
+.deck-still .deck3d .stage { cursor: auto; background: center / contain no-repeat; }
+.deck-still .deck3d[data-step='0'] .stage { background-image: url('/deck/still-0-light.webp'); }
+.deck-still .deck3d[data-step='1'] .stage { background-image: url('/deck/still-1-light.webp'); }
+.deck-still .deck3d[data-step='2'] .stage { background-image: url('/deck/still-2-light.webp'); }
+.deck-still .deck3d[data-step='3'] .stage { background-image: url('/deck/still-3-light.webp'); }
+:root.deck-still[data-theme='dark'] .deck3d[data-step='0'] .stage { background-image: url('/deck/still-0-dark.webp'); }
+:root.deck-still[data-theme='dark'] .deck3d[data-step='1'] .stage { background-image: url('/deck/still-1-dark.webp'); }
+:root.deck-still[data-theme='dark'] .deck3d[data-step='2'] .stage { background-image: url('/deck/still-2-dark.webp'); }
+:root.deck-still[data-theme='dark'] .deck3d[data-step='3'] .stage { background-image: url('/deck/still-3-dark.webp'); }
 @media (min-width: 62rem) { .deck3d figcaption { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; } }
 @media (min-width: 62rem) {
   .opening { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); gap: 2rem; align-items: center; }

@@ -45,9 +45,16 @@
   apply()
   // The start page keeps room for the 3D deck before it paints, so nothing moves when the deck arrives.
   // It is drawn by a worker on a canvas handed over to it. Without WebGL or such a canvas the flat cards
-  // stay; if drawing fails later, the deck takes the class away again.
+  // stay. If drawing fails once the page is up, pictures of the deck take its place in the same room
+  // ("deck-still"), and this browser is shown the pictures straight away for a week.
   if ('WebGLRenderingContext' in window && 'transferControlToOffscreen' in HTMLCanvasElement.prototype) {
     document.documentElement.classList.add('gl')
+    try {
+      var failed = Number(localStorage.getItem('aegis-deck-still'))
+      if (failed && Date.now() - failed < 7 * 864e5) document.documentElement.classList.add('deck-still')
+    } catch (e) {
+      // no storage: the deck is tried on every visit
+    }
   }
   document.addEventListener('DOMContentLoaded', apply)
   // Auto follows the clock while the page stays open, and other tabs follow a new choice.

@@ -159,19 +159,38 @@ test('the deck stands in three dimensions, drawn off the main thread, and the fl
   await expect(page.locator('#deck3d .say')).not.toBeEmpty()
 })
 
-test('a deck that stops drawing after it started hands the stage back to the flat cards', async ({ page }) => {
-  // A worker that starts, then fails, as one does when the graphics card resets.
-  await page.route('**/deck-worker*', (route) =>
-    route.fulfill({
-      contentType: 'text/javascript',
-      body: "self.onmessage = (e) => { if (e.data.type === 'init') { postMessage({ type: 'ready' }); setTimeout(() => postMessage({ type: 'fail' }), 400) } }",
-    }),
-  )
-  await page.goto('/')
-  await expect(page.locator('html')).not.toHaveClass(/\bgl\b/, { timeout: 10_000 })
-  await expect(page.locator('#deck3d')).toBeHidden()
-  await expect(page.locator('.hero > .needle')).toBeVisible()
-})
+for (const [when, body] of [
+  ['before it started', "self.onmessage = () => setTimeout(() => postMessage({ type: 'fail' }), 300)"],
+  ['after it started', "self.onmessage = (e) => { if (e.data.type === 'init') { postMessage({ type: 'ready' }); setTimeout(() => postMessage({ type: 'fail' }), 400) } }"],
+]) {
+  test(`a deck that fails ${when} gives way to pictures in the same room, and is not tried again`, async ({ page }) => {
+    // A worker that fails, as one does where WebGL is refused or the graphics card resets.
+    let tries = 0
+    await page.route('**/deck-worker*', (route) => {
+      tries += 1
+      return route.fulfill({ contentType: 'text/javascript', body })
+    })
+    await page.addInitScript(() => {
+      ;(window as unknown as { shift: number }).shift = 0
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries() as unknown as Array<{ value: number; hadRecentInput: boolean }>) if (!e.hadRecentInput) (window as unknown as { shift: number }).shift += e.value
+      }).observe({ type: 'layout-shift', buffered: true })
+    })
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveClass(/\bdeck-still\b/, { timeout: 10_000 })
+    await expect(page.locator('#deck3d canvas')).toHaveCount(0)
+    await expect(page.locator('#deck3d .stage')).toHaveCSS('background-image', /still-\d-(light|dark)\.webp/)
+    await page.getByRole('button', { name: /Offline/ }).click()
+    await expect(page.locator('#deck3d .stage')).toHaveCSS('background-image', /still-3-/)
+    await expect(page.locator('#deck3d .say')).toContainText('All of it happens on your machine')
+    expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(0.01)
+    // The next visit goes straight to the pictures.
+    await page.reload()
+    await expect(page.locator('html')).toHaveClass(/\bdeck-still\b/)
+    await page.waitForTimeout(500)
+    expect(tries).toBe(1)
+  })
+}
 
 test('without a way to draw, the deck steps aside and the flat cards show', async ({ page }) => {
   await page.addInitScript(() => {

@@ -2,7 +2,8 @@
 /**
  * The cards of the example file in three dimensions, in four steps. The list of cards next to it
  * stays the content; this figure draws it. Where it can be drawn, the list is out of view but not
- * out of reach of screen readers (the class "gl", set before the page paints).
+ * out of reach of screen readers (the class "gl", set before the page paints). Where drawing fails,
+ * pictures of the same deck fill the same room ("deck-still").
  */
 import type { Card } from '../engine/sort'
 interface Props { cards: Card[]; properties: number }
@@ -16,37 +17,77 @@ const steps = [
 ]
 ---
 
-<figure class="deck3d" id="deck3d" data-cards={JSON.stringify(cards)}>
+<figure class="deck3d" id="deck3d" data-step="0" data-cards={JSON.stringify(cards)}>
   <div class="stage"></div>
   <figcaption>
     <ol class="steps" aria-label="Steps of the sort">
       {steps.map((s, i) => <li><button type="button" data-step={i} aria-pressed={i === 0 ? 'true' : 'false'}><b>{i + 1}</b> {s.name}</button></li>)}
     </ol>
     <p class="say" aria-live="polite" data-steps={JSON.stringify(steps.map((s) => s.text))}>{steps[0].text}</p>
-    <p class="hint">Drag the deck to turn it.</p>
+    <p class="hint"><span class="live">Drag the deck to turn it.</span><span class="still">This browser cannot draw the deck, so here it is in pictures.</span></p>
   </figcaption>
 </figure>
 <script>
   import { mountDeck } from '../scripts/deck3d'
   import type { Card } from '../engine/sort'
+  import type { Step } from '../scripts/deck-protocol'
 
+  const root = document.documentElement
   const figure = document.querySelector<HTMLElement>('#deck3d')!
   const say = figure.querySelector<HTMLElement>('.say')!
   const texts = JSON.parse(say.dataset.steps!) as string[]
   const buttons = [...figure.querySelectorAll<HTMLButtonElement>('[data-step]')]
-  // Without the class the figure steps aside and the flat cards show (global.css).
-  const flat = (): void => document.documentElement.classList.remove('gl')
-  const deck = await mountDeck(
-    figure,
-    JSON.parse(figure.dataset.cards!) as Card[],
-    (step) => {
-      say.textContent = texts[step]
-      for (const b of buttons) b.setAttribute('aria-pressed', String(Number(b.dataset.step) === step))
-    },
-    flat,
-  )
-  if (!deck) flat()
+
+  function show(step: Step): void {
+    figure.dataset.step = String(step)
+    say.textContent = texts[step]
+    for (const b of buttons) b.setAttribute('aria-pressed', String(Number(b.dataset.step) === step))
+  }
+
+  /**
+   * The deck cannot be drawn here: its pictures take the same room (global.css), so nothing on the page
+   * moves, and this browser goes straight to them for a week (theme.js).
+   */
+  let played = false
+  function still(): void {
+    root.classList.add('deck-still')
+    try {
+      localStorage.setItem('aegis-deck-still', String(Date.now()))
+    } catch {
+      // no storage: the deck is tried again next time
+    }
+    const theme = root.dataset.theme === 'dark' ? 'dark' : 'light'
+    for (const step of [0, 1, 2, 3]) new Image().src = `/deck/still-${step}-${theme}.webp`
+    // Sorted once, as the drawn deck is, unless that happened already or the visitor picked a step.
+    if (played || figure.dataset.step !== '0') return
+    played = true
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const seen = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return
+        seen.disconnect()
+        if (calm) return show(2)
+        setTimeout(() => auto && show(1), 900)
+        setTimeout(() => auto && show(2), 3600)
+      },
+      { threshold: 0.5 },
+    )
+    seen.observe(figure)
+  }
+
+  let auto = true
+  let deck: { go(step: Step): void } | null = null
+  if (root.classList.contains('deck-still')) still()
   else {
-    for (const b of buttons) b.addEventListener('click', () => deck.go(Number(b.dataset.step) as 0 | 1 | 2 | 3))
+    deck = await mountDeck(figure, JSON.parse(figure.dataset.cards!) as Card[], show, still)
+    if (!deck) still()
+  }
+  for (const b of buttons) {
+    b.addEventListener('click', () => {
+      auto = false
+      const step = Number(b.dataset.step) as Step
+      if (deck && !root.classList.contains('deck-still')) deck.go(step)
+      else show(step)
+    })
   }
 </script>
