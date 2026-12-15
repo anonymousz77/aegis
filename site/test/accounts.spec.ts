@@ -3,6 +3,7 @@ import path from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import example from '../src/data/example-history.json' with { type: 'json' }
+import { explain, KINDS, kindOf, UNKNOWN_VENDOR } from '../src/scripts/explain'
 
 const SERVICE = 'https://thosjvgytuityrwmsyrw.supabase.co'
 /** The picture of the deck that can be seen, where the deck is shown in pictures. */
@@ -108,6 +109,8 @@ test('only the account pages may connect, and only to the account service', asyn
     expect(p, path).toContain(`connect-src ${SERVICE};`)
     expect(p, path).not.toContain('unsafe')
     expect(p, path).toContain("form-action 'none'")
+    // Only the dashboard draws a deck, so only it may start a worker, and only from this site.
+    expect(p, path).toContain(path === '/dashboard' ? "worker-src 'self'" : "worker-src 'none'")
   }
 })
 
@@ -265,6 +268,10 @@ test('the database keeps every row to its owner', () => {
     if (action === 'update') expect(rest, line).toMatch(/using .* with check /)
   }
   expect(sql).toContain('revoke all on public.profiles, public.reports from anon;')
+  // The cards of a report hold three fields each, of known values; the database refuses anything else.
+  expect(sql).toContain("add column cards jsonb not null default '[]'::jsonb")
+  expect(sql).toContain('@.key != "s" && @.key != "o" && @.key != "v"')
+  expect(sql).toContain('jsonb_array_length(cards) <= 18')
   // The one privileged function sits outside the exposed schema and acts only on the caller.
   expect([...sql.matchAll(/function (\S+)\(\)[^;]*?security definer/g)].map((m) => m[1])).toEqual(['private.delete_user'])
 })
@@ -324,8 +331,13 @@ test('a report is read in the browser, and only its counts are sent', async ({ p
   const sent = JSON.stringify(post?.body)
   for (const leak of ['src/private', 'keys.ts', 'secret-place', secret.slice(0, 4), 'maskedPreview', 'aws-access-token']) expect(sent).not.toContain(leak)
   expect(Object.keys(post?.body as object).sort()).toEqual(
-    ['by_severity', 'by_source', 'by_vendor', 'commits', 'created_at', 'duration_ms', 'files', 'findings', 'label', 'stage2', 'tool_version'].sort(),
+    ['by_severity', 'by_source', 'by_vendor', 'cards', 'commits', 'created_at', 'duration_ms', 'files', 'findings', 'label', 'stage2', 'tool_version'].sort(),
   )
+  // A card per finding, high first: its severity, who found it, the vendor. Nothing that locates it.
+  expect((post?.body as { cards: unknown }).cards).toEqual([
+    { s: 'high', o: 'rule', v: 'AWS Access Key ID' },
+    { s: 'medium', o: 'model', v: 'Credential of an unknown vendor' },
+  ])
   expect(post?.body).toMatchObject({ label: 'payments-api', files: 42, findings: 2, by_severity: { high: 1, medium: 1, low: 0 }, by_source: { rule: 1, model: 1, entropy: 0 } })
 })
 
@@ -420,4 +432,206 @@ test('an account is deleted after a second yes, and the browser forgets it', asy
   expect(record.sent.some((r) => r.method === 'POST' && r.url.endsWith('/rest/v1/rpc/delete_my_account'))).toBe(true)
   expect(await page.evaluate((key) => localStorage.getItem(key), SESSION_KEY)).toBeNull()
   await expect(page.locator('.mast [data-account]')).toHaveText('Sign in')
+})
+
+/** A card on the drawn deck, picked by clicking across the stage until one answers. */
+async function touchACard(page: Page, figure = '#deck3d'): Promise<void> {
+  const box = (await page.locator(`${figure} .stage`).boundingBox())!
+  for (const fx of [0.5, 0.42, 0.58, 0.35, 0.65, 0.28, 0.72]) {
+    for (const fy of [0.4, 0.3, 0.5, 0.6, 0.22]) {
+      await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy)
+      if (await page.locator(`${figure} .inspect:not([hidden])`).count()) return
+      await page.waitForTimeout(120)
+    }
+  }
+  throw new Error('no card answered a click')
+}
+
+/** Web Audio, played by the test: how many tones were started. */
+async function listen(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const w = window as unknown as { tones: number; contexts: number }
+    w.tones = 0
+    w.contexts = 0
+    const node = (): object => ({ connect: (n: object) => n ?? node(), disconnect() {}, gain: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, frequency: { value: 0 }, type: '' })
+    class FakeAudio {
+      state = 'running'
+      currentTime = 0
+      sampleRate = 48000
+      destination = node()
+      constructor() {
+        w.contexts += 1
+      }
+      resume() {
+        return Promise.resolve()
+      }
+      createGain() {
+        return node()
+      }
+      createBiquadFilter() {
+        return node()
+      }
+      createOscillator() {
+        return { ...node(), start: () => (w.tones += 1), stop() {} }
+      }
+      createBuffer(_c: number, length: number) {
+        return { getChannelData: () => new Float32Array(length) }
+      }
+      createBufferSource() {
+        return { ...node(), buffer: null, start() {}, onended: null }
+      }
+    }
+    Object.defineProperty(window, 'AudioContext', { value: FakeAudio })
+  })
+}
+const tones = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as { tones: number }).tones)
+
+test('every kind of key the scanner names has its own words on the ticket', () => {
+  const rules = fs.readFileSync(path.join(import.meta.dirname, '../../src/core/secrets/rules.ts'), 'utf8')
+  const vendors = [...rules.matchAll(/^\s+vendor: '([^']+)',$/gm)].map((m) => m[1])
+  expect(vendors.length).toBeGreaterThanOrEqual(15)
+  for (const v of vendors) expect(KINDS[v], v).toBeDefined()
+  expect(KINDS[UNKNOWN_VENDOR]).toBeDefined()
+  expect(kindOf({ kind: 'Random-looking base64 string', source: 'entropy' }).title).toBe('A random-looking string')
+  // The verdict is in words, next to every colour, and a credential always says what to do.
+  const real = explain({ kind: 'AWS Access Key ID', severity: 'high', source: 'rule', falls: true, probability: null })
+  expect(real).toMatchObject({ tone: 'credential', chip: 'Credential · high severity' })
+  expect(real.todo).toContain('IAM')
+  const kept = explain({ kind: null, severity: null, source: null, falls: false, probability: 0.001, looks: 'commit', marks: [false, false, true, true, false, false] })
+  expect(kept).toMatchObject({ tone: 'harmless', chip: 'Harmless', title: 'Looks like a commit hash', todo: null })
+  expect(kept.why).toContain('under 1%')
+})
+
+test('a touched card opens its ticket; the keyboard walks the deck; Esc puts it back', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('#deck3d canvas.drawn')).toBeVisible({ timeout: 20_000 })
+  await page.locator('#deck3d').scrollIntoViewIfNeeded()
+  await touchACard(page)
+  const ticket = page.getByRole('dialog')
+  await expect(ticket).toBeVisible()
+  await expect(ticket.locator('h3')).not.toBeEmpty()
+  await page.keyboard.press('Escape')
+  await expect(ticket).toBeHidden()
+
+  const stage = page.getByRole('group', { name: /deck of the example file/ })
+  await stage.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(ticket).toBeVisible()
+  await expect(page.locator('#deck3d p.sr[aria-live]')).toHaveText(/^Card 1 of \d+: .+\.$/)
+  await page.keyboard.press('End')
+  await expect(page.locator('#deck3d p.sr[aria-live]')).toHaveText(/^Card (\d+) of \1: /)
+  await page.keyboard.press('Escape')
+  await expect(ticket).toBeHidden()
+  await expect(stage).toBeFocused()
+  await accessible(page, 'start page, ticket closed')
+})
+
+test('a card rings only when touched, and the sound switch keeps it quiet for good', async ({ page }) => {
+  await listen(page)
+  await page.goto('/')
+  await expect(page.locator('#deck3d canvas.drawn')).toBeVisible({ timeout: 20_000 })
+  await page.waitForTimeout(500)
+  expect(await page.evaluate(() => (window as unknown as { contexts: number }).contexts)).toBe(0)
+  await page.locator('#deck3d').scrollIntoViewIfNeeded()
+  await touchACard(page)
+  expect(await tones(page)).toBeGreaterThan(0)
+
+  const sound = page.locator('#deck3d .sound')
+  await expect(sound).toHaveAttribute('aria-pressed', 'true')
+  await sound.click()
+  await expect(sound).toHaveAttribute('aria-pressed', 'false')
+  const before = await tones(page)
+  await page.keyboard.press('Escape')
+  await page.locator('#deck3d .stage').focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  expect(await tones(page)).toBe(before)
+  await page.reload()
+  await expect(page.locator('#deck3d .sound')).toHaveAttribute('aria-pressed', 'false', { timeout: 20_000 })
+})
+
+test('the cards of your own text go onto the deck, open their tickets flat too, and the example comes back', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('#deck3d canvas.drawn')).toBeVisible({ timeout: 20_000 })
+  await page.getByRole('button', { name: 'Sort the strings' }).click()
+  await expect(page.locator('#demo [role=status]')).toContainText('look like a key', { timeout: 30_000 })
+
+  // The flat cards of the demo open the same ticket, and Esc gives the focus back to the card.
+  const first = page.locator('#demo .needle .pick').first()
+  await first.click()
+  const flatTicket = page.locator('#demo .inspect')
+  await expect(flatTicket).toBeVisible()
+  await expect(first).toHaveAttribute('aria-expanded', 'true')
+  await page.keyboard.press('Escape')
+  await expect(flatTicket).toBeHidden()
+  await expect(first).toBeFocused()
+
+  await page.getByRole('button', { name: 'Put them on the 3D deck' }).click()
+  await expect(page.locator('#deck3d .say')).toContainText('in your text')
+  await expect(page.getByRole('group', { name: /deck of your text/ })).toBeFocused()
+  await page.getByRole('button', { name: /Offline/ }).click()
+  await expect(page.locator('#deck3d .say')).toHaveText('Your text never left this page: it was closed to the network before the scanner read it.')
+  await page.getByRole('button', { name: 'Back to the example' }).click()
+  await expect(page.locator('#deck3d .say')).toContainText('in the file')
+  await expect(page.getByRole('button', { name: 'Back to the example' })).toBeHidden()
+})
+
+test('without a way to draw, the flat cards of the start page open their tickets', async ({ page }) => {
+  await page.addInitScript(() => {
+    delete (HTMLCanvasElement.prototype as Partial<HTMLCanvasElement>).transferControlToOffscreen
+  })
+  await page.goto('/')
+  const pick = page.locator('.hero > .needle .pick').nth(4)
+  await pick.click()
+  await expect(page.locator('.hero .inspect.on-list')).toBeVisible()
+  await expect(page.locator('.hero .inspect.on-list h3')).not.toBeEmpty()
+})
+
+test('the dashboard puts one scan on the needle, card by card', async ({ page }) => {
+  await service(page)
+  await page.goto('/dashboard')
+  const deck = page.locator('#scan-deck')
+  await expect(deck).toBeVisible()
+  // The latest scan is clean: nothing on the needle, said in words.
+  await expect(page.locator('#clean-scan')).toContainText('Aegis found nothing in 369 files')
+  await expect(page.locator('#older')).toBeEnabled()
+  await expect(page.locator('#newer')).toBeDisabled()
+  // A column of the chart puts its scan on the needle.
+  await page.locator('#plot .col[data-i="0"]').click()
+  await expect(page.locator('#dash-deck canvas.drawn')).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('#dash-deck .say')).toContainText('16 findings in 364 files, one card each')
+  await page.getByRole('button', { name: /Named/ }).click()
+  await expect(page.locator('#dash-deck .say')).toContainText('A secret of an unknown service: 14; AWS access key ID: 1; Password in an address: 1')
+  await page.getByRole('button', { name: /Sorted/ }).click()
+  await expect(page.locator('#dash-deck .say')).toContainText('the 15 findings with high or medium severity fall out; the 1 listed with low severity stay')
+
+  await page.getByRole('group', { name: /deck of the scan of aegis/ }).focus()
+  await page.keyboard.press('Home')
+  const ticket = page.locator('#dash-deck .inspect')
+  await expect(ticket.locator('.chip')).toHaveText('Credential · high severity')
+  await expect(ticket.locator('h3')).toHaveText('A secret of an unknown service')
+  await expect(ticket.locator('.where')).toHaveText('Finding 1 of 16, high severity')
+  await page.keyboard.press('End')
+  await expect(ticket.locator('h3')).toHaveText('AWS access key ID')
+  await expect(ticket.locator('.chip')).toContainText('Low severity')
+  await accessible(page, 'dashboard with a ticket open')
+})
+
+test('a scan saved before the cards were kept is shown by severity only, and flat where the deck cannot be drawn', async ({ page }) => {
+  await page.addInitScript(() => {
+    delete (HTMLCanvasElement.prototype as Partial<HTMLCanvasElement>).transferControlToOffscreen
+  })
+  const older = example.reports.map(({ cards: _, ...r }) => r)
+  await service(page, { reports: older })
+  await page.goto('/dashboard')
+  await page.locator('#plot .col[data-i="0"]').click()
+  const flat = page.locator('#flat-deck')
+  await expect(flat).toBeVisible()
+  await expect(page.locator('#dash-deck')).toBeHidden()
+  await expect(flat.locator(':scope > li')).toHaveCount(16)
+  await expect(flat.locator(':scope > li.falls')).toHaveCount(15)
+  await flat.locator('.pick').first().click()
+  const ticket = page.locator('#scan-deck .inspect')
+  await expect(ticket.locator('h3')).toHaveText('A finding')
+  await expect(ticket.locator('.what')).toContainText('only its severity is known')
 })

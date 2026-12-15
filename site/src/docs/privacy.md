@@ -28,6 +28,8 @@ Every page of the site except the six account pages is served with `connect-src 
 
 A picture or a script can also carry text, in its address. So when the scanner has arrived, and before it reads your text, the page adds a second rule, `default-src 'none'`. From then on your browser loads nothing more for it.
 
+Putting your cards on the 3D deck after that moves them from one part of the page to another; nothing is loaded for it. The sound of a touched card is made by your browser, with no sound file, and only when you touch a card. Turning it off is remembered in this browser alone, as the colour choice is.
+
 No rule of a browser covers a page that sends you to another address. This page contains no code that does.
 
 ## Accounts
@@ -36,6 +38,6 @@ An account is optional; Aegis does not need one. It keeps the history of your sc
 
 Six pages belong to it: sign in, create an account, forgotten password, new password, dashboard and account. They are the only pages allowed to connect, and only to one address, the account service (Supabase, servers in Mumbai). Every other page still refuses all connections, and so does the scanner on the start page.
 
-The account holds your email address, the name you give if any, your choice of colours, and for each report you add: the project name you type, the date, the Aegis version and how many findings it had by severity, by vendor and by who found them. The report file itself is read by your browser. File names, lines, the strings that were found and their fingerprints are never sent; a test on every change fails if they are.
+The account holds your email address, the name you give if any, your choice of colours, and for each report you add: the project name you type, the date, the Aegis version and how many findings it had by severity, by vendor and by who found them. For the deck on the dashboard it also keeps, for the first 18 findings by severity, three things each: the severity, who found it (a rule, the model or entropy) and the vendor name. The report file itself is read by your browser. File names, lines, the strings that were found and their fingerprints are never sent; a test on every change fails if they are, and the database refuses any other field on a card.
 
 The database lets each signed-in person read, add and delete only their own rows. On the account page you can delete every report, or the whole account with everything in it. Both happen at once and are not kept in a backup.

@@ -1,7 +1,8 @@
 ---
 /**
- * The cards of the example file in three dimensions, in four steps. The list of cards next to it
- * stays the content; this figure draws it. Where it can be drawn, the list is out of view but not
+ * The cards of the example file in three dimensions, in four steps; after the demo below has sorted a
+ * visitor's text, the cards of that text. A touched card opens its ticket. The list of cards next to
+ * it stays the content; this figure draws it. Where it can be drawn, the list is out of view but not
  * out of reach of screen readers (the class "gl", set before the page paints). Where drawing fails,
  * pictures of the same deck fill the same room ("deck-still").
  */
@@ -17,32 +18,38 @@ const steps = [
 ]
 ---
 
-<figure class="deck3d" id="deck3d" data-step="0" data-cards={JSON.stringify(cards)}>
+<figure class="deck3d" id="deck3d" data-step="0" data-cards={JSON.stringify(cards)} data-properties={properties}>
   <div class="stage"></div>
   <figcaption>
     <ol class="steps" aria-label="Steps of the sort">
       {steps.map((s, i) => <li><button type="button" data-step={i} aria-pressed={i === 0 ? 'true' : 'false'}><b>{i + 1}</b> {s.name}</button></li>)}
     </ol>
     <p class="say" aria-live="polite" data-steps={JSON.stringify(steps.map((s) => s.text))}>{steps[0].text}</p>
-    <p class="hint"><span class="live">Drag the deck to turn it.</span><span class="still">This browser cannot draw the deck, so here it is in pictures.</span></p>
+    <div class="tools">
+      <p class="hint">
+        <span class="live"><span class="fine">Drag the deck to turn it. Click a card to read it.</span><span class="coarse">Tap a card to read it.</span></span>
+        <span class="still">This browser cannot draw the deck, so here it is in pictures.</span>
+      </p>
+      <button type="button" class="back" hidden>Back to the example</button>
+    </div>
   </figcaption>
 </figure>
 <script>
-  import { mountDeck } from '../scripts/deck3d'
+  import { attachDeck, entryOf, fewest, type Attached } from '../scripts/deck-ui'
+  import { explainList } from '../scripts/flat'
   import type { Card } from '../engine/sort'
-  import type { Step } from '../scripts/deck-protocol'
 
   const root = document.documentElement
   const figure = document.querySelector<HTMLElement>('#deck3d')!
   const say = figure.querySelector<HTMLElement>('.say')!
-  const texts = JSON.parse(say.dataset.steps!) as string[]
-  const buttons = [...figure.querySelectorAll<HTMLButtonElement>('[data-step]')]
-
-  function show(step: Step): void {
-    figure.dataset.step = String(step)
-    say.textContent = texts[step]
-    for (const b of buttons) b.setAttribute('aria-pressed', String(Number(b.dataset.step) === step))
-  }
+  const back = figure.querySelector<HTMLButtonElement>('.back')!
+  const exampleTexts = JSON.parse(say.dataset.steps!) as string[]
+  const example = (JSON.parse(figure.dataset.cards!) as Card[]).map(entryOf)
+  const properties = Number(figure.dataset.properties)
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  let chosen = false
+  let attached: Attached | null = null
+  for (const b of figure.querySelectorAll('[data-step]')) b.addEventListener('click', () => (chosen = true))
 
   /**
    * The deck cannot be drawn here: pictures of it take the same room, so nothing on the page moves.
@@ -53,7 +60,8 @@ const steps = [
    */
   let pictured = false
   function still(failed: boolean): void {
-    if (pictured) return
+    delete root.dataset.deck
+    if (pictured || !root.classList.contains('gl')) return
     pictured = true
     root.classList.add('deck-still')
     if (failed) {
@@ -62,6 +70,11 @@ const steps = [
       } catch {
         // no storage: the deck is tried again next time
       }
+    }
+    // The pictures are of the example: the visitor's own cards go back to it.
+    if (!back.hidden) {
+      back.hidden = true
+      attached?.deal(example, exampleTexts)
     }
     const shown = root.dataset.theme === 'dark' ? 'dark' : 'light'
     const stage = figure.querySelector<HTMLElement>('.stage')!
@@ -78,38 +91,62 @@ const steps = [
       }
     }
     // Sorted once, as the drawn deck is, unless the visitor picked a step already.
-    if (!auto) return
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (chosen) return
     const seen = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return
         seen.disconnect()
-        if (!auto) return
-        if (calm) return show(2)
-        setTimeout(() => auto && show(1), 900)
-        setTimeout(() => auto && show(2), 3600)
+        if (chosen) return
+        if (calm) return attached?.show(2)
+        setTimeout(() => !chosen && attached?.show(1), 900)
+        setTimeout(() => !chosen && attached?.show(2), 3600)
       },
       { threshold: 0.5 },
     )
     seen.observe(figure)
   }
 
-  // The steps answer from the first paint. A step picked while the deck is still being set up is
-  // shown in words at once and in the drawing as soon as it is ready.
-  let auto = true
-  let deck: { go(step: Step): void } | null = null
-  for (const b of buttons) {
-    b.addEventListener('click', () => {
-      auto = false
-      const step = Number(b.dataset.step) as Step
-      if (deck && !root.classList.contains('deck-still')) deck.go(step)
-      else show(step)
-    })
+  // Without a deck the flat cards are the ones in view: they open the same tickets.
+  if (!root.classList.contains('gl')) {
+    const flat = document.querySelector<HTMLUListElement>('.hero > .needle')
+    if (flat) explainList(flat, example)
   }
-  if (root.classList.contains('deck-still')) still(false)
-  else {
-    deck = await mountDeck(figure, JSON.parse(figure.dataset.cards!) as Card[], show, () => still(true))
-    if (!deck) still(true)
-    else if (!auto) deck.go(Number(figure.dataset.step) as Step)
-  }
+
+  attached = await attachDeck(figure, example, exampleTexts, {
+    skip: root.classList.contains('deck-still') || !root.classList.contains('gl'),
+    fallback: still,
+    label: 'The deck of the example file',
+  })
+  // The demo below offers to put the visitor's cards on this deck only while it is drawn.
+  if (attached.live) root.dataset.deck = 'live'
+
+  const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
+
+  /** The cards of the visitor's text, from the demo: at most 18, the credentials first. */
+  document.addEventListener('aegis:deal', (event) => {
+    if (!attached?.live) return
+    const cards = (event as CustomEvent<Card[]>).detail
+    const entries = fewest(cards.map(entryOf))
+    const falls = cards.filter((c) => c.falls).length
+    const texts = [
+      `Rules and entropy found ${plural(cards.length, 'string', 'strings')} in your text that look like a key${entries.length < cards.length ? `. ${entries.length} are on the needle, the credentials first` : ', one card each'}.`,
+      `A small model weighs ${properties} properties of each string and the code around it. Six are punched along the edge: an open notch is a yes.`,
+      falls === 0
+        ? 'Lift the needle: nothing falls. Nothing in your text was judged a credential.'
+        : `Lift the needle and the ${falls === 1 ? 'credential falls' : `${falls} credentials fall`} out of your text. Touch a card to read what it is.`,
+      'Your text never left this page: it was closed to the network before the scanner read it.',
+    ]
+    chosen = false
+    attached.deal(entries, texts, 'The deck of your text')
+    back.hidden = false
+    figure.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' })
+    figure.querySelector<HTMLElement>('.stage')!.focus({ preventScroll: true })
+  })
+
+  back.addEventListener('click', () => {
+    back.hidden = true
+    chosen = false
+    attached?.deal(example, exampleTexts, 'The deck of the example file')
+    figure.querySelector<HTMLElement>('.stage')!.focus({ preventScroll: true })
+  })
 </script>

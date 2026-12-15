@@ -61,7 +61,34 @@ import Account from '../layouts/Account.astro'
             <span><i class="clean"></i>No findings</span>
           </div>
           <div class="plot" id="plot"><div class="tip" id="tip" hidden></div></div>
-          <p class="note">Each column is one report, oldest on the left. Point at a column, or focus the chart and use the arrow keys. Every number is also in the table below.</p>
+          <p class="note">Each column is one report, oldest on the left. Point at a column, or focus the chart and use the arrow keys; a click or Enter puts that scan on the needle below. Every number is also in the table below.</p>
+        </section>
+        <section class="scan-deck" id="scan-deck" aria-labelledby="deck-title" hidden>
+          <div class="deck-head">
+            <h2 id="deck-title">A scan, card by card</h2>
+            <div class="pick" role="group" aria-label="Which scan">
+              <p id="which" aria-live="polite"></p>
+              <button type="button" class="textbutton" id="older">Earlier scan</button>
+              <button type="button" class="textbutton" id="newer">Later scan</button>
+            </div>
+          </div>
+          <figure class="deck3d" id="dash-deck" data-step="0">
+            <div class="stage"></div>
+            <figcaption>
+              <ol class="steps" aria-label="Steps of the sort">
+                <li><button type="button" data-step="0" aria-pressed="true"><b>1</b> Found</button></li>
+                <li><button type="button" data-step="1" aria-pressed="false"><b>2</b> Named</button></li>
+                <li><button type="button" data-step="2" aria-pressed="false"><b>3</b> Sorted</button></li>
+                <li><button type="button" data-step="3" aria-pressed="false"><b>4</b> Kept</button></li>
+              </ol>
+              <p class="say" aria-live="polite"></p>
+              <div class="tools">
+                <p class="hint"><span class="live"><span class="fine">Drag the deck to turn it. Click a card to read it.</span><span class="coarse">Tap a card to read it.</span></span></p>
+              </div>
+            </figcaption>
+          </figure>
+          <ul class="needle flat-deck" id="flat-deck" aria-label="The findings of this scan" hidden></ul>
+          <p class="clean-scan" id="clean-scan" hidden></p>
         </section>
         <div class="split">
           <section aria-labelledby="vendors-title">

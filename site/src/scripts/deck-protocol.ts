@@ -38,13 +38,23 @@ export interface Colours {
 
 /** A card: its holes and notches, whether it falls, and the words printed on it. */
 export interface DeckCard {
-  marks: boolean[]
+  /** One per punched property; null where they are not known (a saved report): then none are cut. */
+  marks: boolean[] | null
   falls: boolean
-  line: number
-  token: string
+  /** Along the edge: before the verdict (as "Line 4"), and after it (as "Harmless"). */
+  spine: string
   title: string
+  /** Small print at the top of the face, as "line 4". */
+  top: string
+  /** The string, masked. */
+  token: string
+  /** At the foot of the face: before the verdict, and after it. */
+  pending: string
   detail: string
 }
+
+/** Most cards a deck holds: beyond this they are too thin to read and to pick. */
+export const MOST = 18
 
 /** The faces of the site, for the paper of the cards. */
 export const FONTS: Array<[family: string, url: string, descriptors: FontFaceDescriptors]> = [
@@ -62,5 +72,16 @@ export type ToDeck =
   /** A drag across the deck, as a share of the height of the stage. */
   | { type: 'turn'; dx: number; dy: number }
   | { type: 'hold'; on: boolean }
+  /** New cards on the needle, threaded on from its tip, at the first step. */
+  | { type: 'deal'; cards: DeckCard[] }
+  /** The hand over the stage, in device coordinates (-1 to 1): a press picks the card under it. */
+  | { type: 'point'; x: number; y: number; press: boolean }
+  /** A card picked by the keyboard (strike: swing it as if touched), or none. */
+  | { type: 'select'; index: number | null; strike: boolean }
 
-export type FromDeck = { type: 'ready' } | { type: 'fail' }
+export type FromDeck =
+  | { type: 'ready' }
+  | { type: 'fail' }
+  | { type: 'dealt' }
+  /** The card under the hand, or none; `x` is where it shows, from -1 (left) to 1 (right). */
+  | { type: 'pointed'; index: number | null; press: boolean; x: number }

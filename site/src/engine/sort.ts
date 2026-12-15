@@ -10,15 +10,9 @@ import { decide, scoreCandidates, type Stage2Model } from '../../../src/core/sec
  * the description is written here.
  */
 
-/** What is punched along the left edge of a card, top to bottom. */
-export const POSITIONS = [
-  { key: 'format', label: 'known key format' },
-  { key: 'name', label: 'named like a credential' },
-  { key: 'random', label: 'looks random' },
-  { key: 'shape', label: 'shaped like a hash or an ID' },
-  { key: 'example', label: 'marked as an example or test' },
-  { key: 'comment', label: 'inside a comment' },
-] as const
+import { POSITIONS } from './positions'
+
+export { POSITIONS }
 
 export interface Card {
   start: number
@@ -35,6 +29,34 @@ export interface Card {
   severity: Finding['severity'] | null
   /** Calibrated probability of being a credential; null without the model. */
   probability: number | null
+  /** The shape of the string, for the words about it. Never the string itself. */
+  looks: Looks
+  /** The name the string is given in the code, as in `apiKey = …`; null where it has none. */
+  name: string | null
+}
+
+export type Looks = 'uuid' | 'commit' | 'sha256' | 'md5' | 'integrity' | 'hex' | 'jwt' | 'url' | 'pem' | 'base64' | 'text'
+
+/** What a string is shaped like. Hashes and IDs first, as the scanner reads them. */
+export function looksLike(token: string): Looks {
+  if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(token)) return 'uuid'
+  if (/^(sha\d{3}|md5)-/i.test(token)) return 'integrity'
+  if (/^[0-9a-f]{40}$/i.test(token)) return 'commit'
+  if (/^[0-9a-f]{64}$/i.test(token)) return 'sha256'
+  if (/^[0-9a-f]{32}$/i.test(token)) return 'md5'
+  if (/^[0-9a-f]{7,}$/i.test(token)) return 'hex'
+  if (/-----BEGIN/.test(token)) return 'pem'
+  if (/^eyJ[\w-]+\.[\w-]+\.[\w-]*$/.test(token)) return 'jwt'
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(token)) return 'url'
+  if (/^[A-Za-z0-9+/_-]{16,}={0,2}$/.test(token) && /\d/.test(token) && /[a-z]/.test(token) && /[A-Z]/.test(token)) return 'base64'
+  return 'text'
+}
+
+/** A name from the code fit to print: no control characters, at most 40 characters. */
+function printable(name: string | null): string | null {
+  // eslint-disable-next-line no-control-regex
+  const clean = name?.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim().slice(0, 40)
+  return clean || null
 }
 
 export interface Sorted {
@@ -94,6 +116,8 @@ export async function sortText(text: string, filePath: string, model: Stage2Mode
         kind: finding?.source === 'rule' ? finding.vendor : null,
         severity: finding?.severity ?? null,
         probability,
+        looks: looksLike(token),
+        name: printable(name),
       }
     })
   return { cards, withModel: model !== null, notScored }

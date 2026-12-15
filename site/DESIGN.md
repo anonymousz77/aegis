@@ -263,6 +263,20 @@ pictures of the same scene take the same room, one per step and colour mode (`sc
 renders them), so nothing on the page moves; that browser is shown the pictures directly for a week.
 Reduced motion shows the sorted deck and nothing moves.
 
+A card can be picked up: a click or a tap on it, or the arrow keys on the focused stage, swings it out on
+the needle and opens its ticket over the stage, on the side away from the card (along the foot of a narrow
+screen). The ticket is the card's own stock with the cut corner: the verdict in words on an ink chip, what
+the string is, why it fell or stayed, what to do, and the six punched properties as open or closed holes
+(`scripts/explain.ts` holds the words for every kind of key the rules name). Touched, a card rings like a
+struck steel bar, made in the browser from four partials, lower for a credential; only a hand on a card
+plays it, and the Sound switch by the deck turns it off for good. The flat cards open the same ticket.
+
+The deck also takes the visitor's own cards: after the demo has sorted a text, "Put them on the 3D deck"
+threads them on from the tip of the needle (18 at most, credentials first) and the steps speak of "your
+text"; "Back to the example" deals the example again. The dashboard has the same deck for one saved scan
+(Found, Named, Sorted, Kept): cards without punched properties, since a report keeps none, titled by what
+the scanner took each finding for. A clean scan says so instead; flat cards stand in where it cannot draw.
+
 ### Tickets
 
 Every account task is one pale card with the cut corner, hung on the needle through a hole at the top

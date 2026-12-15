@@ -1,10 +1,22 @@
 /**
- * Reads the JSON report of `aegis scan --format json` and keeps only counts. File names, lines,
- * previews and fingerprints stay in the browser: nothing but the summary below is ever sent.
+ * Reads the JSON report of `aegis scan --format json` and keeps only counts, and for the deck what each
+ * of the first findings was (its severity, who found it and the vendor). File names, lines, previews
+ * and fingerprints stay in the browser: nothing but the summary below is ever sent.
  */
 export type Severity = 'high' | 'medium' | 'low'
 export const SEVERITIES: readonly Severity[] = ['high', 'medium', 'low']
 export type Stage2 = 'native' | 'wasm' | 'off'
+export type Source = 'rule' | 'model' | 'entropy'
+
+/** One finding as the dashboard keeps it: severity, who found it, the vendor. Nothing that locates it. */
+export interface KeptCard {
+  s: Severity
+  o: Source
+  v: string
+}
+
+/** Most findings kept as cards: as many as the deck holds. */
+export const CARDS_KEPT = 18
 
 export interface Summary {
   tool_version: string
@@ -16,10 +28,13 @@ export interface Summary {
   by_severity: Record<Severity, number>
   by_source: Record<string, number>
   by_vendor: Record<string, number>
+  /** The first findings by severity, high first, in the order of the report. */
+  cards: KeptCard[]
 }
 
-/** A report as the account keeps it. */
-export interface Saved extends Summary {
+/** A report as the account keeps it. Reports saved before the cards were kept have none. */
+export interface Saved extends Omit<Summary, 'cards'> {
+  cards?: KeptCard[] | null
   id: string
   label: string
   created_at: string
@@ -31,7 +46,7 @@ export class NotAReport extends Error {}
 export const COMMAND = 'aegis scan . --format json --output aegis-report.json'
 const MAKE = `Make one with: ${COMMAND}`
 const VENDORS_KEPT = 30
-const SOURCES = ['rule', 'model', 'entropy'] as const
+const SOURCES: readonly Source[] = ['rule', 'model', 'entropy']
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const count = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.min(Math.round(v), 2_000_000_000) : null)
@@ -40,7 +55,11 @@ const count = (v: unknown): number | null => (typeof v === 'number' && Number.is
 export function vendorName(v: unknown): string {
   if (typeof v !== 'string') return 'Unknown'
   // eslint-disable-next-line no-control-regex
-  const clean = v.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40)
+  // Cut by characters, not UTF-16 units: half a character is refused by the database, so is a lone one.
+  const clean = Array.from(v.replace(/[\u0000-\u001f\u007f-\u009f]|\p{Cs}/gu, '').replace(/\s+/g, ' ').trim())
+    .slice(0, 40)
+    .join('')
+    .trim()
   return clean || 'Unknown'
 }
 
@@ -71,15 +90,19 @@ export function summarise(text: string): Summary {
   const by_severity: Record<Severity, number> = { high: 0, medium: 0, low: 0 }
   const by_source: Record<string, number> = { rule: 0, model: 0, entropy: 0 }
   const vendors = new Map<string, number>()
+  const all: KeptCard[] = []
   for (const f of findings) {
     if (!isObject(f)) continue
     const severity = SEVERITIES.includes(f.severity as Severity) ? (f.severity as Severity) : 'low'
     by_severity[severity] += 1
-    const source = SOURCES.includes(f.source as (typeof SOURCES)[number]) ? (f.source as string) : 'rule'
+    const source = SOURCES.includes(f.source as Source) ? (f.source as Source) : 'rule'
     by_source[source] += 1
     const vendor = vendorName(f.vendor)
     vendors.set(vendor, (vendors.get(vendor) ?? 0) + 1)
+    all.push({ s: severity, o: source, v: vendor })
   }
+  // Sorting is stable: within a severity, the order of the report.
+  const cards = all.sort((a, b) => SEVERITIES.indexOf(a.s) - SEVERITIES.indexOf(b.s)).slice(0, CARDS_KEPT)
 
   const ranked = [...vendors].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
   const by_vendor: Record<string, number> = {}
@@ -99,7 +122,21 @@ export function summarise(text: string): Summary {
     by_severity,
     by_source,
     by_vendor,
+    cards,
   }
+}
+
+/** The cards of a saved report, checked: what the database returns is read as data, never trusted. */
+export function keptCards(r: Pick<Saved, 'cards'>): KeptCard[] {
+  if (!Array.isArray(r.cards)) return []
+  return r.cards
+    .filter(isObject)
+    .slice(0, CARDS_KEPT)
+    .map((c) => ({
+      s: SEVERITIES.includes(c.s as Severity) ? (c.s as Severity) : 'low',
+      o: SOURCES.includes(c.o as Source) ? (c.o as Source) : 'rule',
+      v: vendorName(c.v),
+    }))
 }
 
 /** When the scan ran, as far as the browser can tell: the time the report file was written. */

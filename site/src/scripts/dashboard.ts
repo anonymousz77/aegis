@@ -3,8 +3,9 @@ import example from '../data/example-history.json'
 import { busy, db, explain, greeting, loadProfile, requireUser, saveThemeChoices, tell } from './account'
 import { mountChart } from './chart'
 import { decode, latestPerProject, NotAReport, scannedAt, summarise, vendorTotals, type Saved, type Summary } from './report'
+import { mountScanDeck } from './scan-deck'
 
-const COLUMNS = 'id, label, tool_version, files, duration_ms, findings, commits, stage2, by_severity, by_source, by_vendor, created_at'
+const COLUMNS = 'id, label, tool_version, files, duration_ms, findings, commits, stage2, by_severity, by_source, by_vendor, cards, created_at'
 const LARGEST = 200 * 1024 * 1024
 const $ = <T extends HTMLElement>(sel: string): T => document.querySelector<T>(sel)!
 const num = new Intl.NumberFormat()
@@ -34,13 +35,30 @@ const state = {
   showingExample: false,
   project: 'all',
   pending: null as (Summary & { created_at?: string }) | null,
+  /** The scan on the needle; none: the latest. */
+  picked: null as string | null,
 }
 
 const wait = $('#wait')
 const fail = $('#fail')
 const board = $('#board')
 const history = $('#history')
-const chart = mountChart($('#plot'), $('#tip'))
+// What the chart shows, oldest first: a column picked there goes on the needle below.
+let charted: Saved[] = []
+const scanDeck = mountScanDeck(pick)
+const chart = mountChart($('#plot'), $('#tip'), (i) => {
+  pick(i)
+  const deck = $('#scan-deck')
+  const box = deck.getBoundingClientRect()
+  if (box.top > innerHeight * 0.6 || box.bottom < 0) deck.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
+})
+
+function pick(i: number): void {
+  const r = charted[i]
+  if (!r) return
+  state.picked = r.id
+  scanDeck.show(charted, i, state.showingExample)
+}
 
 const user = await requireUser()
 saveThemeChoices(user)
@@ -95,6 +113,9 @@ function render(fresh?: string): void {
   )
 
   chart.draw(list, fresh)
+  charted = list
+  const picked = list.findIndex((r) => r.id === (fresh ?? state.picked))
+  scanDeck.show(list, picked >= 0 ? picked : list.length - 1, state.showingExample)
   const latest = latestPerProject(list)
   $('#vendors-title').textContent = state.project === 'all' && labels.length > 1 ? 'What the latest scan of each project found' : 'What the latest scan found'
   bars($('#vendors'), vendorTotals(latest).slice(0, 10), 'The latest scans found nothing.')

@@ -254,6 +254,66 @@ h2 + .lead { margin-top: 1.1rem; }
 .deck3d[data-step='0'] .shot[data-shot='0'], .deck3d[data-step='1'] .shot[data-shot='1'],
 .deck3d[data-step='2'] .shot[data-shot='2'], .deck3d[data-step='3'] .shot[data-shot='3'] { display: block; }
 :root[data-theme='dark'] .deck3d .shot.light, :root:not([data-theme='dark']) .deck3d .shot.dark { display: none; }
+/* A card picked up: its ticket, the same stock as the card, laid over the stage on the side away from it. */
+.deck3d { position: relative; }
+.deck3d .stage:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.deck3d .stage.over { cursor: pointer; }
+.deck3d .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; min-height: 2.75rem; }
+.deck3d .hint { margin: 0; }
+.deck3d .hint .coarse { display: none; }
+@media (pointer: coarse) { .deck3d .hint { display: block; } .deck3d .hint .fine { display: none; } .deck3d .hint .coarse { display: inline; } }
+.deck3d .back { min-height: 2.75rem; padding: 0.4rem 0.2rem; border: 0; background: none; color: inherit; font: 600 0.9375rem/1.2 var(--text); text-decoration: underline; text-decoration-thickness: 0.09em; text-underline-offset: 0.2em; cursor: pointer; }
+.deck3d .back:hover { text-decoration-thickness: 0.16em; }
+.sound { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.75rem; padding: 0.35rem 0.85rem 0.35rem 0.6rem; border: 2px solid currentColor; background: transparent; color: inherit; font: 600 0.875rem/1.2 var(--text); cursor: pointer; transition: background-color 0.18s; }
+.sound svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sound svg path:first-child { fill: currentColor; }
+.sound:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.sound[aria-pressed='false'] { border-style: dashed; }
+.sound:focus-visible, .deck3d .back:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.deck-still .deck3d .sound { display: none; }
+
+.inspect { --stock: var(--green-pale); position: absolute; z-index: 3; display: grid; gap: 0.55rem; width: min(22rem, calc(100% - 2rem)); padding: 1.15rem 1.25rem 1.25rem; background: var(--stock); color: var(--ink); clip-path: polygon(0 0, calc(100% - 1.1rem) 0, 100% 1.1rem, 100% 100%, 0 100%); }
+.inspect[data-tone='credential'] { --stock: var(--salmon); }
+.inspect[data-tone='example'] { --stock: var(--canary); }
+.inspect > * { margin: 0; }
+.inspect .chip { justify-self: start; padding: 0.15rem 0.55rem; background: var(--ink); color: var(--stock); font: 600 0.75rem/1.35 var(--text); letter-spacing: 0.04em; text-transform: uppercase; }
+.inspect h3 { margin-right: 2.25rem; font: 400 1.9rem/1 var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
+.inspect .at { display: flex; flex-wrap: wrap; gap: 0.2rem 0.8rem; font-size: 0.875rem; }
+.inspect .at .token { font: 0.9375rem/1.35 var(--type); }
+.inspect .what, .inspect .why, .inspect .todo { font-size: 0.9375rem; line-height: 1.45; }
+.inspect .todo { padding-top: 0.55rem; border-top: 2px solid var(--ink); }
+.inspect .edge { display: grid; gap: 0.25rem; padding: 0.55rem 0 0; border-top: 2px solid var(--ink); list-style: none; font-size: 0.8125rem; }
+.inspect .edge li { display: flex; align-items: center; gap: 0.55rem; }
+/* The same holes as on the card: closed is a no, open (a notch to the edge) a yes. */
+.inspect .edge i { flex: none; width: 0.75rem; height: 0.75rem; border: 2px solid var(--ink); border-radius: 50%; }
+.inspect .edge li.open i { border-radius: 0 50% 50% 0; background: var(--ink); }
+.inspect .edge li:not(.open) span:not(.sr) { opacity: 0.8; }
+.inspect .shut { position: absolute; top: 0.55rem; right: 0.55rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: transparent; color: var(--ink); cursor: pointer; }
+.inspect .shut svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.inspect .shut:hover { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.inspect .shut:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.inspect.on-deck { top: 1rem; max-height: calc(var(--stage-h, 30rem) - 2rem); overflow-y: auto; }
+.inspect.on-deck[data-side='right'] { right: 1rem; }
+.inspect.on-deck[data-side='left'] { left: 1rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .inspect:not([hidden]) { animation: lift 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
+  @keyframes lift { from { opacity: 0; transform: translateY(0.6rem); } }
+}
+/* Narrow screens: the ticket lies along the foot of the screen, over the page. */
+@media (max-width: 40rem) {
+  .inspect.on-deck, .inspect.on-list { position: fixed; inset: auto 0.6rem 0.6rem 0.6rem !important; width: auto; max-height: 62vh; overflow-y: auto; }
+}
+
+/* A flat card that opens its ticket: a button over the whole card. The ring is drawn inside, as the card is cut. */
+.card .pick { position: absolute; inset: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.card .pick:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.card .pick:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px var(--ink); }
+.card .pick[aria-expanded='true'] { box-shadow: inset 0 0 0 3px var(--ink); }
+.demo { position: relative; }
+.demo .more { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; margin: 0; }
+.demo .to-deck { min-height: 2.75rem; padding: 0.4rem 0.2rem; border: 0; background: none; color: inherit; font: 600 1rem/1.2 var(--text); text-decoration: underline; text-decoration-thickness: 0.09em; text-underline-offset: 0.2em; cursor: pointer; }
+.demo .to-deck:hover { text-decoration-thickness: 0.16em; }
+.demo .to-deck:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 @media (min-width: 62rem) { .deck3d figcaption { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; } }
 @media (min-width: 62rem) {
   .opening { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); gap: 2rem; align-items: center; }
