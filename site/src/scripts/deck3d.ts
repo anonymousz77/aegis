@@ -29,7 +29,11 @@ function printed(card: Card): DeckCard {
   return { marks: card.marks, falls: card.falls, line: card.line, token: words.token, title: words.title, detail: words.detail }
 }
 
-export async function mountDeck(root: HTMLElement, cards: Card[], onStep: (step: Step) => void): Promise<{ go(step: Step): void } | null> {
+/**
+ * Draws the deck; null when this browser cannot. `onLost` is called if drawing stops later (a failure in
+ * the worker, a lost graphics context): the canvas is gone by then and the flat cards should show again.
+ */
+export async function mountDeck(root: HTMLElement, cards: Card[], onStep: (step: Step) => void, onLost: () => void): Promise<{ go(step: Step): void } | null> {
   const stage = root.querySelector<HTMLElement>('.stage')!
   const canvas = document.createElement('canvas')
   if (!('transferControlToOffscreen' in canvas)) return null
@@ -43,7 +47,10 @@ export async function mountDeck(root: HTMLElement, cards: Card[], onStep: (step:
     canvas.remove()
     return null
   }
-  const send = (message: ToDeck, transfer: Transferable[] = []): void => worker.postMessage(message, transfer)
+  let lost = false
+  const send = (message: ToDeck, transfer: Transferable[] = []): void => {
+    if (!lost) worker.postMessage(message, transfer)
+  }
   const ready = new Promise<boolean>((resolve) => {
     worker.onmessage = (event: MessageEvent<FromDeck>) => resolve(event.data.type === 'ready')
     worker.onerror = () => resolve(false)
@@ -65,10 +72,22 @@ export async function mountDeck(root: HTMLElement, cards: Card[], onStep: (step:
     return null
   }
   canvas.classList.add('drawn')
+  const lose = (): void => {
+    if (lost) return
+    lost = true
+    worker.terminate()
+    canvas.remove()
+    onLost()
+  }
+  worker.onmessage = (event: MessageEvent<FromDeck>) => {
+    if (event.data.type === 'fail') lose()
+  }
+  worker.onerror = lose
 
   // The sort plays by itself once, until the visitor takes over.
   let auto = true
   function go(step: Step): void {
+    if (lost) return
     send({ type: 'step', step })
     onStep(step)
   }

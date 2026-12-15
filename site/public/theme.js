@@ -8,13 +8,25 @@
   var KEY = 'aegis-theme'
   var DAY_STARTS = 7
   var NIGHT_STARTS = 19
+  // The choice made on this page, for a browser that keeps no storage: it then lasts until the page closes.
+  var held = null
   function choice() {
     try {
       var v = localStorage.getItem(KEY)
       return v === 'light' || v === 'dark' ? v : 'auto'
     } catch (e) {
-      return 'auto'
+      return held || 'auto'
     }
+  }
+  function set(c) {
+    held = c
+    try {
+      if (c === 'auto') localStorage.removeItem(KEY)
+      else localStorage.setItem(KEY, c)
+    } catch (e) {
+      // no storage: held above
+    }
+    return apply()
   }
   function byClock(now) {
     var h = (now || new Date()).getHours()
@@ -43,5 +55,5 @@
   window.addEventListener('storage', function (e) {
     if (e.key === KEY) apply()
   })
-  window.aegisTheme = { key: KEY, choice: choice, apply: apply, byClock: byClock, dayStarts: DAY_STARTS, nightStarts: NIGHT_STARTS }
+  window.aegisTheme = { key: KEY, choice: choice, set: set, apply: apply, byClock: byClock, dayStarts: DAY_STARTS, nightStarts: NIGHT_STARTS }
 })()

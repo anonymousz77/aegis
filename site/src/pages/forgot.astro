@@ -7,7 +7,7 @@ import Account from '../layouts/Account.astro'
   <section class="ticket solo" aria-labelledby="title">
     <span class="hang" aria-hidden="true"></span>
     <h1 id="title">Forgot your password?</h1>
-    <p class="lead">Give the email of your account. We send a link to set a new password.</p>
+    <p class="lead">Give the email of your account. We send a link to set a new password; open it in this browser.</p>
     <form id="form" novalidate>
       <Field id="email" label="Email" type="email" autocomplete="email" required />
       <p class="status" aria-live="polite"></p>
@@ -32,6 +32,6 @@ import Account from '../layouts/Account.astro'
     busy(form, false)
     // The same answer whether or not the address has an account, so the form tells no one who is signed up.
     if (error && !/not.?found/i.test(error.message)) return tell(status, explain(error), 'error')
-    tell(status, `If ${email} has an account, the link is on its way. It works once, for one hour.`, 'ok')
+    tell(status, `If ${email} has an account, the link is on its way. Open it in this browser: it works only here, once, within an hour.`, 'ok')
   })
 </script>

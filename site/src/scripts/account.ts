@@ -5,7 +5,7 @@
 import { createClient, type AuthError, type Session, type User } from '@supabase/supabase-js'
 import { ACCOUNT_KEY, ACCOUNT_URL, NAME_KEY, SESSION_KEY } from './config'
 import { refreshMasthead } from './masthead'
-import { choose, currentChoice, type ThemeChoice } from './theme'
+import { choose, currentChoice, mark, unsaved, type ThemeChoice } from './theme'
 
 export const db = createClient(ACCOUNT_URL, ACCOUNT_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', storageKey: SESSION_KEY },
@@ -72,8 +72,21 @@ export async function loadProfile(user: User): Promise<Profile> {
     profile = made.data as Profile
   }
   remember(profile)
-  if (profile.theme !== currentChoice()) choose(profile.theme, { announce: false })
+  // A choice made in this browser since the account last heard from it is newer than the profile's.
+  const here = currentChoice()
+  if (unsaved()) {
+    if (profile.theme === here || (await saveTheme(user, here))) profile = { ...profile, theme: here }
+    if (profile.theme === here) mark(false)
+  } else if (profile.theme !== here) choose(profile.theme, { announce: false })
   return profile
+}
+
+/** Writes the colour choice to the profile; true when a row took it. */
+export async function saveTheme(user: User, theme: ThemeChoice): Promise<boolean> {
+  const { data, error } = await db.from('profiles').upsert({ id: user.id, theme }, { onConflict: 'id' }).select('id')
+  const saved = !error && (data?.length ?? 0) === 1
+  if (saved && theme === currentChoice()) mark(false)
+  return saved
 }
 
 /** Keeps the name next to the session, so that every page can greet the person without a request. */
@@ -87,11 +100,10 @@ export function remember(profile: Pick<Profile, 'display_name'>): void {
   refreshMasthead()
 }
 
-/** Saves a new colour choice to the profile when the switch in the masthead is used. */
+/** Saves a new colour choice to the profile when the switch in the masthead is used. If that fails, the choice stays marked and the next account page tries again. */
 export function saveThemeChoices(user: User): void {
   document.addEventListener('aegis:theme', (e) => {
-    const theme = (e as CustomEvent<ThemeChoice>).detail
-    void db.from('profiles').update({ theme }).eq('id', user.id)
+    void saveTheme(user, (e as CustomEvent<ThemeChoice>).detail)
   })
 }
 
@@ -110,6 +122,7 @@ export function forget(): void {
   } catch {
     // nothing kept
   }
+  mark(false) // a colour chosen now is not carried into the next person's account
   refreshMasthead()
 }
 

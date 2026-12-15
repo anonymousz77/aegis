@@ -4,6 +4,7 @@ export type ThemeChoice = 'auto' | 'light' | 'dark'
 interface ThemeBoot {
   key: string
   choice(): ThemeChoice
+  set(choice: ThemeChoice): 'light' | 'dark'
   apply(): 'light' | 'dark'
   dayStarts: number
   nightStarts: number
@@ -13,23 +14,40 @@ declare global {
 }
 
 const boot = (): ThemeBoot | undefined => window.aegisTheme
+/** Set while a choice made in this browser has not reached the account yet. */
+const UNSAVED = 'aegis-theme-unsaved'
 
 export function currentChoice(): ThemeChoice {
   return boot()?.choice() ?? 'auto'
 }
 
-/** Stores the choice, repaints, and tells account pages, which save it to the profile. */
+/**
+ * Stores the choice and repaints. A choice of the person (announce) is marked as not yet in the account:
+ * most pages may not connect, so the next account page saves it instead of the older one in the profile.
+ */
 export function choose(choice: ThemeChoice, { announce = true } = {}): void {
-  try {
-    if (choice === 'auto') localStorage.removeItem(boot()?.key ?? 'aegis-theme')
-    else localStorage.setItem(boot()?.key ?? 'aegis-theme', choice)
-  } catch {
-    // Storage may be off; the choice then lasts for this page.
-    document.documentElement.dataset.themeChoice = choice
-  }
-  boot()?.apply()
+  boot()?.set(choice)
+  if (announce) mark(true)
   sync()
   if (announce) document.dispatchEvent(new CustomEvent<ThemeChoice>('aegis:theme', { detail: choice }))
+}
+
+/** Whether this browser holds a colour choice the account has not saved. */
+export function unsaved(): boolean {
+  try {
+    return localStorage.getItem(UNSAVED) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function mark(isUnsaved: boolean): void {
+  try {
+    if (isUnsaved) localStorage.setItem(UNSAVED, '1')
+    else localStorage.removeItem(UNSAVED)
+  } catch {
+    // no storage: nothing to carry to the next page
+  }
 }
 
 function sync(): void {

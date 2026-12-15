@@ -37,6 +37,17 @@ interface Scope {
   requestAnimationFrame?: (callback: (now: number) => void) => number
 }
 const scope = self as unknown as Scope
+/** Any failure, at any time, hands the stage back to the flat cards in the page. Said once. */
+let failed = false
+function fail(): void {
+  if (failed) return
+  failed = true
+  scope.postMessage({ type: 'fail' })
+}
+function repaint(): void {
+  paintAll().catch(fail)
+}
+self.addEventListener('unhandledrejection', fail)
 const nextFrame = (callback: (now: number) => void): void => {
   if (scope.requestAnimationFrame) scope.requestAnimationFrame(callback)
   else setTimeout(() => callback(performance.now()), 16)
@@ -307,6 +318,7 @@ function tick(now: number): boolean {
 }
 
 function frame(now: number): void {
+  if (failed) return void (looping = false)
   const busy = tick(now)
   placeCamera()
   renderer.render(scene, camera)
@@ -315,7 +327,7 @@ function frame(now: number): void {
 }
 
 function wake(): void {
-  if (!ready || looping) return
+  if (!ready || looping || failed) return
   looping = true
   nextFrame(frame)
 }
@@ -360,7 +372,7 @@ function setColours(next: Colours): void {
   edge.color.set(inks.ink)
   ;(guard.material as LineBasicMaterial).color.set(inks.ink)
   for (const child of rod.children) twoTone((child as Mesh).geometry, inks)
-  void paintAll()
+  repaint()
 }
 
 /** The faces of the site, loaded here too; where a browser cannot, the paper uses similar ones. */
@@ -518,6 +530,7 @@ async function becomeReady(): Promise<void> {
 
 scope.onmessage = (event) => {
   const m = event.data
+  if (failed) return
   switch (m.type) {
     case 'init': {
       try {
@@ -535,7 +548,9 @@ scope.onmessage = (event) => {
       renderer.setSize(m.width, m.height, false)
       camera.aspect = m.width / Math.max(1, m.height)
       camera.updateProjectionMatrix()
-      void paintAll()
+      // A graphics card that resets or is taken away loses everything drawn: the flat cards take over.
+      m.canvas.addEventListener('webglcontextlost', fail)
+      repaint()
       return
     }
     case 'colours':

@@ -2,7 +2,7 @@
 import example from '../data/example-history.json'
 import { busy, db, explain, greeting, loadProfile, requireUser, saveThemeChoices, tell } from './account'
 import { mountChart } from './chart'
-import { latestPerProject, NotAReport, scannedAt, summarise, vendorTotals, type Saved, type Summary } from './report'
+import { decode, latestPerProject, NotAReport, scannedAt, summarise, vendorTotals, type Saved, type Summary } from './report'
 
 const COLUMNS = 'id, label, tool_version, files, duration_ms, findings, commits, stage2, by_severity, by_source, by_vendor, created_at'
 const LARGEST = 200 * 1024 * 1024
@@ -242,7 +242,7 @@ async function take(f: File | undefined): Promise<void> {
   tell(addStatus, '', 'info')
   if (f.size > LARGEST) return tell(addStatus, 'This file is larger than 200 MB. Is it an Aegis JSON report?', 'error')
   try {
-    const summary = summarise(await f.text())
+    const summary = summarise(decode(await f.arrayBuffer()))
     state.pending = { ...summary, created_at: scannedAt(f.lastModified) }
   } catch (e) {
     state.pending = null

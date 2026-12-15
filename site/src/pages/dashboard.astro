@@ -19,7 +19,7 @@ import Account from '../layouts/Account.astro'
         <div class="first" id="first" hidden>
           <p>Run Aegis with JSON output in the project you want to follow, then add the file here. Run it again after each change, and the history below fills up.</p>
           <div class="cmd">
-            <pre><code id="cmd">aegis scan . --format json &gt; aegis-report.json</code></pre>
+            <pre><code id="cmd">aegis scan . --format json --output aegis-report.json</code></pre>
             <button type="button" id="copy">Copy</button>
           </div>
         </div>

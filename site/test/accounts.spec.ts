@@ -40,7 +40,12 @@ async function service(page: Page, { signedIn = true, reports = example.reports 
     if (url.includes('/auth/v1/user')) return route.fulfill({ json: user })
     if (url.includes('/auth/v1/logout')) return route.fulfill({ status: 204 })
     if (url.includes('/rest/v1/rpc/delete_my_account')) return route.fulfill({ status: 204 })
-    if (url.includes('/rest/v1/profiles')) return req.method() === 'GET' ? route.fulfill({ json: [{ id: user.id, display_name: 'Sam', theme }] }) : route.fulfill({ status: 204 })
+    if (url.includes('/rest/v1/profiles')) {
+      if (req.method() === 'GET') return route.fulfill({ json: [{ id: user.id, display_name: 'Sam', theme }] })
+      // An upsert asked to return the row it wrote.
+      if (req.method() === 'POST') return route.fulfill({ status: 201, json: [{ id: user.id }] })
+      return route.fulfill({ status: 204 })
+    }
     if (url.includes('/rest/v1/reports')) {
       if (req.method() === 'HEAD') return route.fulfill({ status: 200, headers: { 'content-range': `0-0/${reports.length}` } })
       if (req.method() === 'GET') return route.fulfill({ json: reports })
@@ -55,12 +60,14 @@ async function service(page: Page, { signedIn = true, reports = example.reports 
 async function accessible(page: Page, where: string): Promise<void> {
   // Contrast is measured on the settled page, not halfway through the cards being dealt.
   await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)))
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${where} overflows`).toBeLessThanOrEqual(0)
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+  const culprits = over > 0 ? await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).slice(-4).map((e) => `${e.tagName.toLowerCase()}.${e.className}`).join(', ')) : ''
+  expect(over, `${where} overflows: ${culprits}`).toBeLessThanOrEqual(0)
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()
   expect(violations.map((v) => `${where} ${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual([])
 }
 
-for (const [width, theme] of [[375, 'light'], [1440, 'light'], [375, 'dark'], [1440, 'dark']] as const) {
+for (const [width, theme] of [[320, 'light'], [375, 'light'], [1440, 'light'], [375, 'dark'], [1440, 'dark']] as const) {
   test(`new pages at ${width} px, ${theme}: no overflow, no accessibility violation, no error`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.addInitScript((t) => localStorage.setItem('aegis-theme', t), theme)
@@ -152,6 +159,20 @@ test('the deck stands in three dimensions, drawn off the main thread, and the fl
   await expect(page.locator('#deck3d .say')).not.toBeEmpty()
 })
 
+test('a deck that stops drawing after it started hands the stage back to the flat cards', async ({ page }) => {
+  // A worker that starts, then fails, as one does when the graphics card resets.
+  await page.route('**/deck-worker*', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: "self.onmessage = (e) => { if (e.data.type === 'init') { postMessage({ type: 'ready' }); setTimeout(() => postMessage({ type: 'fail' }), 400) } }",
+    }),
+  )
+  await page.goto('/')
+  await expect(page.locator('html')).not.toHaveClass(/\bgl\b/, { timeout: 10_000 })
+  await expect(page.locator('#deck3d')).toBeHidden()
+  await expect(page.locator('.hero > .needle')).toBeVisible()
+})
+
 test('without a way to draw, the deck steps aside and the flat cards show', async ({ page }) => {
   await page.addInitScript(() => {
     delete (HTMLCanvasElement.prototype as Partial<HTMLCanvasElement>).transferControlToOffscreen
@@ -220,6 +241,53 @@ test('a file that is no Aegis report is refused with a way out', async ({ page }
   await page.locator('#file').setInputFiles({ name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{"tool":') })
   await expect(page.locator('#add-status')).toContainText('not JSON')
   expect(record.sent.filter((r) => r.method === 'POST')).toEqual([])
+})
+
+test('a report saved by a shell in UTF-16 is read all the same', async ({ page }) => {
+  await service(page, { reports: [] })
+  await page.goto('/dashboard')
+  // What `>` writes in Windows PowerShell 5.1: UTF-16 little-endian behind a byte-order mark.
+  const report = { tool: { name: 'aegis', version: '1.0.3' }, stats: { files: 3 }, findings: [] }
+  const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(JSON.stringify(report), 'utf16le')])
+  await page.locator('#file').setInputFiles({ name: 'aegis-report.json', mimeType: 'application/json', buffer: utf16 })
+  await expect(page.locator('#add-status')).not.toContainText('not JSON')
+  await expect(page.locator('#counts')).toContainText('0findings')
+})
+
+test('a colour chosen on a page that may not connect reaches the account on the next account page', async ({ page }) => {
+  const record = await service(page, { theme: 'auto' })
+  await page.goto('/results')
+  await page.locator('.theme label').filter({ hasText: 'Dark' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.goto('/dashboard')
+  await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('', { timeout: 10_000 })
+  await expect.poll(() => record.sent.find((r) => r.method === 'POST' && r.url.includes('/rest/v1/profiles'))?.body).toMatchObject({ id: user.id, theme: 'dark' })
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  expect(await page.evaluate(() => localStorage.getItem('aegis-theme-unsaved'))).toBeNull()
+})
+
+test('the colour switch works where the browser keeps no storage', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('Storage is blocked', 'SecurityError')
+      },
+    })
+  })
+  await page.goto('/results')
+  await page.locator('.theme label').filter({ hasText: 'Dark' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked()
+  expect(errors).toEqual([])
+})
+
+test('a reset link opened in another browser says so, instead of calling itself expired', async ({ page }) => {
+  await service(page, { signedIn: false })
+  await page.goto('/reset?code=made-up-code')
+  await expect(page.locator('.waiting')).toContainText('works only in the browser where you asked for it')
+  await expect(page.locator('#form')).toBeHidden()
 })
 
 test('the example fills an empty dashboard and is never saved', async ({ page }) => {

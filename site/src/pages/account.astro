@@ -99,9 +99,11 @@ import Account from '../layouts/Account.astro'
     const status = nameForm.querySelector<HTMLElement>('.status')!
     const name = nameInput.value.replace(/\s+/g, ' ').trim().slice(0, 60) || null
     busy(nameForm, true, 'Saving…')
-    const { error } = await db.from('profiles').update({ display_name: name }).eq('id', user.id)
+    // Upsert, and read back the row: an update of a profile that is not there would change nothing and say nothing.
+    const { data, error } = await db.from('profiles').upsert({ id: user.id, display_name: name }, { onConflict: 'id' }).select('id')
     busy(nameForm, false)
     if (error) return tell(status, explain(error), 'error')
+    if (data?.length !== 1) return tell(status, 'The name was not saved. Reload the page and try again.', 'error')
     remember({ display_name: name })
     tell(status, name ? `Saved. Hello, ${name}.` : 'Saved. You are greeted without a name now.', 'ok')
   })

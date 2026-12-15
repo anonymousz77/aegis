@@ -27,7 +27,9 @@ export interface Saved extends Summary {
 
 export class NotAReport extends Error {}
 
-const MAKE = 'Make one with: aegis scan . --format json > aegis-report.json'
+// --output writes UTF-8 on every system; a shell redirect in Windows PowerShell 5.1 would write UTF-16.
+export const COMMAND = 'aegis scan . --format json --output aegis-report.json'
+const MAKE = `Make one with: ${COMMAND}`
 const VENDORS_KEPT = 30
 const SOURCES = ['rule', 'model', 'entropy'] as const
 
@@ -40,6 +42,14 @@ export function vendorName(v: unknown): string {
   // eslint-disable-next-line no-control-regex
   const clean = v.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40)
   return clean || 'Unknown'
+}
+
+/** The text of a report file in whatever encoding its byte-order mark names; UTF-8 without one. */
+export function decode(bytes: ArrayBuffer): string {
+  const head = new Uint8Array(bytes, 0, Math.min(3, bytes.byteLength))
+  const encoding = head[0] === 0xff && head[1] === 0xfe ? 'utf-16le' : head[0] === 0xfe && head[1] === 0xff ? 'utf-16be' : 'utf-8'
+  // The decoder drops the mark itself.
+  return new TextDecoder(encoding).decode(bytes)
 }
 
 export function summarise(text: string): Summary {
