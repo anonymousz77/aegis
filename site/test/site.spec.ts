@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
+import { fine, pct, per1k, up } from '../src/data/rounding'
 
 const WIDTHS = [375, 768, 1440]
 
@@ -9,7 +10,8 @@ for (const width of WIDTHS) {
     const errors: string[] = []
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
     await page.goto('/')
-    await page.waitForTimeout(1800) // the cards settle
+    await page.waitForTimeout(4200) // the deck has punched and sorted its cards
+    await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)))
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
     await page.screenshot({ path: `shots/top-${width}.png` })
     await page.screenshot({ path: `shots/full-${width}.png`, fullPage: true })
@@ -124,4 +126,17 @@ test('every documentation page fits a phone, is accessible and has working links
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/docs/command-line')
   await page.screenshot({ path: 'shots/docs.png', fullPage: true })
+})
+
+test('figures are shortened against Aegis, never in its favour', () => {
+  expect(pct(99.9561)).toBe('99.9%') // found: down
+  expect(pct(99.99)).toBe('99.9%') // not 100% while anything was missed
+  expect(pct(100)).toBe('100%')
+  expect(pct(29)).toBe('29.0%') // 0.29 × 100 is 28.999… in floating point
+  expect(pct(5.678)).toBe('5.67%')
+  expect(per1k(3.951)).toBe('4.0') // false alarms: up
+  expect(per1k(3.9)).toBe('3.9')
+  expect(per1k(311.2)).toBe('312')
+  expect(fine(0.921)).toBe('0.93')
+  expect(up(22.2, 0)).toBe('23')
 })

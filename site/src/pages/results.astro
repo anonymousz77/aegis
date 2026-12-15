@@ -1,0 +1,237 @@
+---
+import Masthead from '../components/Masthead.astro'
+import { bench, benchVersions, corpus, families, heldOut, inFirstTen, questions } from '../data/results'
+import { fine, per1k, pct, up } from '../data/rounding'
+import Base from '../layouts/Base.astro'
+import '../styles/results.css'
+
+const repo = 'https://github.com/anonymousz77/aegis'
+const files = `${repo}/tree/main/docs/results`
+const ALARM_SCALE = 30
+const met = (value: number, target: number): boolean => value <= target
+const aegis = bench.find((b) => b.id === 'aegis')!
+const best = Math.max(...bench.filter((b) => !b.id.startsWith('aegis')).map((b) => b.found))
+const others = bench.filter((b) => b.alarms < aegis.alarms && !b.id.startsWith('aegis'))
+// A weakness, so rounded up like a false alarm.
+const warningShare = up(100 * (1 - heldOut.foundHigh / heldOut.found), 0)
+const weakest = families.reduce((a, b) => (b.asNew < a.asNew ? b : a))
+---
+
+<Base
+  title="Results · Aegis"
+  description="How well Aegis finds leaked credentials, and how often it raises a false alarm: measured on repositories the model never saw, and next to gitleaks, TruffleHog and detect-secrets."
+>
+  <header class="sheet results-head">
+    <Masthead current="results" />
+    <div class="rh">
+      <h1>Every number, and where it is weak.</h1>
+      <p class="lead">
+        The figures below are read from the result files in the repository when this site is built; a missing file stops the build. Every figure is
+        rounded against Aegis: shares found down, false alarms up. The results that missed a target are here too.
+      </p>
+      <p class="actions"><a class="button" href={files}>Open the result files</a> <a href="#weak">Skip to the weak spots</a></p>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="sheet" data-stock="pale" aria-labelledby="vs">
+      <div class="rs">
+        <h2 id="vs">Next to the other scanners</h2>
+        <p class="lead">
+          One folder, read by every tool with its default rules and no online checks: {corpus.secrets.toLocaleString('en')} generated credentials placed into files,
+          and {corpus.clean_files.toLocaleString('en')} real files from repositories the model never saw.
+        </p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Scanner comparison">
+          <table class="bench">
+            <caption class="sr">Scanner comparison</caption>
+            <thead>
+              <tr>
+                <th scope="col">Scanner</th>
+                <th scope="col">Credentials found</th>
+                <th scope="col" class="num">Invented vendors</th>
+                <th scope="col">Clean files with a false alarm, per 1,000</th>
+                <th scope="col" class="num">Precision</th>
+                <th scope="col" class="num">F1</th>
+              </tr>
+            </thead>
+            <tbody>
+              {
+                bench.map((b) => (
+                  <tr class:list={{ ours: b.id === 'aegis' }}>
+                    <th scope="row">
+                      {b.name} <span class="version">{benchVersions[b.id.startsWith('aegis') ? 'aegis' : b.id]}</span>
+                    </th>
+                    <td data-label="Credentials found">
+                      <span class="cellbar">
+                        <svg class="bar" width="100%" height="14" aria-hidden="true"><rect width={`${b.found}%`} height="14" /></svg>
+                        <span class="v">{pct(b.found)}</span>
+                      </span>
+                    </td>
+                    <td class="num" data-label="Invented vendors">{pct(b.foundUnknown)}</td>
+                    <td data-label="False alarms in 1,000 clean files">
+                      <span class="cellbar">
+                        <svg class="bar" width="100%" height="14" aria-hidden="true">
+                          <rect width={`${Math.min(100, (b.alarms / ALARM_SCALE) * 100)}%`} height="14" />
+                          {b.alarms > ALARM_SCALE && (
+                            <svg x="100%" overflow="visible">
+                              <path class="cut" d="M-9,-1 L-4,4 L-9,9 L-4,15" />
+                            </svg>
+                          )}
+                        </svg>
+                        <span class="v">
+                          {per1k(b.alarms)} <small>({b.alarmFiles} files)</small>
+                        </span>
+                      </span>
+                    </td>
+                    <td class="num" data-label="Precision">{pct(b.precision)}</td>
+                    <td class="num" data-label="F1">{pct(b.f1)}</td>
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="note">
+          Aegis finds {pct(aegis.found)} where the best of the others finds {pct(best)}. With every finding counted, it also alarms more clean files than{' '}
+          {others.map((o) => o.name).join(' and ')} ({aegis.alarmFiles} files against {others.map((o) => o.alarmFiles).join(' and ')}, within chance). The false-alarm bars stop at {ALARM_SCALE}; the jagged end marks a value beyond it.{' '}
+          <a href={`${files}/benchmark`}>The comparison and how it ran</a>
+        </p>
+      </div>
+    </section>
+
+    <section class="sheet" data-stock="canary" aria-labelledby="unseen">
+      <div class="rs">
+        <h2 id="unseen">On {heldOut.repositories} repositories the model never saw</h2>
+        <p class="lead">
+          Model, features and both thresholds were chosen on other repositories. These were scored once, afterwards: {heldOut.secrets.toLocaleString('en')} generated credentials
+          and {heldOut.cleanFiles.toLocaleString('en')} clean files.
+        </p>
+        <ul class="verdicts">
+          <li>
+            <span class="big">{pct(heldOut.found)}</span>
+            <span>of the credentials found. Rules and entropy alone: {pct(heldOut.foundStage1)}.</span>
+            <b class:list={['mark', heldOut.found >= heldOut.targetFound ? 'met' : 'missed']}>Target {heldOut.targetFound}%: {heldOut.found >= heldOut.targetFound ? 'met' : 'missed'}</b>
+          </li>
+          <li>
+            <span class="big">{fine(heldOut.alarms)}</span>
+            <span>clean files in 1,000 raise a false alarm ({heldOut.alarmFiles} files). Rules and entropy alone: {per1k(heldOut.alarmsStage1)}.</span>
+            <b class:list={['mark', met(heldOut.alarms, heldOut.targetAlarms) ? 'met' : 'missed']}>
+              Target {heldOut.targetAlarms}: {met(heldOut.alarms, heldOut.targetAlarms) ? 'met' : 'missed'}
+            </b>
+          </li>
+          <li>
+            <span class="big">{fine(heldOut.alarmsHigh)}</span>
+            <span>in 1,000 raise a high-severity false alarm ({heldOut.alarmFilesHigh} files). The price: {pct(heldOut.foundHigh)} of the credentials are reported as high.</span>
+            <b class:list={['mark', met(heldOut.alarmsHigh, heldOut.targetAlarmsHigh) ? 'met' : 'missed']}>
+              Target {heldOut.targetAlarmsHigh}: {met(heldOut.alarmsHigh, heldOut.targetAlarmsHigh) ? 'met' : 'missed'}
+            </b>
+          </li>
+          <li>
+            <span class="big">{pct(heldOut.inventedFound)}</span>
+            <span>of {heldOut.inventedVendors} credentials in the formats of vendors invented for the test, which no rule can know.</span>
+          </li>
+        </ul>
+        <p class="note">These counts are small. A single repository can lie far above the targets: the model before this one did. <a href={`${files}/stage2`}>The full report</a></p>
+      </div>
+    </section>
+
+    <section class="sheet" aria-labelledby="family">
+      <div class="rs">
+        <h2 id="family">By credential family</h2>
+        <p class="lead">
+          For each family, the model was also trained once more without it, to see what it finds in a family it never met. Most families hold up. Generic passwords
+          do not.
+        </p>
+        <div class="dots" aria-hidden="true">
+          <p class="legend">
+            <span><i class="m model"></i>Found</span>
+            <span><i class="m new"></i>Found as a family never seen</span>
+            <span><i class="m stage1"></i>Rules and entropy alone</span>
+          </p>
+          <div class="row scale-row">
+            <span></span>
+            <svg class="scale" width="100%" height="18">{[0, 25, 50, 75, 100].map((x) => <text x={`${x}%`} y="13">{x}%</text>)}</svg>
+          </div>
+          <ul>
+            {
+              families.map((f) => (
+                <li class:list={{ weak: f.id === weakest.id }}>
+                  <span class="name">{f.name}</span>
+                  <svg class="track" width="100%" height="28">
+                    {[0, 25, 50, 75, 100].map((x) => <line class="tick" x1={`${x}%`} x2={`${x}%`} y1="4" y2="24" />)}
+                    <line class="rail" x1={`${Math.min(f.stage1, f.asNew, f.found)}%`} x2={`${Math.max(f.stage1, f.asNew, f.found)}%`} y1="14" y2="14" />
+                    <svg x={`${f.stage1}%`} overflow="visible"><rect class="m stage1" x="-5" y="9" width="10" height="10" /></svg>
+                    <circle class="m new" cx={`${f.asNew}%`} cy="14" r="6" />
+                    <circle class="m model" cx={`${f.found}%`} cy="14" r="6.5" />
+                  </svg>
+                  <span class="vals">
+                    {pct(f.found)} · {pct(f.asNew)} · {pct(f.stage1)}
+                  </span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Results by family">
+          <table class="plain">
+            <caption>The same numbers</caption>
+            <thead>
+              <tr>
+                <th scope="col">Family</th>
+                <th scope="col" class="num">Credentials</th>
+                <th scope="col" class="num">Found</th>
+                <th scope="col" class="num">As a family never seen</th>
+                <th scope="col" class="num">Rules and entropy alone</th>
+              </tr>
+            </thead>
+            <tbody>
+              {
+                families.map((f) => (
+                  <tr>
+                    <th scope="row">{f.name}</th>
+                    <td class="num" data-label="Credentials">{f.secrets.toLocaleString('en')}</td>
+                    <td class="num" data-label="Found">{pct(f.found)}</td>
+                    <td class="num" data-label="As a family never seen">{pct(f.asNew)}</td>
+                    <td class="num" data-label="Rules and entropy alone">{pct(f.stage1)}</td>
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="sheet" data-stock="blue" aria-labelledby="search">
+      <div class="rs">
+        <h2 id="search">Search by meaning</h2>
+        <p class="lead">
+          In {questions.toLocaleString('en')} test questions over six languages, the right function was among the first ten results {inFirstTen.both}% of the time.
+          Keyword search alone managed {inFirstTen.keyword}%. <a href={`${files}/search`}>How it was measured</a>
+        </p>
+      </div>
+    </section>
+
+    <section class="sheet" data-stock="ink" id="weak" aria-labelledby="weak-title">
+      <div class="rs">
+        <h2 id="weak-title">What these numbers do not show</h2>
+        <ul class="caveats">
+          <li>
+            <strong>The credentials are generated</strong> by the same generator as the training data, with other seeds and in other files. Real leaks can look
+            different; the invented vendors are the fairest test, and they are few.
+          </li>
+          <li>
+            <strong>{weakest.name}</strong>: {pct(weakest.found)} found, but only {pct(weakest.asNew)} when the family was new to the model. A password that
+            follows no format is hard to tell from any other string.
+          </li>
+          <li>
+            <strong>On the comparison folder, Aegis {aegis.alarms > heldOut.targetAlarms ? 'missed' : 'met'} its false-alarm target</strong>: {per1k(aegis.alarms)} files
+            in 1,000 against {heldOut.targetAlarms}. One of the {aegis.alarmFiles} was an example URL with a password in a manual.
+          </li>
+          <li><strong>Severity costs recall</strong>: to keep high-severity false alarms near 1 in 1,000, {warningShare}% of the credentials found are reported as a warning only.</li>
+        </ul>
+        <p class="actions"><a class="button" href="/docs/install">Install Aegis</a> <a href={`${repo}/tree/main/ml`}>Reproduce the training</a></p>
+      </div>
+    </section>
+  </main>
+</Base>

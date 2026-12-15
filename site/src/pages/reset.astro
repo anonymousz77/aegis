@@ -1,0 +1,56 @@
+---
+import Field from '../components/Field.astro'
+import Account from '../layouts/Account.astro'
+---
+
+<Account title="Set a new password" description="Choose a new password for your Aegis account.">
+  <section class="ticket solo" aria-labelledby="title">
+    <span class="hang" aria-hidden="true"></span>
+    <h1 id="title">Set a new password</h1>
+    <p class="lead waiting">Checking your link…</p>
+    <form id="form" novalidate hidden>
+      <Field id="password" label="New password" type="password" autocomplete="new-password" required minlength={8} hint="At least 8 characters." />
+      <p class="status" aria-live="polite"></p>
+      <button class="button" type="submit">Save the new password</button>
+    </form>
+    <p class="other"><a href="/forgot">Ask for a new link</a></p>
+  </section>
+</Account>
+<script>
+  import { busy, db, explain, session, tell } from '../scripts/account'
+  import { check } from '../scripts/fields'
+
+  const form = document.querySelector<HTMLFormElement>('#form')!
+  const status = form.querySelector<HTMLElement>('.status')!
+  const waiting = document.querySelector<HTMLElement>('.waiting')!
+  // Read before the library tidies the address. It exchanges the code for a session for this one purpose,
+  // which needs a secret it kept in the browser that asked for the link (PKCE).
+  const query = new URLSearchParams(location.search)
+  const failure = query.get('error_code') ?? new URLSearchParams(location.hash.slice(1)).get('error_code')
+  const ready = await session()
+  if (ready) {
+    waiting.textContent = `For ${ready.user.email}.`
+    form.hidden = false
+    form.querySelector('input')!.focus()
+  } else if (failure === 'otp_expired') {
+    waiting.textContent = 'This link has expired or was already used. Ask for a new one below.'
+  } else if (query.has('code')) {
+    waiting.textContent =
+      'This link cannot be used here. It works only in the browser where you asked for it, once, within an hour. Ask for a new link in this browser below.'
+  } else {
+    waiting.textContent = 'Open the link in the email we sent you, or ask for a new one below.'
+  }
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const wrong = check(form)
+    if (wrong) return tell(status, wrong, 'error')
+    busy(form, true, 'Saving…')
+    const { error } = await db.auth.updateUser({ password: String(new FormData(form).get('password')) })
+    if (error) {
+      busy(form, false)
+      return tell(status, explain(error), 'error')
+    }
+    tell(status, 'Saved. Opening your dashboard…', 'ok')
+    location.assign('/dashboard')
+  })
+</script>

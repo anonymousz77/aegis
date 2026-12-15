@@ -1,0 +1,67 @@
+---
+import Field from '../components/Field.astro'
+import Keeps from '../components/Keeps.astro'
+import Account from '../layouts/Account.astro'
+---
+
+<Account title="Create an account" description="Create a free Aegis account to keep the history of your scans.">
+  <div class="pair-acc">
+    <section class="ticket" aria-labelledby="title">
+      <span class="hang" aria-hidden="true"></span>
+      <h1 id="title">Create an account</h1>
+      <p class="lead">Free, like Aegis. Scanning works without one; the account only keeps the history of your scans.</p>
+      <form id="form" novalidate>
+        <Field id="name" label="Your name" autocomplete="given-name" maxlength={60} hint="Optional. Used to greet you." />
+        <Field id="email" label="Email" type="email" autocomplete="email" required />
+        <Field id="password" label="Password" type="password" autocomplete="new-password" required minlength={8} hint="At least 8 characters." />
+        <p class="status" aria-live="polite"></p>
+        <button class="button" type="submit">Create account</button>
+      </form>
+      <div class="sent" hidden>
+        <h2>Check your inbox</h2>
+        <p>We sent a link to <strong class="to"></strong>. Open it on this device to confirm the address; it brings you straight to your dashboard.</p>
+        <p class="other">Nothing arrived after a few minutes? Look in the spam folder, or <a href="/signup">try again</a>.</p>
+      </div>
+      <p class="other">Already have an account? <a href="/signin">Sign in</a></p>
+    </section>
+    <Keeps />
+  </div>
+</Account>
+<script>
+  import { busy, db, explain, loadProfile, session, tell } from '../scripts/account'
+  import { check } from '../scripts/fields'
+
+  if (await session()) location.replace('/dashboard')
+  const form = document.querySelector<HTMLFormElement>('#form')!
+  const status = form.querySelector<HTMLElement>('.status')!
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const wrong = check(form)
+    if (wrong) return tell(status, wrong, 'error')
+    busy(form, true, 'Creating your account…')
+    const data = new FormData(form)
+    const email = String(data.get('email')).trim()
+    const name = String(data.get('name') ?? '').trim().slice(0, 60)
+    const { data: made, error } = await db.auth.signUp({
+      email,
+      password: String(data.get('password')),
+      options: { data: name ? { display_name: name } : {}, emailRedirectTo: `${location.origin}/dashboard` },
+    })
+    if (error) {
+      busy(form, false)
+      return tell(status, explain(error), 'error')
+    }
+    if (made.session && made.user) {
+      tell(status, 'Account created. Opening your dashboard…', 'ok')
+      await loadProfile(made.user).catch(() => null)
+      return location.assign('/dashboard')
+    }
+    // The address must be confirmed first.
+    const sent = document.querySelector<HTMLElement>('.sent')!
+    sent.querySelector('.to')!.textContent = email
+    form.hidden = true
+    sent.hidden = false
+    sent.querySelector('h2')!.setAttribute('tabindex', '-1')
+    sent.querySelector('h2')!.focus()
+  })
+</script>

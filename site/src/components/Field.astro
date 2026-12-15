@@ -1,0 +1,15 @@
+---
+import type { HTMLAttributes } from 'astro/types'
+interface Props { id: string; label: string; type?: 'text' | 'email' | 'password'; autocomplete?: HTMLAttributes<'input'>['autocomplete']; hint?: string; required?: boolean; minlength?: number; maxlength?: number; value?: string }
+const { id, label, type = 'text', autocomplete, hint, required = false, minlength, maxlength, value } = Astro.props
+const secret = type === 'password'
+---
+
+<div class="field">
+  <label for={id}>{label}</label>
+  <div class:list={['box', { secret }]}>
+    <input id={id} name={id} type={type} autocomplete={autocomplete} required={required} minlength={minlength} maxlength={maxlength} value={value} aria-describedby={hint ? `${id}-hint` : undefined} spellcheck="false" />
+    {secret && <button type="button" class="peek" aria-controls={id} aria-pressed="false">Show</button>}
+  </div>
+  {hint && <p class="hint" id={`${id}-hint`}>{hint}</p>}
+</div>

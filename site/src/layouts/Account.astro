@@ -1,0 +1,15 @@
+---
+/** Pages of the account: no search engine lists them, and they alone may talk to the account service. */
+import Masthead from '../components/Masthead.astro'
+import '../styles/account.css'
+import Base from './Base.astro'
+interface Props { title: string; description: string; stock?: 'green' | 'pale' | 'blue' | 'canary' }
+const { title, description, stock = 'green' } = Astro.props
+---
+
+<Base title={`${title} · Aegis`} description={description} noindex>
+  <div class="sheet account" data-stock={stock === 'green' ? undefined : stock}>
+    <Masthead current="account" />
+    <main id="main" class="acc"><slot /></main>
+  </div>
+</Base>

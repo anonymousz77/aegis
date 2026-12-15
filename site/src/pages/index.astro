@@ -1,8 +1,10 @@
 ---
 import { getImage } from 'astro:assets'
 import CardView from '../components/CardView.astro'
+import Deck3D from '../components/Deck3D.astro'
 import Demo from '../components/Demo.astro'
 import Punch from '../components/Punch.astro'
+import Masthead from '../components/Masthead.astro'
 import Thousand from '../components/Thousand.astro'
 import { corpus, inFirstTen, properties, questions, scanners } from '../data/results'
 import sorted from '../data/sorted.json'
@@ -31,24 +33,30 @@ const explained = [
   description="Aegis catches leaked credentials in VS Code, the terminal and CI, and lets go of the hashes and IDs that only look like them. Nothing is uploaded."
 >
   <header class="sheet hero">
+    <Masthead />
     <nav class="top start" aria-label="Main">
       <a href="#try">Try it</a>
       <a href="#how">How it decides</a>
-      <a href="#results">Results</a>
+      <a href="#results">Compared</a>
       <a href="#search">Search</a>
       <a href="#privacy">Privacy</a>
       <a href="#install">Install</a>
     </nav>
-    <h1>
-      <span>{cards.length} strings look like a key.</span>
-      <span>{real.length} {real.length === 1 ? 'is' : 'are'}.</span>
-    </h1>
-    <div class="offer">
-      <p class="lead">
-        Aegis catches the credentials in your code and lets go of the hashes, IDs and examples that only look like them. It runs on your own machine, in VS Code, the
-        terminal and CI.
-      </p>
-      <p class="actions"><a class="button" href="#install">Install Aegis</a> <a href="#try">Sort your own text</a> <a href={repo}>Read the source</a></p>
+    <div class="opening">
+      <div class="pitch">
+        <h1>
+          <span>{cards.length} strings look like a key.</span>
+          <span>{real.length} {real.length === 1 ? 'is' : 'are'}.</span>
+        </h1>
+        <div class="offer">
+          <p class="lead">
+            Aegis catches the credentials in your code and lets go of the hashes, IDs and examples that only look like them. It runs on your own machine, in VS Code, the
+            terminal and CI.
+          </p>
+          <p class="actions"><a class="button" href="#install">Install Aegis</a> <a href="#try">Sort your own text</a> <a href={repo}>Read the source</a></p>
+        </div>
+      </div>
+      <Deck3D cards={cards} properties={properties} />
     </div>
     <ul class="needle sorting" aria-label="The strings of an example file, sorted">
       {cards.map((card) => <CardView card={card} />)}
@@ -111,7 +119,7 @@ const explained = [
         The credentials are made up, and come from the same generator as the model's training data. That favours Aegis: expect it to find fewer in real leaks. The clean
         files are real. gitleaks and TruffleHog alarm slightly fewer of them, a difference within chance. Aegis is wrong at times too: a commit hash in a variable called
         only <code>release</code> can pass for a key.{' '}
-        <a href={`${repo}/tree/main/docs/results`}>All results, with the weak spots</a>
+        <a href="/results">Every result, with the weak spots</a> (<a href={`${repo}/tree/main/docs/results`}>the files</a>)
       </p>
     </section>
 

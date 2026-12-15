@@ -31,9 +31,31 @@
   --type: 'Courier Prime', 'Courier New', monospace;
   --gutter: clamp(1.125rem, 4vw, 3.5rem);
   --corner: 1.75rem;
+  /* Always the light stock and ink, also at night: the lit button on the dark scanner sheet. */
+  --lit: #f7d94f;
+  --lit-ink: #0d3226;
+  --night: var(--ink);
+  color-scheme: light;
+}
+
+/* At night the same deck is dyed dark and printed in pale ink. Every stock keeps its hue, and ink on
+   every stock stays above 8.5:1. The ink sheet turns to the darkest stock instead of the palest. */
+:root[data-theme='dark'] {
+  --green: #0f2b20;
+  --green-pale: #22473a;
+  --canary: #3d3511;
+  --salmon: #6e2c1e;
+  --blue: #14304a;
+  --ink: #dcefe3;
+  --ink-soft: #a9c9b6;
+  --steel: #71858c;
+  --steel-light: #b5c4c9;
+  --night: #08140f;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { color: var(--ink); background: var(--green); font: 400 1.0625rem/1.55 var(--text); scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body { margin: 0; overflow-x: clip; }
 ::selection { background: var(--ink); color: var(--canary); }
@@ -59,7 +81,8 @@ code { font-size: 1.02em; }
 .sheet[data-stock='salmon'] { --field: var(--salmon); }
 .sheet[data-stock='blue'] { --field: var(--blue); }
 .sheet[data-stock='pale'] { --field: var(--green-pale); }
-.sheet[data-stock='ink'] { --field: var(--ink); color: var(--green-pale); }
+.sheet[data-stock='ink'] { --field: var(--night); color: var(--green-pale); }
+:root[data-theme='dark'] .sheet[data-stock='ink'] { color: var(--ink); }
 .punch { display: grid; grid-template-columns: repeat(6, 1fr); height: 3.5rem; margin-bottom: clamp(2.5rem, 6vw, 5rem); }
 .punch i { justify-self: center; margin-top: 0.9rem; width: 1.15rem; height: 1.15rem; border-radius: 50%; background: var(--behind); }
 .punch i.open { margin-top: 0; height: 2.05rem; border-radius: 0 0 0.6rem 0.6rem; }
@@ -75,8 +98,8 @@ code { font-size: 1.02em; }
 .button:hover::before, .button:active::before { width: 1.8rem; margin-left: -1rem; border-radius: 0 0.4rem 0.4rem 0; }
 .button:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px var(--canary); }
 .button[disabled] { cursor: progress; opacity: 0.75; }
-.sheet[data-stock='ink'] .button { background: var(--canary); color: var(--ink); }
-.sheet[data-stock='ink'] .button:focus-visible { box-shadow: inset 0 0 0 3px var(--ink); }
+.sheet[data-stock='ink'] .button { background: var(--lit); color: var(--lit-ink); }
+.sheet[data-stock='ink'] .button:focus-visible { box-shadow: inset 0 0 0 3px var(--lit-ink); }
 
 /* The needle: one steel rod through every card that has a closed hole in its top edge. */
 .needle { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.25rem, 1fr)); row-gap: 1.5rem; margin-inline: calc(-1 * var(--gutter)); padding-inline: calc(var(--gutter) - 0.3rem); overflow-x: clip; }
@@ -110,7 +133,7 @@ code { font-size: 1.02em; }
 
 /* Which stock shows through the punched edge of a sheet: the card in front of it. */
 .punch[data-behind='green'] { --behind: var(--green); }
-.punch[data-behind='ink'] { --behind: var(--ink); }
+.punch[data-behind='ink'] { --behind: var(--night); }
 .punch[data-behind='canary'] { --behind: var(--canary); }
 .punch[data-behind='blue'] { --behind: var(--blue); }
 .punch[data-behind='salmon'] { --behind: var(--salmon); }
@@ -170,8 +193,73 @@ h2 + .lead { margin-top: 1.1rem; }
 .install { display: grid; margin-top: clamp(1.5rem, 3vw, 2.5rem); border-top: 2px solid currentColor; }
 .install > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem 3rem; padding: 1.75rem 0; border-bottom: 2px solid currentColor; }
 .install li > div { display: grid; gap: 0.9rem; min-width: 0; }
-.install pre { overflow-x: auto; padding: 1rem 1.1rem; background: var(--ink); color: var(--green-pale); font-size: 0.9375rem; line-height: 1.5; max-width: 100%; }
+.install pre { overflow-x: auto; padding: 1rem 1.1rem; background: var(--night); color: var(--green-pale); font-size: 0.9375rem; line-height: 1.5; max-width: 100%; }
 @media (min-width: 52rem) { .install > li { grid-template-columns: 18rem minmax(0, 1fr); } }
 
-.foot { display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; padding: 2rem var(--gutter); background: var(--ink); color: var(--green-pale); }
+.foot { display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; padding: 2rem var(--gutter); background: var(--night); color: var(--green-pale); }
 .foot p { margin-right: auto; }
+
+/* On the darkest stock the pale ink is the text colour, as the ink is on the light deck. */
+:root[data-theme='dark'] .install pre, :root[data-theme='dark'] .foot { color: var(--ink); }
+:root[data-theme='dark'] .demo textarea:focus-visible { outline-color: var(--ink); }
+
+/* The masthead: the name in poster type, the pages, and the colour switch as three punched tabs. */
+.mast { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.75rem; padding-top: 1rem; }
+.mast .brand { margin-right: auto; font: 400 2rem/1 var(--display); letter-spacing: 0.01em; text-decoration: none; }
+.mast nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.4rem; font-weight: 600; font-size: 0.9375rem; }
+.mast nav a { padding: 0.55rem 0; text-decoration: none; }
+.mast nav a:hover, .mast nav a[aria-current='page'] { text-decoration: underline; text-decoration-thickness: 0.12em; }
+.theme fieldset { display: flex; margin: 0; padding: 0; border: 0; }
+.theme label { position: relative; display: grid; align-items: center; min-height: 2.5rem; padding: 0.3rem 0.8rem 0.3rem 1.7rem; border: 2px solid currentColor; font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background-color 0.18s, color 0.18s; }
+.theme label + label { margin-left: -2px; }
+.theme input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.theme label::before { content: ''; position: absolute; left: 0.62rem; top: 50%; width: 0.62rem; height: 0.62rem; margin-top: -0.31rem; border-radius: 50%; box-shadow: inset 0 0 0 2px currentColor; transition: left 0.18s cubic-bezier(0.16, 1, 0.3, 1), width 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-radius 0.18s; }
+.theme label:hover::before { background: currentColor; }
+.theme label:has(input:checked) { background: var(--ink); color: var(--field); }
+.theme label:has(input:checked)::before { left: -2px; width: 1.15rem; border-radius: 0 0.31rem 0.31rem 0; background: var(--field); box-shadow: none; }
+.theme label:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; z-index: 1; }
+.sheet[data-stock='ink'] .theme label:has(input:checked) { background: var(--green-pale); }
+.mast + .top { padding-top: 0.25rem; }
+@media (max-width: 34rem) { .mast nav { order: 3; width: 100%; } }
+
+/* The deck in three dimensions: the stage runs the full width of the sheet, the steps sit under it. */
+.deck3d { display: none; gap: 1rem; margin-inline: calc(-1 * var(--gutter)); }
+.gl .deck3d { display: grid; }
+/* Where the deck is drawn, the flat cards stay in the page for screen readers only. */
+.gl .hero > .needle { position: absolute; width: 1px; height: 1px; min-width: 0; margin: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.gl .hero > .needle + .note { display: none; }
+/* On a narrow screen the stage takes the shape of the deck, so no band of it stays empty. */
+.deck3d .stage { position: relative; aspect-ratio: 5 / 4; max-height: 70vh; width: 100%; cursor: grab; }
+@media (pointer: coarse) { .deck3d .stage { cursor: auto; } }
+.deck3d .stage:active { cursor: grabbing; }
+.deck3d canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 0.5s ease-out; }
+.deck3d canvas.drawn { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .deck3d canvas { transition: none; } }
+.deck3d figcaption { display: grid; gap: 0.9rem 2.5rem; padding-inline: var(--gutter); align-items: start; }
+.deck3d .steps { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.deck3d .steps button { display: inline-flex; align-items: center; gap: 0.55rem; min-height: 2.75rem; padding: 0.35rem 1rem 0.35rem 0.4rem; border: 2px solid currentColor; background: transparent; color: inherit; font: 600 0.9375rem/1.2 var(--text); cursor: pointer; clip-path: polygon(0 0, calc(100% - 0.6rem) 0, 100% 0.6rem, 100% 100%, 0 100%); transition: background-color 0.18s, color 0.18s; }
+.deck3d .steps b { display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: var(--ink); color: var(--field); font: 400 1.15rem/1 var(--display); }
+.deck3d .steps button:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.deck3d .steps button[aria-pressed='true'] { background: var(--ink); color: var(--field); }
+.deck3d .steps button[aria-pressed='true'] b { background: var(--field); color: var(--ink); }
+.deck3d .steps button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.deck3d .say { font-size: clamp(1.125rem, 1.7vw, 1.375rem); line-height: 1.45; min-height: 2.9em; max-width: 56ch; }
+.deck3d .hint { font-size: 0.875rem; }
+@media (pointer: coarse) { .deck3d .hint { display: none; } }
+/* Where the deck cannot be drawn: pictures of it, rendered from the same scene (scripts/deck-stills.mjs), in the same room. */
+.deck3d .hint .still, .deck-still .deck3d .hint .live { display: none; }
+.deck-still .deck3d .hint .still { display: inline; }
+.deck-still .deck3d .stage { cursor: auto; }
+.deck3d .shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: none; }
+.deck3d[data-step='0'] .shot[data-shot='0'], .deck3d[data-step='1'] .shot[data-shot='1'],
+.deck3d[data-step='2'] .shot[data-shot='2'], .deck3d[data-step='3'] .shot[data-shot='3'] { display: block; }
+:root[data-theme='dark'] .deck3d .shot.light, :root:not([data-theme='dark']) .deck3d .shot.dark { display: none; }
+@media (min-width: 62rem) { .deck3d figcaption { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; } }
+@media (min-width: 62rem) {
+  .opening { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); gap: 2rem; align-items: center; }
+  .opening h1 { font-size: clamp(3.5rem, 6.4vw, 7rem); }
+  .opening .hero-offer, .hero .opening .offer { grid-template-columns: minmax(0, 1fr); margin-bottom: 0; }
+  .opening .deck3d { margin-left: 0; }
+  .opening .deck3d .stage { aspect-ratio: auto; max-height: none; height: clamp(24rem, 56vh, 36rem); }
+  .opening .deck3d figcaption { grid-template-columns: minmax(0, 1fr); padding-left: 0; }
+}

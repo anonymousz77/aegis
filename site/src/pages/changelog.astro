@@ -1,0 +1,41 @@
+---
+import Masthead from '../components/Masthead.astro'
+import Base from '../layouts/Base.astro'
+import { compiledContent } from '../../../CHANGELOG.md'
+import '../styles/docs.css'
+
+// Our own file, read when the site is built: an introduction, then one release under each second-level heading.
+const html = await compiledContent()
+const [intro, ...parts] = html.split(/(?=<h2[\s>])/)
+const day = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' })
+const releases = parts.map((part) => {
+  const head = part.match(/^<h2 id="([^"]*)">\[([^\]]+)\](?:\s*-\s*(\d{4}-\d{2}-\d{2}))?<\/h2>/)
+  if (!head) throw new Error(`CHANGELOG.md: a release heading this page cannot read: ${part.slice(0, 80)}`)
+  const [whole, id, version, date] = head
+  return { id, version, date, body: part.slice(whole.length).trim() }
+})
+---
+
+<Base title="Changes · Aegis" description="Every release of Aegis, the extension, the command line and the GitHub Action, and what changed in it.">
+  <div class="docs sheet changes">
+    <Masthead current="changelog" />
+    <main id="main" class="log">
+      <div class="intro" set:html={intro} />
+      <ol class="releases">
+        {
+          releases.map((r) => (
+            <li>
+              <article class="release" aria-labelledby={r.id}>
+                <header>
+                  <h2 id={r.id}>{r.version === 'Unreleased' ? 'Next' : r.version}</h2>
+                  <p class="date">{r.date ? <time datetime={r.date}>{day.format(new Date(`${r.date}T00:00:00Z`))}</time> : 'Not released yet'}</p>
+                </header>
+                <div class="body" set:html={r.body} />
+              </article>
+            </li>
+          ))
+        }
+      </ol>
+    </main>
+  </div>
+</Base>

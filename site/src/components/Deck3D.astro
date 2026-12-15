@@ -1,0 +1,115 @@
+---
+/**
+ * The cards of the example file in three dimensions, in four steps. The list of cards next to it
+ * stays the content; this figure draws it. Where it can be drawn, the list is out of view but not
+ * out of reach of screen readers (the class "gl", set before the page paints). Where drawing fails,
+ * pictures of the same deck fill the same room ("deck-still").
+ */
+import type { Card } from '../engine/sort'
+interface Props { cards: Card[]; properties: number }
+const { cards, properties } = Astro.props
+const falls = cards.filter((c) => c.falls).length
+const steps = [
+  { name: 'Found', text: `Rules and entropy pick out ${cards.length} strings in the file that look like a key, one card each.` },
+  { name: 'Punched', text: `A small model weighs ${properties} properties of each string and the code around it. Six are punched along the edge: an open notch is a yes.` },
+  { name: 'Sorted', text: `Lift the needle and the ${falls} ${falls === 1 ? 'credential falls' : 'credentials fall'} out. Hashes, IDs and examples stay on it.` },
+  { name: 'Offline', text: 'All of it happens on your machine. The guard around Aegis refuses every connection, so no code and no key leaves it.' },
+]
+---
+
+<figure class="deck3d" id="deck3d" data-step="0" data-cards={JSON.stringify(cards)}>
+  <div class="stage"></div>
+  <figcaption>
+    <ol class="steps" aria-label="Steps of the sort">
+      {steps.map((s, i) => <li><button type="button" data-step={i} aria-pressed={i === 0 ? 'true' : 'false'}><b>{i + 1}</b> {s.name}</button></li>)}
+    </ol>
+    <p class="say" aria-live="polite" data-steps={JSON.stringify(steps.map((s) => s.text))}>{steps[0].text}</p>
+    <p class="hint"><span class="live">Drag the deck to turn it.</span><span class="still">This browser cannot draw the deck, so here it is in pictures.</span></p>
+  </figcaption>
+</figure>
+<script>
+  import { mountDeck } from '../scripts/deck3d'
+  import type { Card } from '../engine/sort'
+  import type { Step } from '../scripts/deck-protocol'
+
+  const root = document.documentElement
+  const figure = document.querySelector<HTMLElement>('#deck3d')!
+  const say = figure.querySelector<HTMLElement>('.say')!
+  const texts = JSON.parse(say.dataset.steps!) as string[]
+  const buttons = [...figure.querySelectorAll<HTMLButtonElement>('[data-step]')]
+
+  function show(step: Step): void {
+    figure.dataset.step = String(step)
+    say.textContent = texts[step]
+    for (const b of buttons) b.setAttribute('aria-pressed', String(Number(b.dataset.step) === step))
+  }
+
+  /**
+   * The deck cannot be drawn here: pictures of it take the same room, so nothing on the page moves.
+   * They are images in the page, not backgrounds, so the seal of the demo (seal.ts) waits for them: the
+   * colour mode can still change once nothing more may load. Those of the other mode load only then,
+   * or when they are shown. After a real failure this browser goes straight to them for a week
+   * (theme.js); a visit that starts with the pictures does not extend that week.
+   */
+  let pictured = false
+  function still(failed: boolean): void {
+    if (pictured) return
+    pictured = true
+    root.classList.add('deck-still')
+    if (failed) {
+      try {
+        localStorage.setItem('aegis-deck-still', String(Date.now()))
+      } catch {
+        // no storage: the deck is tried again next time
+      }
+    }
+    const shown = root.dataset.theme === 'dark' ? 'dark' : 'light'
+    const stage = figure.querySelector<HTMLElement>('.stage')!
+    for (const theme of ['light', 'dark']) {
+      for (const step of [0, 1, 2, 3]) {
+        const img = new Image(1510, 1010)
+        img.className = `shot ${theme}`
+        img.dataset.shot = String(step)
+        img.alt = ''
+        img.decoding = 'async'
+        img.loading = theme === shown ? 'eager' : 'lazy'
+        img.src = `/deck/still-${step}-${theme}.webp`
+        stage.append(img)
+      }
+    }
+    // Sorted once, as the drawn deck is, unless the visitor picked a step already.
+    if (!auto) return
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const seen = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return
+        seen.disconnect()
+        if (!auto) return
+        if (calm) return show(2)
+        setTimeout(() => auto && show(1), 900)
+        setTimeout(() => auto && show(2), 3600)
+      },
+      { threshold: 0.5 },
+    )
+    seen.observe(figure)
+  }
+
+  // The steps answer from the first paint. A step picked while the deck is still being set up is
+  // shown in words at once and in the drawing as soon as it is ready.
+  let auto = true
+  let deck: { go(step: Step): void } | null = null
+  for (const b of buttons) {
+    b.addEventListener('click', () => {
+      auto = false
+      const step = Number(b.dataset.step) as Step
+      if (deck && !root.classList.contains('deck-still')) deck.go(step)
+      else show(step)
+    })
+  }
+  if (root.classList.contains('deck-still')) still(false)
+  else {
+    deck = await mountDeck(figure, JSON.parse(figure.dataset.cards!) as Card[], show, () => still(true))
+    if (!deck) still(true)
+    else if (!auto) deck.go(Number(figure.dataset.step) as Step)
+  }
+</script>

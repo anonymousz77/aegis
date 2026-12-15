@@ -1,7 +1,7 @@
 # ADR-0010: Website demo enforces `connect-src 'none'`
 
 *   Status: Accepted
-*   Date: 2026-12-11; amended 2026-12-14 (second policy)
+*   Date: 2026-12-11; amended 2026-12-14 (second policy), 2026-12-15 (a worker for the 3D deck)
 
 ## Context
 
@@ -43,3 +43,17 @@ The website demo lets visitors paste code and run stage-1 + stage-2 in the brows
 *   Everything the demo needs is loaded before *Scan* is enabled. Nothing can be loaded later.
 *   The demo cannot use multi-threaded WASM (needs workers and cross-origin isolation); single-thread
     GBM inference is ~0.1 ms per batch, so this costs nothing noticeable.
+
+## Amendment 2026-12-15: a worker for the 3D deck
+
+The start page draws a deck of cards in three dimensions. Starting WebGL and uploading the cards
+blocked the page for about a second on a slow phone, so the drawing moved to a module worker on a
+canvas handed over with `transferControlToOffscreen()`. The pages outside the account pages
+(ADR-0015) are therefore served with `worker-src 'self'` instead of `worker-src 'none'`; everything
+else in the policy is unchanged.
+
+This opens no way out. A worker gets the policy of its own script, and that script is served from
+this site with the same headers: `connect-src 'none'`, no pictures from anywhere else. The worker
+receives the cards and the painted paper from the page and sends back only "ready" or "fail". The
+second policy that the demo adds still stops every load after the scanner has arrived, a new worker
+included. The demo itself still runs without a worker.

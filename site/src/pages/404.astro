@@ -1,9 +1,11 @@
 ---
+import Masthead from '../components/Masthead.astro'
 import Base from '../layouts/Base.astro'
 ---
 
 <Base title="Page not found · Aegis" description="There is no page at this address.">
   <main class="sheet hero" id="main">
+    <Masthead />
     <nav class="top" aria-label="Main"><a href="/">Home</a><a href="/#how">How it decides</a><a href="/#privacy">Privacy</a><a href="/#install">Install</a><a href="https://github.com/anonymousz77/aegis">GitHub</a></nav>
     <h1>No card at this address</h1>
     <div class="offer"><p class="lead">The link is wrong or the page has moved.</p><p class="actions"><a class="button" href="/">Go to the start page</a></p></div>

@@ -1,0 +1,154 @@
+/**
+ * The deck in three dimensions: the strings of the example file as edge-notched cards on a steel
+ * needle. Four steps, each with its own view: the cards are found, punched, sorted and kept offline.
+ * The flat list in the page stays the content; this only draws it.
+ *
+ * Everything is drawn by a worker on a canvas handed over to it (deck-worker.ts), so the page stays
+ * responsive while the graphics of the browser start. This side only passes on what is printed on the
+ * cards, the colours, the size of the stage and the hand of the visitor. Without a worker that can
+ * draw, the page shows pictures of the deck instead (Deck3D.astro).
+ */
+import type { Card } from '../engine/sort'
+import { verdict } from './words'
+import type { Colours, DeckCard, FromDeck, Step, ToDeck } from './deck-protocol'
+
+function css(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+}
+const colours = (): Colours => ({
+  undecided: css('--canary'),
+  harmless: css('--green-pale'),
+  credential: css('--salmon'),
+  ink: css('--ink'),
+  steel: css('--steel'),
+  steelLight: css('--steel-light'),
+})
+
+function printed(card: Card): DeckCard {
+  const words = verdict(card)
+  return { marks: card.marks, falls: card.falls, line: card.line, token: words.token, title: words.title, detail: words.detail }
+}
+
+/**
+ * Draws the deck; null when this browser cannot. `onLost` is called if drawing stops later (a failure in
+ * the worker, a lost graphics context): the canvas is gone by then and the pictures should take over.
+ */
+export async function mountDeck(root: HTMLElement, cards: Card[], onStep: (step: Step) => void, onLost: () => void): Promise<{ go(step: Step): void } | null> {
+  const stage = root.querySelector<HTMLElement>('.stage')!
+  const canvas = document.createElement('canvas')
+  if (!('transferControlToOffscreen' in canvas)) return null
+  canvas.setAttribute('aria-hidden', 'true')
+  stage.append(canvas)
+
+  let worker: Worker
+  try {
+    worker = new Worker(new URL('./deck-worker.ts', import.meta.url), { type: 'module' })
+  } catch {
+    canvas.remove()
+    return null
+  }
+  let lost = false
+  const send = (message: ToDeck, transfer: Transferable[] = []): void => {
+    if (!lost) worker.postMessage(message, transfer)
+  }
+  const ready = new Promise<boolean>((resolve) => {
+    worker.onmessage = (event: MessageEvent<FromDeck>) => resolve(event.data.type === 'ready')
+    worker.onerror = () => resolve(false)
+    // A worker that never answers is treated like one that cannot draw.
+    setTimeout(() => resolve(false), 20_000)
+  })
+
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const ratio = (): number => Math.min(devicePixelRatio, 2)
+  const offscreen = canvas.transferControlToOffscreen()
+  // The size of the stage is read once the page has laid itself out, not in the middle of it.
+  await new Promise((resolve) => requestAnimationFrame(resolve))
+  const { width, height } = stage.getBoundingClientRect()
+  send({ type: 'init', canvas: offscreen, width, height, ratio: ratio(), cards: cards.map(printed), colours: colours(), still }, [offscreen])
+
+  if (!(await ready)) {
+    worker.terminate()
+    canvas.remove()
+    return null
+  }
+  canvas.classList.add('drawn')
+  const lose = (): void => {
+    if (lost) return
+    lost = true
+    worker.terminate()
+    canvas.remove()
+    onLost()
+  }
+  worker.onmessage = (event: MessageEvent<FromDeck>) => {
+    if (event.data.type === 'fail') lose()
+  }
+  worker.onerror = lose
+
+  // The sort plays by itself once, until the visitor takes over.
+  let auto = true
+  function go(step: Step): void {
+    if (lost) return
+    send({ type: 'step', step })
+    onStep(step)
+  }
+
+  new ResizeObserver(() => {
+    const box = stage.getBoundingClientRect()
+    send({ type: 'size', width: box.width, height: box.height, ratio: ratio() })
+  }).observe(stage)
+
+  new MutationObserver(() => send({ type: 'colours', colours: colours() })).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  })
+
+  // On touch screens a finger on the deck scrolls the page; the step buttons still turn it.
+  if (!matchMedia('(pointer: coarse)').matches) {
+    let last: [number, number] | null = null
+    stage.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return
+      stage.setPointerCapture(e.pointerId)
+      last = [e.clientX, e.clientY]
+      auto = false
+      send({ type: 'hold', on: true })
+    })
+    stage.addEventListener('pointermove', (e) => {
+      if (!last) return
+      const tall = stage.clientHeight || 1
+      send({ type: 'turn', dx: (e.clientX - last[0]) / tall, dy: (e.clientY - last[1]) / tall })
+      last = [e.clientX, e.clientY]
+    })
+    const release = (): void => {
+      if (!last) return
+      last = null
+      send({ type: 'hold', on: false })
+    }
+    stage.addEventListener('pointerup', release)
+    stage.addEventListener('pointercancel', release)
+    stage.addEventListener('lostpointercapture', release)
+  }
+
+  // The one moment of motion: when half of the deck can be seen, it is punched and sorted, once.
+  new IntersectionObserver(([entry]) => send({ type: 'visible', on: entry.isIntersecting })).observe(stage)
+  const seen = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry.isIntersecting) return
+      seen.disconnect()
+      if (!auto) return
+      if (still) go(2)
+      else {
+        setTimeout(() => auto && go(1), 900)
+        setTimeout(() => auto && go(2), 3600)
+      }
+    },
+    { threshold: 0.5 },
+  )
+  seen.observe(stage)
+
+  return {
+    go(next: Step) {
+      auto = false
+      go(next)
+    },
+  }
+}

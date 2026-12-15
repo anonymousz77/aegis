@@ -1,8 +1,8 @@
 ---
 import og from '../data/og.json'
 import '../styles/global.css'
-interface Props { title: string; description: string }
-const { title, description } = Astro.props
+interface Props { title: string; description: string; noindex?: boolean }
+const { title, description, noindex = false } = Astro.props
 const canonical = new URL(Astro.url.pathname.replace(/(.)\/$/, '$1'), Astro.site).href
 const image = new URL('/og.png', Astro.site).href
 ---
@@ -11,11 +11,14 @@ const image = new URL('/og.png', Astro.site).href
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <!-- Before the colour script, which sets it for the chosen colours right away. -->
+    <meta name="theme-color" content="#8fd6a8" />
+    <script is:inline src="/theme.js"></script>
     <meta name="viewport" content="width=device-width" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#8fd6a8" />
     <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex" />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/league-gothic-400-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/libre-franklin-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -40,6 +43,9 @@ const image = new URL('/og.png', Astro.site).href
     <footer class="foot">
       <p>Aegis is free software under the Apache License 2.0.</p>
       <a href="/docs/install">Documentation</a>
+      <a href="/results">Results</a>
+      <a href="/changelog">Changes</a>
+      <a href="/docs/privacy">Privacy</a>
       <a href="https://github.com/anonymousz77/aegis">Source code</a>
       <a href="https://github.com/anonymousz77/aegis/blob/main/THIRD_PARTY_NOTICES.md">Licenses of fonts and libraries</a>
       <a href="https://github.com/anonymousz77/aegis/blob/main/SECURITY.md">Report a vulnerability</a>
