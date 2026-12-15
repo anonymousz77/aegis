@@ -25,7 +25,10 @@ was found: data that must not leave the computer.
 *   **The report is read in the browser, and only counts are sent**: files, duration, number of
     findings by severity, by source (rule, model, entropy) and by vendor (30 names at most), the
     Aegis version and the project name the person types. A browser test uploads a report with paths,
-    rule names and a credential-like preview and fails if any of it appears in the request.
+    rule names and a credential-like preview and fails if any of it appears in the request. For
+    the deck on the dashboard, the first 18 findings by severity are also kept as cards of three
+    fields each: severity, source and vendor (`reports.cards`). A check constraint refuses a card
+    with any other field or value, and more than 18 cards.
 *   **Supabase** for sign-in and storage, on the free plan. Two tables, `profiles` and `reports`,
     with row-level security: each policy is `to authenticated` with `(select auth.uid())` as the
     owner check, updates check the new row too, and `anon` has no rights at all. A trigger caps a
@@ -37,6 +40,8 @@ was found: data that must not leave the computer.
     no check on the new row.
 *   **The publishable key is in the code** (`site/src/scripts/config.ts`). It is made to be public;
     what it allows is decided by the row policies above. The service key is never used by the site.
+*   **The dashboard draws the deck of the start page** for one saved scan at a time, so its policy
+    alone among the account pages has `worker-src 'self'`; the others keep `worker-src 'none'`.
 *   **The colour choice** (auto, light, dark) works without an account, from `localStorage`; auto
     follows the visitor's clock: light from 07:00 to 19:00. Signed in, the choice is also kept in the
     profile and follows the person to other browsers. The masthead reads the session and the name

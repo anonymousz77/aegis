@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Website: a results page with every figure from the result files, the targets that were missed included, and this list of changes.
 - Website: light and dark colours, and an automatic choice that follows your clock.
 - Website: the cards of the start page in three dimensions: watch them being punched and sorted, and turn them by hand.
+- Website: touch a card, on the deck or flat, and it opens a ticket: what the string is, why it fell or stayed, and what to do.
+  The card rings like steel when touched; the Sound switch turns that off.
+- Website: put the cards of your own text on the 3D deck, and on the dashboard see each saved scan card by card. The dashboard
+  now also keeps, for the first 18 findings of a report, each one's severity, source and vendor; never where it is or what it says.
 
 ## [1.0.3] - 2026-12-15
 

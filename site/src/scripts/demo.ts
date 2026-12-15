@@ -1,5 +1,8 @@
 import type { Card, Sorted } from '../engine/sort'
+import { soundSwitch } from './clink'
+import { explainList, type Explained } from './flat'
 import { seal } from './seal'
+import { entryOf } from './ticket'
 import { verdict } from './words'
 
 const form = document.querySelector<HTMLFormElement>('#demo')!
@@ -8,6 +11,10 @@ const button = form.querySelector('button')!
 const status = form.querySelector<HTMLElement>('[role=status]')!
 const list = form.querySelector<HTMLUListElement>('.needle')!
 const blank = form.querySelector('template')!
+const more = form.querySelector<HTMLElement>('.more')!
+const toDeck = form.querySelector<HTMLButtonElement>('.to-deck')!
+let explained: Explained | null = null
+let last: Card[] = []
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
@@ -49,8 +56,18 @@ form.addEventListener('submit', async (event) => {
     // What falls must be seen, so it goes first when there are more cards than fit.
     const shown = cards.length <= SHOWN ? cards : [...cards.filter((c) => c.falls), ...cards.filter((c) => !c.falls)].slice(0, SHOWN)
     list.replaceChildren(...shown.map(element))
+    // Each card opens its ticket; touched, it rings unless the sound is off.
+    if (explained) explained.update(shown.map(entryOf))
+    else {
+      explained = explainList(list, shown.map(entryOf))
+      more.append(soundSwitch())
+    }
     void list.offsetWidth // restarts the animation
     list.classList.add('sorting')
+    last = cards
+    // The deck at the top of the page takes these cards too, where it is drawn.
+    more.hidden = cards.length === 0
+    toDeck.hidden = document.documentElement.dataset.deck !== 'live'
     status.textContent =
       cards.length === 0
         ? 'Nothing in this text looks like a key.'
@@ -63,3 +80,5 @@ form.addEventListener('submit', async (event) => {
     button.disabled = false
   }
 })
+
+toDeck.addEventListener('click', () => document.dispatchEvent(new CustomEvent('aegis:deal', { detail: last })))

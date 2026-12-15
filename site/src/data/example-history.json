@@ -1,5 +1,5 @@
 {
-  "about": "Aegis 1.0.3 scanning the source of each Aegis release (git archive of the tag, aegis scan . --format json, counts kept as the dashboard keeps them). The 16 findings of 1.0.0 are made-up test credentials; release 1.0.1 recorded them in the project baseline.",
+  "about": "Aegis 1.0.3 scanning the source of each Aegis release (git archive of the tag, aegis scan . --format json, counts kept as the dashboard keeps them). The 16 findings of 1.0.0 are made-up test credentials; release 1.0.1 recorded them in the project baseline. Each card keeps the severity, source and vendor of one finding, as the dashboard keeps them.",
   "reports": [
     {
       "id": "example-v1.0.0",
@@ -25,7 +25,89 @@
         "Credential of an unknown vendor": 14,
         "AWS Access Key ID": 1,
         "URI with embedded Basic-Auth credential": 1
-      }
+      },
+      "cards": [
+        {
+          "s": "high",
+          "o": "model",
+          "v": "Credential of an unknown vendor"
+        },
+        {
+          "s": "medium",
+          "o": "model",
+          "v": "Credential of an unknown vendor"
+        },
+        {
+          "s": "medium",
+          "o": "model",
+          "v": "Credential of an unknown vendor"
+        },
+        {
+          "s": "medium",
+          "o": "model",
+          "v": "Credential of an unknown vendor"
+        },
+        {
+          "s": "medium",
+          "o": "model",
+          "v": "Credential of an unknown vendor"
+        },
+        {
+          "s": "medium",
+          "o": "model",
+          "v": "Credential of an unknown vendor"
+        },
+        {
+          "s": "medium",
+          "o": "model",
+          "v": "Credential of an unknown vendor"
+        },
+        {
+          "s": "medium",
+          "o": "model",
+          "v": "Credential of an unknown vendor"
+        },
+        {
+          "s": "medium",
+          "o": "model",
+          "v": "Credential of an unknown vendor"
+        },
+        {
+          "s": "medium",
+          "o": "model",
+          "v": "Credential of an unknown vendor"
+        },
+        {
+          "s": "medium",
+          "o": "model",
+          "v": "Credential of an unknown vendor"
+        },
+        {
+          "s": "medium",
+          "o": "rule",
+          "v": "URI with embedded Basic-Auth credential"
+        },
+        {
+          "s": "medium",
+          "o": "model",
+          "v": "Credential of an unknown vendor"
+        },
+        {
+          "s": "medium",
+          "o": "model",
+          "v": "Credential of an unknown vendor"
+        },
+        {
+          "s": "medium",
+          "o": "model",
+          "v": "Credential of an unknown vendor"
+        },
+        {
+          "s": "low",
+          "o": "rule",
+          "v": "AWS Access Key ID"
+        }
+      ]
     },
     {
       "id": "example-v1.0.1",
@@ -47,7 +129,8 @@
         "model": 0,
         "entropy": 0
       },
-      "by_vendor": {}
+      "by_vendor": {},
+      "cards": []
     },
     {
       "id": "example-v1.0.2",
@@ -69,7 +152,8 @@
         "model": 0,
         "entropy": 0
       },
-      "by_vendor": {}
+      "by_vendor": {},
+      "cards": []
     },
     {
       "id": "example-v1.0.3",
@@ -91,7 +175,8 @@
         "model": 0,
         "entropy": 0
       },
-      "by_vendor": {}
+      "by_vendor": {},
+      "cards": []
     }
   ]
 }

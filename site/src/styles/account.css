@@ -214,3 +214,19 @@ input::placeholder { color: var(--ink-soft); opacity: 1; }
 .danger .status[data-kind='ok']:not(:empty) { background: var(--green-pale); }
 .danger .button::before { background: var(--salmon); }
 .ledger:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+/* A scan, card by card: the deck of the start page, with the cards of one saved report. */
+.scan-deck { position: relative; display: grid; gap: 1.25rem; }
+.scan-deck .deck-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0.75rem 2rem; }
+.scan-deck h2 { font-size: clamp(2rem, 3.4vw, 2.75rem); }
+.scan-deck .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; }
+.scan-deck .pick p { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.scan-deck .pick .textbutton[disabled] { opacity: 0.45; cursor: default; text-decoration: none; }
+.scan-deck .deck3d { margin-inline: 0; }
+.scan-deck .deck3d .stage { aspect-ratio: auto; height: clamp(20rem, 52vh, 32rem); max-height: none; }
+.scan-deck .deck3d figcaption { padding-inline: 0; grid-template-columns: minmax(0, 1fr); }
+.scan-deck .deck3d .say { max-width: 62ch; }
+.scan-deck .pick p { flex-basis: 100%; }
+@media (min-width: 48rem) { .scan-deck .pick p { flex-basis: auto; margin-right: 0.75rem; } }
+.scan-deck .flat-deck { margin-inline: 0; padding-inline: 0; }
+.scan-deck .clean-scan { margin: 0; font-size: 1.125rem; }

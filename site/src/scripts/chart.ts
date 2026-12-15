@@ -37,7 +37,8 @@ export interface ChartHandle {
   draw(reports: readonly Saved[], fresh?: string): void
 }
 
-export function mountChart(plot: HTMLElement, tip: HTMLElement): ChartHandle {
+/** `onPick` hears a click on a column, or Enter or Space on the one shown. */
+export function mountChart(plot: HTMLElement, tip: HTMLElement, onPick?: (index: number) => void): ChartHandle {
   let reports: readonly Saved[] = []
   let active = -1
   let width = 0
@@ -87,6 +88,10 @@ export function mountChart(plot: HTMLElement, tip: HTMLElement): ChartHandle {
     if (!reports.length) return
     const moves: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, Home: -Infinity, End: Infinity }
     if (e.key === 'Escape') return hide()
+    if ((e.key === 'Enter' || e.key === ' ') && active >= 0 && onPick) {
+      e.preventDefault()
+      return onPick(active)
+    }
     if (!(e.key in moves)) return
     e.preventDefault()
     const at = active < 0 ? reports.length - 1 : active
@@ -158,6 +163,7 @@ export function mountChart(plot: HTMLElement, tip: HTMLElement): ChartHandle {
         col.append(total)
       }
       col.addEventListener('pointerenter', () => show(i))
+      if (onPick) col.addEventListener('click', () => onPick(i))
       svg.append(col)
     })
     const axis = el('g', { class: 'axis' })
