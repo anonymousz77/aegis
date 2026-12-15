@@ -45,27 +45,46 @@ const steps = [
   }
 
   /**
-   * The deck cannot be drawn here: its pictures take the same room (global.css), so nothing on the page
-   * moves, and this browser goes straight to them for a week (theme.js).
+   * The deck cannot be drawn here: pictures of it take the same room, so nothing on the page moves.
+   * They are images in the page, not backgrounds, so the seal of the demo (seal.ts) waits for them: the
+   * colour mode can still change once nothing more may load. Those of the other mode load only then,
+   * or when they are shown. After a real failure this browser goes straight to them for a week
+   * (theme.js); a visit that starts with the pictures does not extend that week.
    */
-  let played = false
-  function still(): void {
+  let pictured = false
+  function still(failed: boolean): void {
+    if (pictured) return
+    pictured = true
     root.classList.add('deck-still')
-    try {
-      localStorage.setItem('aegis-deck-still', String(Date.now()))
-    } catch {
-      // no storage: the deck is tried again next time
+    if (failed) {
+      try {
+        localStorage.setItem('aegis-deck-still', String(Date.now()))
+      } catch {
+        // no storage: the deck is tried again next time
+      }
     }
-    const theme = root.dataset.theme === 'dark' ? 'dark' : 'light'
-    for (const step of [0, 1, 2, 3]) new Image().src = `/deck/still-${step}-${theme}.webp`
-    // Sorted once, as the drawn deck is, unless that happened already or the visitor picked a step.
-    if (played || figure.dataset.step !== '0') return
-    played = true
+    const shown = root.dataset.theme === 'dark' ? 'dark' : 'light'
+    const stage = figure.querySelector<HTMLElement>('.stage')!
+    for (const theme of ['light', 'dark']) {
+      for (const step of [0, 1, 2, 3]) {
+        const img = new Image(1510, 1010)
+        img.className = `shot ${theme}`
+        img.dataset.shot = String(step)
+        img.alt = ''
+        img.decoding = 'async'
+        img.loading = theme === shown ? 'eager' : 'lazy'
+        img.src = `/deck/still-${step}-${theme}.webp`
+        stage.append(img)
+      }
+    }
+    // Sorted once, as the drawn deck is, unless the visitor picked a step already.
+    if (!auto) return
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     const seen = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return
         seen.disconnect()
+        if (!auto) return
         if (calm) return show(2)
         setTimeout(() => auto && show(1), 900)
         setTimeout(() => auto && show(2), 3600)
@@ -75,13 +94,10 @@ const steps = [
     seen.observe(figure)
   }
 
+  // The steps answer from the first paint. A step picked while the deck is still being set up is
+  // shown in words at once and in the drawing as soon as it is ready.
   let auto = true
   let deck: { go(step: Step): void } | null = null
-  if (root.classList.contains('deck-still')) still()
-  else {
-    deck = await mountDeck(figure, JSON.parse(figure.dataset.cards!) as Card[], show, still)
-    if (!deck) still()
-  }
   for (const b of buttons) {
     b.addEventListener('click', () => {
       auto = false
@@ -89,5 +105,11 @@ const steps = [
       if (deck && !root.classList.contains('deck-still')) deck.go(step)
       else show(step)
     })
+  }
+  if (root.classList.contains('deck-still')) still(false)
+  else {
+    deck = await mountDeck(figure, JSON.parse(figure.dataset.cards!) as Card[], show, () => still(true))
+    if (!deck) still(true)
+    else if (!auto) deck.go(Number(figure.dataset.step) as Step)
   }
 </script>

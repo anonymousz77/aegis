@@ -134,6 +134,7 @@ export async function mountDeck(root: HTMLElement, cards: Card[], onStep: (step:
     ([entry]) => {
       if (!entry.isIntersecting) return
       seen.disconnect()
+      if (!auto) return
       if (still) go(2)
       else {
         setTimeout(() => auto && go(1), 900)

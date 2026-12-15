@@ -1,8 +1,12 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import example from '../src/data/example-history.json' with { type: 'json' }
 
 const SERVICE = 'https://thosjvgytuityrwmsyrw.supabase.co'
+/** The picture of the deck that can be seen, where the deck is shown in pictures. */
+const shown = (page: Page) => page.locator('#deck3d .shot:visible')
 const SESSION_KEY = 'sb-thosjvgytuityrwmsyrw-auth-token'
 const ACCOUNT_PAGES = ['/signin', '/signup', '/forgot', '/reset', '/dashboard', '/account']
 const user = {
@@ -179,9 +183,9 @@ for (const [when, body] of [
     await page.goto('/')
     await expect(page.locator('html')).toHaveClass(/\bdeck-still\b/, { timeout: 10_000 })
     await expect(page.locator('#deck3d canvas')).toHaveCount(0)
-    await expect(page.locator('#deck3d .stage')).toHaveCSS('background-image', /still-\d-(light|dark)\.webp/)
+    await expect(shown(page)).toHaveAttribute('src', /still-\d-(light|dark)\.webp/)
     await page.getByRole('button', { name: /Offline/ }).click()
-    await expect(page.locator('#deck3d .stage')).toHaveCSS('background-image', /still-3-/)
+    await expect(shown(page)).toHaveAttribute('src', /still-3-/)
     await expect(page.locator('#deck3d .say')).toContainText('All of it happens on your machine')
     expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(0.01)
     // The next visit goes straight to the pictures.
@@ -191,6 +195,79 @@ for (const [when, body] of [
     expect(tries).toBe(1)
   })
 }
+
+test('the pictures do not extend the week after which the deck is tried again', async ({ page }) => {
+  const sixDaysAgo = String(Date.now() - 6 * 864e5)
+  await page.goto('/')
+  await page.evaluate((when) => localStorage.setItem('aegis-deck-still', when), sixDaysAgo)
+  await page.reload()
+  await expect(page.locator('html')).toHaveClass(/\bdeck-still\b/)
+  await expect(shown(page)).toHaveAttribute('src', /still-/)
+  expect(await page.evaluate(() => localStorage.getItem('aegis-deck-still'))).toBe(sixDaysAgo)
+  // Past the week the deck is drawn again.
+  await page.evaluate(() => localStorage.setItem('aegis-deck-still', String(Date.now() - 8 * 864e5)))
+  await page.reload()
+  await expect(page.locator('html')).not.toHaveClass(/\bdeck-still\b/)
+})
+
+test('pictures of the deck still change with the colour mode once the demo has sealed the page', async ({ page }) => {
+  await page.route('**/deck-worker*', (route) => route.fulfill({ contentType: 'text/javascript', body: "self.onmessage = () => postMessage({ type: 'fail' })" }))
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto('/')
+  await page.locator('.theme label', { hasText: 'Light' }).click()
+  await expect(page.locator('html')).toHaveClass(/\bdeck-still\b/)
+  await page.getByRole('button', { name: 'Sort the strings' }).click()
+  await expect(page.getByRole('status')).toContainText('like a key', { timeout: 45_000 })
+  const refused: string[] = []
+  page.on('console', (m) => m.type() === 'error' && refused.push(m.text()))
+  await page.locator('.theme label', { hasText: 'Dark' }).click()
+  await expect(shown(page)).toHaveAttribute('src', /still-\d-dark\.webp/)
+  await expect.poll(() => shown(page).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
+  expect(refused.filter((t) => /deck\/still/.test(t))).toEqual([])
+})
+
+test('a step picked while the deck is being set up is kept, in words at once and in the drawing once ready', async ({ page }) => {
+  // A worker that takes its time, and reports each step it is told to draw.
+  await page.route('**/deck-worker*', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: "const seen = new BroadcastChannel('deck-test'); self.onmessage = (e) => { if (e.data.type === 'init') setTimeout(() => postMessage({ type: 'ready' }), 2500); if (e.data.type === 'step') seen.postMessage(e.data.step) }",
+    }),
+  )
+  await page.goto('/')
+  await page.evaluate(() => {
+    const w = window as unknown as { drawn: number[] }
+    w.drawn = []
+    new BroadcastChannel('deck-test').onmessage = (e) => w.drawn.push(e.data)
+  })
+  await page.getByRole('button', { name: /Offline/ }).click()
+  await expect(page.getByRole('button', { name: /Offline/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#deck3d .say')).toContainText('All of it happens on your machine')
+  await expect(page.locator('#deck3d canvas.drawn')).toHaveCount(1, { timeout: 10_000 })
+  await expect.poll(() => page.evaluate(() => (window as unknown as { drawn: number[] }).drawn)).toEqual([3])
+  // The opening sort does not take the step back.
+  await page.waitForTimeout(4500)
+  expect(await page.evaluate(() => (window as unknown as { drawn: number[] }).drawn)).toEqual([3])
+  await expect(page.getByRole('button', { name: /Offline/ })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('the database keeps every row to its owner', () => {
+  const dir = path.join(import.meta.dirname, '../supabase/migrations')
+  const sql = fs.readdirSync(dir).sort().map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n')
+  const tables = [...sql.matchAll(/create table (public\.\w+)/g)].map((m) => m[1])
+  expect(tables).toEqual(['public.profiles', 'public.reports'])
+  for (const table of tables) expect(sql).toContain(`alter table ${table} enable row level security;`)
+  const policies = [...sql.matchAll(/create policy "[^"]+" on (public\.\w+) for (\w+) to (\w+) (.*);/g)]
+  expect(policies.length).toBeGreaterThanOrEqual(7)
+  for (const [line, , action, role, rest] of policies) {
+    expect(role, line).toBe('authenticated')
+    expect(rest, line).toMatch(/\(select auth\.uid\(\)\) = (id|user_id)/)
+    if (action === 'update') expect(rest, line).toMatch(/using .* with check /)
+  }
+  expect(sql).toContain('revoke all on public.profiles, public.reports from anon;')
+  // The one privileged function sits outside the exposed schema and acts only on the caller.
+  expect([...sql.matchAll(/function (\S+)\(\)[^;]*?security definer/g)].map((m) => m[1])).toEqual(['private.delete_user'])
+})
 
 test('without a way to draw, the deck steps aside and the flat cards show', async ({ page }) => {
   await page.addInitScript(() => {

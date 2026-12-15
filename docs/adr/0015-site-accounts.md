@@ -31,7 +31,10 @@ was found: data that must not leave the computer.
     owner check, updates check the new row too, and `anon` has no rights at all. A trigger caps a
     person at 500 reports. Deleting an account goes through `public.delete_my_account()`, which
     forwards, as the caller, to a `security definer` function in the unexposed `private` schema that
-    deletes only the caller's own user; profile and reports go with it.
+    deletes only the caller's own user; profile and reports go with it. The schema, policies,
+    triggers and functions are the migrations in `site/supabase/migrations`, exactly as applied to
+    the project; a test fails if a table in them has no row-level security or an update policy has
+    no check on the new row.
 *   **The publishable key is in the code** (`site/src/scripts/config.ts`). It is made to be public;
     what it allows is decided by the row policies above. The service key is never used by the site.
 *   **The colour choice** (auto, light, dark) works without an account, from `localStorage`; auto
