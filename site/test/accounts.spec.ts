@@ -635,3 +635,31 @@ test('a scan saved before the cards were kept is shown by severity only, and fla
   await expect(ticket.locator('h3')).toHaveText('A finding')
   await expect(ticket.locator('.what')).toContainText('only its severity is known')
 })
+
+test('a step picked while new cards are on their way is drawn once they arrive, and nothing plays over it', async ({ page }) => {
+  // A worker that takes its time with new cards, and reports each step and deal it is told to draw.
+  await page.route('**/deck-worker*', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: "const seen = new BroadcastChannel('deck-test'); self.onmessage = (e) => { const m = e.data; if (m.type === 'init') postMessage({ type: 'ready' }); if (m.type === 'step') seen.postMessage('step ' + m.step); if (m.type === 'deal') { seen.postMessage('deal'); setTimeout(() => postMessage({ type: 'dealt' }), 1500) } }",
+    }),
+  )
+  await page.goto('/')
+  await expect(page.locator('#deck3d canvas.drawn')).toHaveCount(1, { timeout: 10_000 })
+  await page.getByRole('button', { name: 'Sort the strings' }).click()
+  await expect(page.locator('#demo [role=status]')).toContainText('look like a key', { timeout: 30_000 })
+  await page.evaluate(() => {
+    const w = window as unknown as { drawn: string[] }
+    w.drawn = []
+    new BroadcastChannel('deck-test').onmessage = (e) => w.drawn.push(e.data)
+  })
+  await page.getByRole('button', { name: 'Put them on the 3D deck' }).click()
+  await page.getByRole('button', { name: /Offline/ }).click()
+  await expect(page.locator('#deck3d .say')).toHaveText('Your text never left this page: it was closed to the network before the scanner read it.')
+  // Nothing goes to the old cards; once the new ones are on, the chosen step, and nothing after it.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { drawn: string[] }).drawn)).toEqual(['deal', 'step 3'])
+  await page.waitForTimeout(4500)
+  expect(await page.evaluate(() => (window as unknown as { drawn: string[] }).drawn)).toEqual(['deal', 'step 3'])
+  await expect(page.getByRole('button', { name: /Offline/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#deck3d .say')).toContainText('Your text never left this page')
+})

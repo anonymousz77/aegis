@@ -183,8 +183,11 @@ export async function mountDeck(root: HTMLElement, cards: DeckCard[], events: De
   // The one moment of motion: when half of the deck can be seen, it is punched and sorted, once.
   new IntersectionObserver(([entry]) => send({ type: 'visible', on: entry.isIntersecting })).observe(stage)
   let seen: IntersectionObserver | null = null
+  let timers: number[] = []
   const watch = (): void => {
     seen?.disconnect()
+    for (const t of timers) clearTimeout(t)
+    timers = []
     seen = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return
@@ -192,8 +195,7 @@ export async function mountDeck(root: HTMLElement, cards: DeckCard[], events: De
         if (!auto) return
         if (still) go(2)
         else {
-          setTimeout(() => auto && go(1), 900)
-          setTimeout(() => auto && go(2), 3600)
+          timers = [window.setTimeout(() => auto && go(1), 900), window.setTimeout(() => auto && go(2), 3600)]
         }
       },
       { threshold: 0.5 },

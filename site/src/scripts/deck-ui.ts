@@ -48,6 +48,8 @@ export async function attachDeck(figure: HTMLElement, first: Entry[], firstTexts
   let deck: DeckHandle | null = null
   let live = false
   let chosen = false
+  // New cards are on their way to the worker: the drawn deck still holds the old ones.
+  let pending = false
   let label = options.label ?? 'The deck'
 
   function show(step: Step): void {
@@ -103,7 +105,7 @@ export async function attachDeck(figure: HTMLElement, first: Entry[], firstTexts
   // The keyboard walks the cards: the arrows pick the next one, Home and End the first and the last.
   const name = (): void => stage.setAttribute('aria-label', `${label}. Use the arrow keys to pick up a card and read about it.`)
   stage.addEventListener('keydown', (e) => {
-    if (!live || !entries.length) return
+    if (!live || pending || !entries.length) return
     const n = entries.length
     const now = open ?? -1
     const forward = e.key === 'ArrowRight' || e.key === 'ArrowDown'
@@ -123,7 +125,7 @@ export async function attachDeck(figure: HTMLElement, first: Entry[], firstTexts
     b.addEventListener('click', () => {
       chosen = true
       const step = Number(b.dataset.step) as Step
-      if (deck && live) deck.go(step)
+      if (deck && live && !pending) deck.go(step)
       else show(step)
     })
   }
@@ -141,7 +143,10 @@ export async function attachDeck(figure: HTMLElement, first: Entry[], firstTexts
       close()
       heard.textContent = ''
       show(0)
-      deck?.deal(next.map((e) => e.card))
+      if (deck && live) {
+        pending = true
+        deck.deal(next.map((e) => e.card))
+      }
     },
     show,
   }
@@ -163,6 +168,7 @@ export async function attachDeck(figure: HTMLElement, first: Entry[], firstTexts
         options.fallback(true)
       },
       onPoint(index, press, x) {
+        if (pending) return
         if (press) return pick(index, true, x)
         stage.classList.toggle('over', index !== null)
       },
@@ -172,7 +178,10 @@ export async function attachDeck(figure: HTMLElement, first: Entry[], firstTexts
         stage.focus({ preventScroll: true })
       },
       onDealt() {
-        deck?.replay()
+        pending = false
+        // A step picked while the cards were on their way is drawn now; otherwise they are sorted once.
+        if (chosen) deck?.go(Number(figure.dataset.step) as Step)
+        else deck?.replay()
       },
     },
   )

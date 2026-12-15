@@ -405,7 +405,8 @@ function go(next: Step): void {
     p.closed.visible = step === 0
     p.punched.visible = step >= 1
     showPaper(p)
-    p.from = { x: p.group.position.x, y: p.group.position.y, z: p.group.position.z, rx: p.group.rotation.x, rz: p.group.rotation.z }
+    // From where it hangs, not where it leans: the lean is added on top while it moves.
+    p.from = { ...p.base }
     p.to = stateOf(i, p.card, step)
   }
   from.target.copy(view.target)
@@ -554,13 +555,16 @@ function dispose(): void {
  * New cards: their first papers are painted while the old deck still shows, then they are threaded on
  * from the tip of the needle, the last one first, and the deck is at its first step.
  */
+let dealing = 0
 async function deal(cards: DeckCard[]): Promise<void> {
-  const run = ++painting
+  // Its own count: a change of colours meanwhile must not throw the new cards away, only a newer deal.
+  const run = ++dealing
+  const printedIn = inks
   await (fontsLoaded ??= loadFonts())
   const papers: Texture[] = []
   for (const card of cards) {
     const made = await texture(card, false)
-    if (run !== painting) return void [...papers, made].forEach(drop)
+    if (run !== dealing) return void [...papers, made].forEach(drop)
     papers.push(made)
     await pause()
   }
@@ -595,7 +599,8 @@ async function deal(cards: DeckCard[]): Promise<void> {
     wake()
   }
   scope.postMessage({ type: 'dealt' })
-  void paintAll([true]).catch(fail)
+  // The papers after the verdict; those before it too if the colours changed while they were printed.
+  void paintAll(inks === printedIn ? [true] : [false, true]).catch(fail)
 }
 
 /** The card under a point of the stage, and where it shows across the stage (-1 left, 1 right). */
