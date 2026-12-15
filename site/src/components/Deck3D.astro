@@ -1,0 +1,45 @@
+---
+/**
+ * The cards of the example file in three dimensions, in four steps. The list of cards next to it
+ * stays the content; this figure draws it. Where it can be drawn, the list is out of view but not
+ * out of reach of screen readers (the class "gl", set before the page paints).
+ */
+import type { Card } from '../engine/sort'
+interface Props { cards: Card[]; properties: number }
+const { cards, properties } = Astro.props
+const falls = cards.filter((c) => c.falls).length
+const steps = [
+  { name: 'Found', text: `Rules and entropy pick out ${cards.length} strings in the file that look like a key, one card each.` },
+  { name: 'Punched', text: `A small model weighs ${properties} properties of each string and the code around it. Six are punched along the edge: an open notch is a yes.` },
+  { name: 'Sorted', text: `Lift the needle and the ${falls} ${falls === 1 ? 'credential falls' : 'credentials fall'} out. Hashes, IDs and examples stay on it.` },
+  { name: 'Offline', text: 'All of it happens on your machine. The guard around Aegis refuses every connection, so no code and no key leaves it.' },
+]
+---
+
+<figure class="deck3d" id="deck3d" data-cards={JSON.stringify(cards)}>
+  <div class="stage"></div>
+  <figcaption>
+    <ol class="steps" aria-label="Steps of the sort">
+      {steps.map((s, i) => <li><button type="button" data-step={i} aria-pressed={i === 0 ? 'true' : 'false'}><b>{i + 1}</b> {s.name}</button></li>)}
+    </ol>
+    <p class="say" aria-live="polite" data-steps={JSON.stringify(steps.map((s) => s.text))}>{steps[0].text}</p>
+    <p class="hint">Drag the deck to turn it.</p>
+  </figcaption>
+</figure>
+<script>
+  import { mountDeck } from '../scripts/deck3d'
+  import type { Card } from '../engine/sort'
+
+  const figure = document.querySelector<HTMLElement>('#deck3d')!
+  const say = figure.querySelector<HTMLElement>('.say')!
+  const texts = JSON.parse(say.dataset.steps!) as string[]
+  const buttons = [...figure.querySelectorAll<HTMLButtonElement>('[data-step]')]
+  const deck = await mountDeck(figure, JSON.parse(figure.dataset.cards!) as Card[], (step) => {
+    say.textContent = texts[step]
+    for (const b of buttons) b.setAttribute('aria-pressed', String(Number(b.dataset.step) === step))
+  })
+  if (!deck) document.documentElement.classList.remove('gl')
+  else {
+    for (const b of buttons) b.addEventListener('click', () => deck.go(Number(b.dataset.step) as 0 | 1 | 2 | 3))
+  }
+</script>

@@ -1,0 +1,47 @@
+---
+import Field from '../components/Field.astro'
+import Keeps from '../components/Keeps.astro'
+import Account from '../layouts/Account.astro'
+---
+
+<Account title="Sign in" description="Sign in to your Aegis dashboard.">
+  <div class="pair-acc">
+    <section class="ticket" aria-labelledby="title">
+      <span class="hang" aria-hidden="true"></span>
+      <h1 id="title">Sign in</h1>
+      <p class="lead">Your dashboard keeps the counts from your scans, so you can watch a project get cleaner.</p>
+      <form id="form" novalidate>
+        <Field id="email" label="Email" type="email" autocomplete="email" required />
+        <Field id="password" label="Password" type="password" autocomplete="current-password" required />
+        <p class="status" aria-live="polite"></p>
+        <button class="button" type="submit">Sign in</button>
+      </form>
+      <p class="other"><a href="/forgot">Forgot your password?</a></p>
+      <p class="other">New here? <a href="/signup">Create an account</a></p>
+    </section>
+    <Keeps />
+  </div>
+</Account>
+<script>
+  import { busy, db, explain, loadProfile, nextPage, session, tell } from '../scripts/account'
+  import { check } from '../scripts/fields'
+
+  if (await session()) location.replace(nextPage())
+  const form = document.querySelector<HTMLFormElement>('#form')!
+  const status = form.querySelector<HTMLElement>('.status')!
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const wrong = check(form)
+    if (wrong) return tell(status, wrong, 'error')
+    busy(form, true, 'Signing in…')
+    const data = new FormData(form)
+    const { data: signed, error } = await db.auth.signInWithPassword({ email: String(data.get('email')).trim(), password: String(data.get('password')) })
+    if (error || !signed.user) {
+      busy(form, false)
+      return tell(status, explain(error), 'error')
+    }
+    tell(status, 'Signed in. Opening your dashboard…', 'ok')
+    await loadProfile(signed.user).catch(() => null)
+    location.assign(nextPage())
+  })
+</script>

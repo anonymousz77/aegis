@@ -24,7 +24,13 @@ download for search, nothing else, and a command that shows the count of request
 ## Operating context
 
 The site explains the product and lets a visitor try the real detector on their own text in the
-browser, under a policy that forbids the page to open any connection.
+browser, under a policy that forbids the page to open any connection. A results page shows every
+measured figure, and a changes page every release.
+
+People who run Aegis on a project can keep an optional account: a dashboard with the history of their
+scans as counts (by severity, vendor and source), which greets them by name and keeps their colour
+choice. Only the six account pages may connect, and only to the account service; the report itself is
+read in the browser (ADR-0015). Colours: light, dark, or automatic by the visitor's clock.
 
 ## Capabilities and constraints
 

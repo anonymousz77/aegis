@@ -1,0 +1,37 @@
+---
+import Field from '../components/Field.astro'
+import Account from '../layouts/Account.astro'
+---
+
+<Account title="Reset your password" description="Get a link to set a new password for your Aegis account.">
+  <section class="ticket solo" aria-labelledby="title">
+    <span class="hang" aria-hidden="true"></span>
+    <h1 id="title">Forgot your password?</h1>
+    <p class="lead">Give the email of your account. We send a link to set a new password.</p>
+    <form id="form" novalidate>
+      <Field id="email" label="Email" type="email" autocomplete="email" required />
+      <p class="status" aria-live="polite"></p>
+      <button class="button" type="submit">Send the link</button>
+    </form>
+    <p class="other"><a href="/signin">Back to sign in</a></p>
+  </section>
+</Account>
+<script>
+  import { busy, db, explain, tell } from '../scripts/account'
+  import { check } from '../scripts/fields'
+
+  const form = document.querySelector<HTMLFormElement>('#form')!
+  const status = form.querySelector<HTMLElement>('.status')!
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const wrong = check(form)
+    if (wrong) return tell(status, wrong, 'error')
+    busy(form, true, 'Sending…')
+    const email = String(new FormData(form).get('email')).trim()
+    const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/reset` })
+    busy(form, false)
+    // The same answer whether or not the address has an account, so the form tells no one who is signed up.
+    if (error && !/not.?found/i.test(error.message)) return tell(status, explain(error), 'error')
+    tell(status, `If ${email} has an account, the link is on its way. It works once, for one hour.`, 'ok')
+  })
+</script>

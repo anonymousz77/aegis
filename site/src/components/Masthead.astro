@@ -1,0 +1,28 @@
+---
+/** The strip above every page: the name, the other pages, the account, and the colour switch. */
+interface Props { current?: 'results' | 'docs' | 'changelog' | 'account' }
+const { current } = Astro.props
+const here = (page: Props['current']) => (page === current ? 'page' : undefined)
+---
+
+<div class="mast">
+  <a class="brand" href="/">Aegis</a>
+  <nav aria-label="Site">
+    <a href="/results" aria-current={here('results')}>Results</a>
+    <a href="/docs/install" aria-current={here('docs')}>Docs</a>
+    <a href="/changelog" aria-current={here('changelog')}>Changes</a>
+    <a href="/signin" data-account aria-current={here('account')}>Sign in</a>
+  </nav>
+  <form class="theme" aria-label="Colours">
+    <fieldset>
+      <legend class="sr">Colours</legend>
+      <label title="Light from 07:00 to 19:00 by your clock, dark otherwise"><input type="radio" name="theme" value="auto" checked /><span>Auto</span></label>
+      <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+      <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+    </fieldset>
+  </form>
+</div>
+<script>
+  import '../scripts/theme'
+  import '../scripts/masthead'
+</script>

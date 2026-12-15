@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Website: optional accounts with a dashboard of past scans. Add the JSON report of `aegis scan`; it is read in the browser and
+  only counts are kept (findings by severity, vendor and source, files, version). Reports and accounts can be deleted at once.
+- Website: a results page with every figure from the result files, the targets that were missed included, and this list of changes.
+- Website: light and dark colours, and an automatic choice that follows your clock.
+- Website: the cards of the start page in three dimensions: watch them being punched and sorted, and turn them by hand.
+
 ## [1.0.3] - 2026-12-15
 
 Detection, model and search results are the same as in 1.0.0.

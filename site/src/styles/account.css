@@ -1,0 +1,215 @@
+/* The account pages. Each task is one ticket from the deck: a pale card with the cut corner, hung on
+   the needle through its hole. Fields are canary slips with an ink rule; nothing else is added. */
+.acc { padding-top: clamp(2rem, 5vw, 4rem); }
+.acc h1 { font-size: clamp(3rem, 6vw, 5.25rem); }
+.acc h2 { font-size: clamp(2rem, 3.4vw, 2.75rem); line-height: 1; }
+
+.pair-acc { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(2.5rem, 5vw, 4rem); align-items: start; }
+.pair-acc > * { min-width: 0; }
+@media (min-width: 56rem) { .pair-acc { grid-template-columns: minmax(0, 36rem) minmax(0, 24rem); justify-content: space-between; } }
+
+.ticket { position: relative; display: grid; gap: 1.35rem; align-content: start; padding: 3.4rem clamp(1.25rem, 3.5vw, 2.5rem) clamp(1.75rem, 3vw, 2.5rem); background: var(--green-pale); clip-path: polygon(0 0, calc(100% - var(--corner)) 0, 100% var(--corner), 100% 100%, 0 100%); }
+.ticket > .hang { top: 1.1rem; width: 1.35rem; height: 1.35rem; margin-left: -0.675rem; background: linear-gradient(var(--field) 0.42rem, var(--steel-light) 0.42rem 0.6rem, var(--steel) 0.6rem 0.92rem, var(--field) 0.92rem); }
+.ticket h1 { font-size: clamp(2.75rem, 5vw, 4rem); }
+.ticket .lead { font-size: 1.125rem; }
+.ticket form { display: grid; gap: 1.1rem; justify-items: start; }
+.ticket form > .field { justify-self: stretch; }
+.ticket[data-stock='canary'] { background: var(--canary); }
+
+.field { display: grid; gap: 0.4rem; }
+.field label { font-weight: 600; }
+.field .box { display: flex; min-height: 3.1rem; background: var(--canary); border: 2px solid var(--ink); }
+.field input { flex: 1; min-width: 0; padding: 0.6rem 0.85rem; border: 0; border-radius: 0; background: transparent; color: var(--ink); font: 400 1.0625rem/1.3 var(--text); caret-color: var(--ink); }
+.field input:focus-visible { outline: 0; }
+.field .box:focus-within { outline: 3px solid var(--ink); outline-offset: 3px; }
+.field .box:has(input[aria-invalid='true']) { background: var(--salmon); }
+.field .hint { font-size: 0.9375rem; color: var(--ink-soft); }
+.ticket[data-stock='canary'] .field .box { background: var(--green-pale); }
+.peek { flex: none; min-width: 4.25rem; padding: 0 0.9rem; border: 0; border-left: 2px solid var(--ink); background: transparent; color: var(--ink); font: 600 0.9375rem/1 var(--text); cursor: pointer; }
+.peek:hover { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.peek:focus-visible { outline: 3px solid var(--ink); outline-offset: -6px; }
+input::placeholder { color: var(--ink-soft); opacity: 1; }
+
+/* What a form has to say: a whole slip of stock, never a coloured edge. */
+.status { min-height: 1.55em; font-weight: 600; justify-self: stretch; }
+.status:empty { min-height: 0; }
+.status[data-kind='error']:not(:empty) { padding: 0.7rem 0.9rem; background: var(--salmon); }
+.status[data-kind='ok']:not(:empty) { padding: 0.7rem 0.9rem; background: var(--green); }
+.other { font-size: 0.9375rem; }
+.other a { font-weight: 600; }
+.ticket .other + .other { margin-top: -0.85rem; }
+
+/* Beside the form: what the account holds. Kept things are closed holes, things never seen are open notches. */
+.keeps { display: grid; gap: 0.9rem; align-content: start; padding-top: 0.5rem; }
+.keeps h2 { font-size: clamp(2rem, 3.4vw, 2.75rem); }
+.keeps h2 + ul { margin-top: -0.2rem; }
+.keeps ul { display: grid; gap: 0.6rem; }
+.keeps li { position: relative; padding-left: 1.8rem; }
+.keeps li::before { content: ''; position: absolute; left: 0.2rem; top: 0.42em; width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--ink); }
+.keeps ul + h2 + ul li::before { left: 0; width: 1.15rem; border-radius: 0 0.4rem 0.4rem 0; background: transparent; box-shadow: inset 0 0 0 2px var(--ink); }
+.keeps p { font-size: 0.9375rem; }
+.keeps p a { font-weight: 600; }
+
+.sent { display: grid; gap: 1rem; }
+
+/* ---------------------------------------------------------------- the dashboard */
+.dash { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(2.5rem, 5vw, 4rem); }
+.dash > *, .split > * { min-width: 0; }
+.dash-head { display: grid; gap: 1.25rem; }
+.dash-head h1 { overflow-wrap: anywhere; }
+.dash-head .lead { max-width: 62ch; }
+.dash-head .actions { margin-top: 0.4rem; }
+
+.skeleton { display: grid; gap: 1rem; }
+.skeleton i { display: block; height: 1.1rem; background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.skeleton i:nth-child(1) { width: min(28rem, 80%); height: 3.5rem; }
+.skeleton i:nth-child(2) { width: min(40rem, 95%); }
+.skeleton i:nth-child(3) { width: min(32rem, 70%); }
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton i { animation: breathe 1.4s ease-in-out infinite alternate; }
+  @keyframes breathe { to { opacity: 0.45; } }
+}
+
+/* Adding a report: the slot of a card reader. The file is read here and never leaves the browser. */
+.add { gap: 1.25rem; }
+.drop { position: relative; display: grid; gap: 0.5rem; justify-items: start; padding: 1.6rem 1.4rem; border: 2px dashed var(--ink); background: color-mix(in srgb, var(--canary) 55%, transparent); cursor: pointer; transition: background-color 0.18s; }
+.drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.drop strong { font: 400 2rem/1 var(--display); }
+.drop span { font-size: 0.9375rem; }
+.drop:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
+.drop:hover, .drop.over { background: var(--canary); border-style: solid; }
+.preview { display: grid; gap: 1.1rem; }
+.preview[hidden] { display: none; }
+.preview .counts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; font-size: 0.9375rem; }
+.preview .counts b { font: 400 1.9rem/1 var(--display); font-variant-numeric: tabular-nums; margin-right: 0.3rem; }
+.preview .row { display: flex; flex-wrap: wrap; gap: 0.9rem 1.25rem; align-items: center; }
+.textbutton { min-height: 2.75rem; padding: 0.5rem 0.2rem; border: 0; background: none; color: inherit; font: 600 1rem/1.2 var(--text); text-decoration: underline; text-decoration-thickness: 0.09em; text-underline-offset: 0.2em; cursor: pointer; }
+.textbutton:hover { text-decoration-thickness: 0.16em; }
+
+.cmd { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; max-width: 100%; }
+.cmd pre { flex: 1 1 18rem; min-width: 0; overflow-x: auto; padding: 0.9rem 1rem; background: var(--night); color: var(--green-pale); font-size: 0.9375rem; }
+:root[data-theme='dark'] .cmd pre { color: var(--ink); }
+.cmd button { min-height: 2.9rem; padding: 0 1.1rem; border: 2px solid var(--night); background: var(--lit); color: var(--lit-ink); font: 600 0.9375rem/1 var(--text); cursor: pointer; }
+.cmd button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+/* The project filter: one punched tab per project, the same switch as the colours above. */
+.projects { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.projects button { min-height: 2.6rem; padding: 0.35rem 1rem; border: 2px solid var(--ink); background: transparent; color: var(--ink); font: 600 0.9375rem/1.2 var(--text); cursor: pointer; max-width: 100%; overflow-wrap: anywhere; text-align: left; transition: background-color 0.18s, color 0.18s; }
+.projects button:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.projects button[aria-pressed='true'] { background: var(--ink); color: var(--field); }
+.projects button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+.story { font-size: clamp(1.125rem, 1.7vw, 1.375rem); line-height: 1.45; max-width: 60ch; }
+.story strong { font-weight: 600; }
+.trend { display: inline-block; padding: 0.05rem 0.5rem; font-weight: 600; background: var(--canary); }
+.trend[data-way='down'] { background: var(--green-pale); }
+.trend[data-way='up'] { background: var(--salmon); }
+
+/* The chart sheet is always the ink stock, so the three severity inks read the same by day and by night. */
+.chart { --high: #cc4d3a; --medium: #bd9515; --low: #5a9be0; position: relative; display: grid; gap: 1.1rem; padding: clamp(1.25rem, 3vw, 2rem); background: var(--night); color: var(--green-pale); clip-path: polygon(0 0, calc(100% - var(--corner)) 0, 100% var(--corner), 100% 100%, 0 100%); }
+:root[data-theme='dark'] .chart { color: var(--ink); }
+.chart h2 { font-size: clamp(2rem, 3.4vw, 2.75rem); }
+.chart .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; font-size: 0.9375rem; }
+.chart .legend span { display: inline-flex; align-items: center; gap: 0.5rem; }
+.chart .legend i { width: 0.85rem; height: 0.85rem; border-radius: 50%; }
+.chart .plot { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart svg text { fill: currentColor; font: 400 12px/1 var(--text); font-variant-numeric: tabular-nums; }
+.chart .grid line { stroke: currentColor; stroke-opacity: 0.18; }
+.chart .axis line { stroke: currentColor; stroke-opacity: 0.55; }
+.chart .high { fill: var(--high); background: var(--high); }
+.chart .medium { fill: var(--medium); background: var(--medium); }
+.chart .low { fill: var(--low); background: var(--low); }
+.chart .clean { fill: var(--night); stroke: currentColor; stroke-width: 2; }
+.chart .legend i.clean { border: 2px solid currentColor; }
+.chart .col { cursor: default; }
+.chart .col .hit { fill: transparent; }
+.chart .col:hover .hit, .chart .col:focus-visible .hit { fill: currentColor; fill-opacity: 0.08; }
+.chart .col:focus-visible { outline: none; }
+.chart .col:focus-visible .hit { stroke: currentColor; stroke-width: 2; }
+.tip { position: absolute; z-index: 2; min-width: 11rem; padding: 0.7rem 0.85rem; background: var(--green-pale); color: var(--ink); font-size: 0.875rem; line-height: 1.4; pointer-events: none; transform: translate(-50%, calc(-100% - 0.75rem)); }
+:root[data-theme='dark'] .tip { background: var(--ink); color: var(--night); }
+.tip[hidden] { display: none; }
+.tip strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.tip dl { display: grid; grid-template-columns: auto 1fr; gap: 0.1rem 0.75rem; margin-top: 0.35rem; }
+.tip dd { text-align: right; font-variant-numeric: tabular-nums; }
+.chart .note { font-size: 0.875rem; }
+
+/* Vendors: one series, so one ink, longest first. */
+.vendors { display: grid; gap: 0.55rem; }
+.vendors li { display: grid; grid-template-columns: minmax(7rem, 13rem) minmax(0, 1fr) 3rem; gap: 1rem; align-items: center; font-size: 0.9375rem; }
+.vendors .name { overflow-wrap: anywhere; }
+.vendors .bar { height: 1.1rem; background: var(--ink); border-radius: 0 4px 4px 0; min-width: 2px; }
+.vendors .n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+@media (max-width: 34rem) { .vendors li { grid-template-columns: minmax(0, 1fr) 2.5rem; } .vendors .bar { grid-column: 1 / -1; grid-row: 2; } }
+
+.split { display: grid; gap: clamp(2rem, 4vw, 3rem); }
+@media (min-width: 62rem) { .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+
+/* The history: a ledger with an ink rule under every line. */
+.ledger { position: relative; overflow-x: auto; }
+.ledger table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+.ledger caption { text-align: left; font: 400 clamp(2rem, 3.4vw, 2.75rem)/1 var(--display); padding-bottom: 1rem; }
+.ledger th, .ledger td { padding: 0.65rem 0.9rem 0.65rem 0; text-align: left; vertical-align: middle; border-bottom: 2px solid var(--ink); }
+.ledger thead th { font-weight: 600; white-space: nowrap; border-bottom-width: 3px; }
+.ledger td.num, .ledger th.num { text-align: right; }
+.ledger td.label { max-width: 16rem; overflow-wrap: anywhere; font-weight: 600; }
+.ledger td.act { text-align: right; white-space: nowrap; }
+.ledger th.when { font-weight: 400; white-space: nowrap; }
+.ledger .ver { padding-left: 1.5rem; }
+.ledger .confirm { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.35rem 0.75rem; align-items: center; }
+/* On a phone every report is two lines: when, project and Delete; then the numbers, each with its name. */
+@media (max-width: 40rem) {
+  .ledger thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ledger table, .ledger tbody { display: block; }
+  .ledger tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.9rem; padding: 0.8rem 0; border-bottom: 2px solid var(--ink); }
+  .ledger tr::after { content: ''; order: 3; flex-basis: 100%; height: 0; }
+  .ledger th, .ledger td { display: block; padding: 0; border: 0; }
+  .ledger th.when { order: 1; font-weight: 600; }
+  .ledger td.label { order: 1; max-width: none; }
+  .ledger td.act { order: 2; margin-left: auto; }
+  .ledger td.num, .ledger td.ver { order: 4; text-align: left; padding: 0; }
+  .ledger td.num::after { content: ' ' attr(data-label); }
+  .ledger td.ver::before { content: attr(data-label) ' '; }
+}
+.ledger .confirm span { font-weight: 600; }
+
+/* ---------------------------------------------------------------- the account page */
+.settings { display: grid; gap: clamp(1.5rem, 3vw, 2.25rem); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 62rem) { .settings { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+.settings .ticket h2 { font-size: clamp(2rem, 3.4vw, 2.75rem); }
+.danger { background: var(--salmon); }
+.ticket.danger .button { background: var(--ink); }
+.ticket .facts { display: grid; gap: 0.3rem; font-size: 0.9375rem; }
+.ticket .facts dt { font-weight: 600; }
+.ticket .facts dd { overflow-wrap: anywhere; margin-bottom: 0.5rem; }
+
+.first { display: grid; gap: 1rem; }
+.example-note { max-width: 70ch; padding: 0.9rem 1.1rem; background: var(--canary); }
+.example-note strong { font-weight: 600; }
+.example-note:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.vendors .none { display: block; font-size: 1rem; }
+.split h2 { margin-bottom: 1rem; }
+.split .lead { font-size: 1rem; margin: -0.4rem 0 1rem; }
+.chart .total { font-weight: 600; }
+.chart .col.on .hit { fill: currentColor; fill-opacity: 0.08; }
+.chart .plot:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+
+/* A report that was just saved drops onto the stack, the way a card falls onto the needle. */
+@media (prefers-reduced-motion: no-preference) {
+  .chart .col.fresh :is(rect:not(.hit), path) { animation: land 0.8s cubic-bezier(0.16, 1, 0.3, 1) both; transform-box: fill-box; }
+  .chart .col.fresh :is(rect:not(.hit), path):nth-of-type(3) { animation-delay: 70ms; }
+  .chart .col.fresh :is(rect:not(.hit), path):nth-of-type(4) { animation-delay: 140ms; }
+  @keyframes land { from { transform: translateY(-3.5rem); opacity: 0; } 60% { opacity: 1; } }
+  .ticket, .chart { animation: deal 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+  .pair-acc > :nth-child(2), .chart { animation-delay: 90ms; }
+  @keyframes deal { from { transform: translateY(1.25rem) rotate(-0.6deg); opacity: 0; } }
+}
+
+.row { display: flex; flex-wrap: wrap; gap: 0.9rem 1.25rem; align-items: center; }
+.erase { display: grid; gap: 0.5rem; justify-items: start; padding-top: 1rem; border-top: 2px solid var(--ink); }
+.erase .confirm { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center; }
+.danger .status[data-kind='error']:not(:empty) { background: var(--canary); }
+.danger .status[data-kind='ok']:not(:empty) { background: var(--green-pale); }
+.danger .button::before { background: var(--salmon); }
+.ledger:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }

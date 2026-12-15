@@ -20,3 +20,4 @@ a new record. Measurements and dated amendments are added to the record they bel
 | [0012](0012-dataset-policy.md) | Synthetic secrets are generated at runtime and never committed | Accepted |
 | [0013](0013-embedding-worker-pool.md) | Embeddings in a bounded worker-thread pool | Accepted |
 | [0014](0014-repo-layout.md) | Single repository: extension at root, CLI/site/ml as sub-projects | Accepted |
+| [0015](0015-site-accounts.md) | Optional accounts on the website keep counts only, on pages of their own | Accepted |

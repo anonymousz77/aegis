@@ -1,0 +1,84 @@
+/* The results page: one sheet per question, the numbers set in the same ink as the words. */
+.results-head .rh { display: grid; gap: 1.4rem; padding-top: clamp(2.5rem, 7vw, 6rem); max-width: 72rem; }
+.results-head h1 { max-width: 14ch; }
+.rs { display: grid; gap: clamp(1.25rem, 2.5vw, 2rem); padding-top: clamp(3rem, 7vw, 6rem); max-width: 80rem; }
+.rs > .lead { max-width: 64ch; }
+.rs .note { font-size: 0.9375rem; max-width: 72ch; }
+.rs .note a, .rs .lead a { font-weight: 600; }
+
+.table-wrap { position: relative; overflow-x: auto; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
+.bench, .plain { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.9375rem; }
+.bench th, .bench td, .plain th, .plain td { padding: 0.75rem 1rem 0.75rem 0; text-align: left; vertical-align: middle; border-bottom: 2px solid var(--ink); }
+.bench thead th, .plain thead th { font-weight: 600; border-bottom-width: 3px; vertical-align: bottom; }
+.bench tbody th, .plain tbody th { font-weight: 600; white-space: nowrap; }
+.bench .num, .plain .num { text-align: right; }
+.bench .version { font-weight: 400; }
+.bench tr.ours { background: var(--canary); }
+.bench tr.ours th { padding-left: 0.6rem; }
+.bench td:nth-child(2), .bench td:nth-child(4) { min-width: 13rem; }
+.cellbar { display: grid; grid-template-columns: minmax(5rem, 1fr) auto; gap: 0.75rem; align-items: center; }
+.cellbar .bar { display: block; overflow: visible; }
+.cellbar .bar rect { fill: var(--ink); rx: 0; }
+.cellbar .bar .cut { fill: none; stroke: var(--field); stroke-width: 3; }
+.bench tr.ours .cellbar .bar .cut { stroke: var(--canary); }
+.cellbar .v { min-width: 4.5rem; text-align: right; font-weight: 600; white-space: nowrap; }
+.cellbar small { font-size: 0.8125rem; font-weight: 400; }
+.plain caption { text-align: left; font: 400 2rem/1 var(--display); padding-bottom: 0.75rem; }
+
+/* On a phone each row becomes a small block: its name, then every number with its own name before it. */
+@media (max-width: 46rem) {
+  .table-wrap { overflow: visible; margin-inline: 0; padding-inline: 0; }
+  .bench thead, .plain thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .bench, .plain, .bench tbody, .plain tbody, .plain caption { display: block; }
+  .bench tr, .plain tr { display: grid; gap: 0.4rem; padding: 0.95rem 0; border-bottom: 2px solid var(--ink); }
+  .bench tr.ours { padding-inline: 0.75rem; }
+  .bench th, .bench td, .plain th, .plain td { padding: 0; border: 0; }
+  .bench tbody th, .plain tbody th, .bench tr.ours th { padding: 0 0 0.2rem; white-space: normal; font-size: 1.0625rem; }
+  .bench td, .plain td { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; text-align: right; }
+  .bench td:nth-child(2), .bench td:nth-child(4) { display: grid; gap: 0.35rem; min-width: 0; text-align: left; }
+  .bench td::before, .plain td::before { content: attr(data-label); text-align: left; }
+  .cellbar .v { min-width: 0; }
+}
+
+/* Four verdicts, each a card of its own with a closed hole for a target met and an open notch for one missed. */
+.verdicts { display: grid; gap: 1.1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.verdicts li { position: relative; display: grid; gap: 0.7rem; align-content: start; padding: 1.4rem 1.25rem 1.3rem; background: var(--green-pale); clip-path: polygon(0 0, calc(100% - 1.1rem) 0, 100% 1.1rem, 100% 100%, 0 100%); }
+.verdicts .big { font: 400 clamp(3.25rem, 5vw, 4.5rem)/0.9 var(--display); font-variant-numeric: tabular-nums; }
+.verdicts .mark { justify-self: start; display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.9375rem; }
+.verdicts .mark::before { content: ''; width: 0.95rem; height: 0.95rem; border-radius: 50%; background: var(--ink); }
+.verdicts .mark.missed::before { width: 1.3rem; margin-left: -1.25rem; border-radius: 0 0.48rem 0.48rem 0; background: var(--canary); }
+
+/* The family plot: three marks on one rail per family. Shape, not colour, tells them apart. */
+.dots { display: grid; gap: 0.6rem; }
+.dots .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; font-size: 0.9375rem; margin-bottom: 0.4rem; }
+.dots .legend span { display: inline-flex; align-items: center; gap: 0.5rem; }
+.dots .legend .m { display: inline-block; width: 0.8rem; height: 0.8rem; }
+.dots .legend .model { border-radius: 50%; background: var(--ink); }
+.dots .legend .new { border-radius: 50%; box-shadow: inset 0 0 0 2.5px var(--ink); }
+.dots .legend .stage1 { width: 0.7rem; height: 0.7rem; background: var(--steel); }
+.dots ul { display: grid; gap: 0.15rem; }
+.dots li, .dots .scale-row { display: grid; grid-template-columns: minmax(8rem, 15rem) minmax(0, 1fr) 13rem; gap: 1.25rem; align-items: center; }
+.dots .scale-row { gap: 1.25rem; }
+.dots .scale-row::after { content: ''; }
+.dots .name { font-weight: 600; font-size: 0.9375rem; line-height: 1.25; }
+.dots .vals { font-size: 0.875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dots svg { display: block; overflow: visible; }
+.dots .scale text { fill: currentColor; font: 400 12px/1 var(--text); text-anchor: middle; }
+.dots .tick { stroke: currentColor; stroke-opacity: 0.16; stroke-width: 1; }
+.dots .rail { stroke: var(--ink); stroke-width: 2; stroke-opacity: 0.45; }
+.dots .track .model { fill: var(--ink); }
+.dots .track .new { fill: var(--field); stroke: var(--ink); stroke-width: 2.5; }
+.dots .track .stage1 { fill: var(--steel); }
+.dots li.weak .name::after { content: ' · weakest'; font-weight: 400; }
+.dots li.weak { background: color-mix(in srgb, var(--canary) 70%, transparent); margin-inline: -0.5rem; padding-inline: 0.5rem; }
+@media (max-width: 46rem) {
+  .dots li, .dots .scale-row { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; padding-block: 0.4rem; }
+  .dots .scale-row > span { display: none; }
+  .dots .vals { order: 2; }
+}
+
+.caveats { display: grid; gap: 1rem; max-width: 70ch; }
+.caveats li { position: relative; padding-left: 2rem; }
+.caveats li::before { content: ''; position: absolute; left: 0; top: 0.3em; width: 1.2rem; height: 0.95rem; border-radius: 0 0.48rem 0.48rem 0; background: var(--lit); }
+.caveats strong { font-weight: 600; }
+.table-wrap:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }

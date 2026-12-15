@@ -6,7 +6,8 @@ your own machine, in VS Code, in the terminal and in CI.
 [![CI](https://github.com/anonymousz77/aegis/actions/workflows/ci.yml/badge.svg)](https://github.com/anonymousz77/aegis/actions/workflows/ci.yml)
 [Website and browser demo](https://aegis-secretscan.vercel.app) ·
 [Documentation](https://aegis-secretscan.vercel.app/docs/install) ·
-[Results](docs/results) ·
+[Results](https://aegis-secretscan.vercel.app/results) ([files](docs/results)) ·
+[Scan history dashboard](https://aegis-secretscan.vercel.app/dashboard) ·
 [Design](docs/DESIGN.md)
 
 ![Aegis in VS Code: findings, the quick fix, and a search by meaning](docs/media/aegis.gif)

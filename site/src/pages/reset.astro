@@ -1,0 +1,48 @@
+---
+import Field from '../components/Field.astro'
+import Account from '../layouts/Account.astro'
+---
+
+<Account title="Set a new password" description="Choose a new password for your Aegis account.">
+  <section class="ticket solo" aria-labelledby="title">
+    <span class="hang" aria-hidden="true"></span>
+    <h1 id="title">Set a new password</h1>
+    <p class="lead waiting">Checking your link…</p>
+    <form id="form" novalidate hidden>
+      <Field id="password" label="New password" type="password" autocomplete="new-password" required minlength={8} hint="At least 8 characters." />
+      <p class="status" aria-live="polite"></p>
+      <button class="button" type="submit">Save the new password</button>
+    </form>
+    <p class="other"><a href="/forgot">Ask for a new link</a></p>
+  </section>
+</Account>
+<script>
+  import { busy, db, explain, session, tell } from '../scripts/account'
+  import { check } from '../scripts/fields'
+
+  const form = document.querySelector<HTMLFormElement>('#form')!
+  const status = form.querySelector<HTMLElement>('.status')!
+  const waiting = document.querySelector<HTMLElement>('.waiting')!
+  // The library reads the code in the address and signs in for this one purpose.
+  const ready = await session()
+  if (ready) {
+    waiting.textContent = `For ${ready.user.email}.`
+    form.hidden = false
+    form.querySelector('input')!.focus()
+  } else {
+    waiting.textContent = 'This link has expired or was already used. Ask for a new one below.'
+  }
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const wrong = check(form)
+    if (wrong) return tell(status, wrong, 'error')
+    busy(form, true, 'Saving…')
+    const { error } = await db.auth.updateUser({ password: String(new FormData(form).get('password')) })
+    if (error) {
+      busy(form, false)
+      return tell(status, explain(error), 'error')
+    }
+    tell(status, 'Saved. Opening your dashboard…', 'ok')
+    location.assign('/dashboard')
+  })
+</script>

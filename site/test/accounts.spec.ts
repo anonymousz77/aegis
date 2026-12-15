@@ -1,0 +1,259 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+import example from '../src/data/example-history.json' with { type: 'json' }
+
+const SERVICE = 'https://thosjvgytuityrwmsyrw.supabase.co'
+const SESSION_KEY = 'sb-thosjvgytuityrwmsyrw-auth-token'
+const ACCOUNT_PAGES = ['/signin', '/signup', '/forgot', '/reset', '/dashboard', '/account']
+const user = {
+  id: '11111111-1111-4111-8111-111111111111',
+  aud: 'authenticated',
+  role: 'authenticated',
+  email: 'sam@example.com',
+  created_at: '2026-12-01T10:00:00Z',
+  app_metadata: {},
+  user_metadata: { display_name: 'Sam' },
+}
+const b64 = (o: object): string => Buffer.from(JSON.stringify(o)).toString('base64url')
+const session = {
+  access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, role: 'authenticated', exp: 4102444800 })}.x`,
+  token_type: 'bearer',
+  expires_in: 3600,
+  expires_at: 4102444800,
+  refresh_token: 'r',
+  user,
+}
+
+interface Service {
+  sent: Array<{ method: string; url: string; body: unknown }>
+}
+
+/** The account service, played by the test: nothing leaves the machine. */
+async function service(page: Page, { signedIn = true, reports = example.reports as object[], theme = 'auto' } = {}): Promise<Service> {
+  const record: Service = { sent: [] }
+  if (signedIn) await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [SESSION_KEY, JSON.stringify(session)])
+  await page.route(`${SERVICE}/**`, async (route) => {
+    const req = route.request()
+    const url = req.url()
+    const body = req.postData() ? JSON.parse(req.postData()!) : null
+    record.sent.push({ method: req.method(), url, body })
+    if (url.includes('/auth/v1/user')) return route.fulfill({ json: user })
+    if (url.includes('/auth/v1/logout')) return route.fulfill({ status: 204 })
+    if (url.includes('/rest/v1/rpc/delete_my_account')) return route.fulfill({ status: 204 })
+    if (url.includes('/rest/v1/profiles')) return req.method() === 'GET' ? route.fulfill({ json: [{ id: user.id, display_name: 'Sam', theme }] }) : route.fulfill({ status: 204 })
+    if (url.includes('/rest/v1/reports')) {
+      if (req.method() === 'HEAD') return route.fulfill({ status: 200, headers: { 'content-range': `0-0/${reports.length}` } })
+      if (req.method() === 'GET') return route.fulfill({ json: reports })
+      if (req.method() === 'POST') return route.fulfill({ status: 201, json: { id: 'fresh', created_at: '2026-12-15T12:00:00Z', ...body } })
+      return route.fulfill({ status: 204 })
+    }
+    return route.fulfill({ status: 404, json: { message: 'not mocked' } })
+  })
+  return record
+}
+
+async function accessible(page: Page, where: string): Promise<void> {
+  // Contrast is measured on the settled page, not halfway through the cards being dealt.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)))
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${where} overflows`).toBeLessThanOrEqual(0)
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()
+  expect(violations.map((v) => `${where} ${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual([])
+}
+
+for (const [width, theme] of [[375, 'light'], [1440, 'light'], [375, 'dark'], [1440, 'dark']] as const) {
+  test(`new pages at ${width} px, ${theme}: no overflow, no accessibility violation, no error`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.addInitScript((t) => localStorage.setItem('aegis-theme', t), theme)
+    const errors: string[] = []
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+    page.on('pageerror', (e) => errors.push(e.message))
+    for (const path of ['/results', '/changelog', '/signin', '/signup', '/forgot', '/reset']) {
+      await service(page, { signedIn: false })
+      await page.goto(path)
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      await accessible(page, `${path} ${width} ${theme}`)
+    }
+    // Signed in, the colours follow the profile: here it holds the same choice.
+    await service(page, { theme })
+    for (const path of ['/dashboard', '/account']) {
+      await page.goto(path)
+      await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('', { timeout: 10_000 })
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      await page.waitForTimeout(700) // the cards are dealt
+      await accessible(page, `${path} ${width} ${theme}`)
+      await page.screenshot({ path: `shots/${path.slice(1)}-${width}-${theme}.png`, fullPage: true })
+    }
+    expect(errors).toEqual([])
+  })
+}
+
+test('only the account pages may connect, and only to the account service', async ({ request }) => {
+  const policy = async (path: string) => (await request.get(path)).headers()['content-security-policy'] ?? ''
+  for (const path of ['/', '/results', '/changelog', '/docs/install', '/accounts', '/signin.html']) {
+    expect(await policy(path), path).toContain("connect-src 'none'")
+  }
+  for (const path of ACCOUNT_PAGES) {
+    const p = await policy(path)
+    expect(p, path).toContain(`connect-src ${SERVICE};`)
+    expect(p, path).not.toContain('unsafe')
+    expect(p, path).toContain("form-action 'none'")
+  }
+})
+
+test('account pages stay out of search engines and the site map', async ({ page, request }) => {
+  const map = await (await request.get('/sitemap-0.xml')).text()
+  for (const path of ACCOUNT_PAGES) {
+    expect(map).not.toContain(`${path}<`)
+    await service(page, { signedIn: false })
+    await page.goto(path)
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex')
+  }
+  expect(map).toContain('/results<')
+})
+
+test.describe('colours', () => {
+  test.use({ timezoneId: 'UTC' })
+
+  test('auto follows the clock: light by day, dark at night', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-15T10:00:00Z'))
+    await page.goto('/results')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+    await expect(page.locator('html')).toHaveAttribute('data-theme-choice', 'auto')
+    await page.clock.setFixedTime(new Date('2026-12-15T22:30:00Z'))
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  })
+
+  test('a choice is kept across pages and reloads', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-15T10:00:00Z'))
+    await page.goto('/')
+    await page.locator('.theme label', { hasText: 'Dark' }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await page.goto('/changelog')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(page.locator('.theme input[value="dark"]')).toBeChecked()
+    await page.locator('.theme label', { hasText: 'Auto' }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  })
+})
+
+test('the deck stands in three dimensions, drawn off the main thread, and the flat cards remain for screen readers', async ({ page }) => {
+  const workers: string[] = []
+  page.on('worker', (w) => workers.push(w.url()))
+  await page.goto('/')
+  await expect(page.locator('#deck3d canvas.drawn')).toBeVisible({ timeout: 20_000 })
+  expect(workers.some((u) => /deck-worker/.test(u))).toBe(true)
+  // Out of view, still read out: one pixel, clipped, and every card is in the accessibility tree.
+  const flat = page.locator('.hero > .needle')
+  expect(await flat.evaluate((e) => [e.getBoundingClientRect().width, getComputedStyle(e).clipPath])).toEqual([1, 'inset(50%)'])
+  await expect(page.getByRole('list', { name: /strings of an example file/ }).getByRole('listitem')).toHaveCount(await flat.locator(':scope > li').count())
+  await page.getByRole('button', { name: /Sorted/ }).click()
+  await expect(page.getByRole('button', { name: /Sorted/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#deck3d .say')).not.toBeEmpty()
+})
+
+test('without a way to draw, the deck steps aside and the flat cards show', async ({ page }) => {
+  await page.addInitScript(() => {
+    delete (HTMLCanvasElement.prototype as Partial<HTMLCanvasElement>).transferControlToOffscreen
+  })
+  await page.goto('/')
+  await expect(page.locator('html')).not.toHaveClass(/\bgl\b/)
+  await expect(page.locator('#deck3d')).toBeHidden()
+  await expect(page.locator('.hero > .needle')).toBeVisible()
+})
+
+test('someone not signed in is sent to sign in, and back afterwards', async ({ page }) => {
+  await service(page, { signedIn: false })
+  await page.goto('/dashboard')
+  await expect(page).toHaveURL(/\/signin\?next=%2Fdashboard$/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in')
+})
+
+test('the dashboard greets by name and shows every report', async ({ page }) => {
+  await service(page)
+  await page.goto('/dashboard')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Good (night|morning|afternoon|evening), Sam$/)
+  await expect(page.locator('#plot .col')).toHaveCount(example.reports.length)
+  await expect(page.locator('#rows tr')).toHaveCount(example.reports.length)
+  await expect(page.locator('.mast [data-account]')).toHaveText('Sam’s dashboard')
+  await page.locator('#plot').focus()
+  await expect(page.locator('#tip')).toBeVisible()
+  await page.keyboard.press('Home')
+  await expect(page.locator('#tip')).toContainText('16')
+})
+
+test('a report is read in the browser, and only its counts are sent', async ({ page }) => {
+  const record = await service(page, { reports: [] })
+  await page.goto('/dashboard')
+  await expect(page.locator('#first')).toBeVisible()
+  const secret = ['AKIA', 'Q3EXAMPLE', '7ZX2PL9'].join('')
+  const report = {
+    tool: { name: 'aegis', version: '1.0.3' },
+    stats: { files: 42, durationMs: 812, stage2: 'native', suppressed: {}, coverage: {}, limits: {}, findings: 2 },
+    findings: [
+      { ruleId: 'aws-access-token', vendor: 'AWS Access Key ID', severity: 'high', source: 'rule', file: 'src/private/keys.ts', line: 3, column: 9, maskedPreview: `${secret.slice(0, 4)}…` },
+      { ruleId: null, vendor: 'Credential of an unknown vendor', severity: 'medium', source: 'model', file: 'config/secret-place.env', line: 1, column: 1, maskedPreview: '••••' },
+    ],
+  }
+  await page.locator('#file').setInputFiles({ name: 'aegis-report.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(report)) })
+  await expect(page.locator('#counts')).toContainText('2findings')
+  await page.getByLabel('Project', { exact: true }).fill('payments-api')
+  await page.getByRole('button', { name: 'Save the counts' }).click()
+  await expect(page.locator('#add-status')).toContainText('Saved to payments-api')
+  await expect(page.locator('#plot .col')).toHaveCount(1)
+
+  const post = record.sent.find((r) => r.method === 'POST')
+  expect(post?.url).toContain('/rest/v1/reports')
+  const sent = JSON.stringify(post?.body)
+  for (const leak of ['src/private', 'keys.ts', 'secret-place', secret.slice(0, 4), 'maskedPreview', 'aws-access-token']) expect(sent).not.toContain(leak)
+  expect(Object.keys(post?.body as object).sort()).toEqual(
+    ['by_severity', 'by_source', 'by_vendor', 'commits', 'created_at', 'duration_ms', 'files', 'findings', 'label', 'stage2', 'tool_version'].sort(),
+  )
+  expect(post?.body).toMatchObject({ label: 'payments-api', files: 42, findings: 2, by_severity: { high: 1, medium: 1, low: 0 }, by_source: { rule: 1, model: 1, entropy: 0 } })
+})
+
+test('a file that is no Aegis report is refused with a way out', async ({ page }) => {
+  const record = await service(page, { reports: [] })
+  await page.goto('/dashboard')
+  await page.locator('#file').setInputFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{"tool":{"name":"gitleaks"}}') })
+  await expect(page.locator('#add-status')).toHaveText(/not an Aegis report.*aegis scan \. --format json/)
+  await page.locator('#file').setInputFiles({ name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{"tool":') })
+  await expect(page.locator('#add-status')).toContainText('not JSON')
+  expect(record.sent.filter((r) => r.method === 'POST')).toEqual([])
+})
+
+test('the example fills an empty dashboard and is never saved', async ({ page }) => {
+  const record = await service(page, { reports: [] })
+  await page.goto('/dashboard')
+  await page.getByRole('button', { name: 'Show an example' }).click()
+  await expect(page.locator('#example-note')).toBeVisible()
+  await expect(page.locator('#plot .col')).toHaveCount(example.reports.length)
+  await expect(page.locator('#rows button')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Hide the example' }).click()
+  await expect(page.locator('#history')).toBeHidden()
+  expect(record.sent.filter((r) => r.method !== 'GET' && r.method !== 'HEAD')).toEqual([])
+})
+
+test('a report is deleted only after a second yes', async ({ page }) => {
+  const record = await service(page)
+  await page.goto('/dashboard')
+  await page.locator('#rows tr').first().getByRole('button', { name: /^Delete the report/ }).click()
+  await page.getByRole('button', { name: 'Keep' }).click()
+  expect(record.sent.filter((r) => r.method === 'DELETE')).toEqual([])
+  await page.locator('#rows tr').first().getByRole('button', { name: /^Delete the report/ }).click()
+  await page.getByRole('button', { name: 'Yes, delete' }).click()
+  await expect(page.locator('#rows tr')).toHaveCount(example.reports.length - 1)
+  expect(record.sent.filter((r) => r.method === 'DELETE')).toHaveLength(1)
+})
+
+test('an account is deleted after a second yes, and the browser forgets it', async ({ page }) => {
+  const record = await service(page)
+  await page.goto('/account')
+  await expect(page.locator('#email')).toHaveText(user.email)
+  await page.getByRole('button', { name: 'Delete my account' }).click()
+  await page.getByRole('button', { name: 'Yes, delete my account' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your account is deleted')
+  expect(record.sent.some((r) => r.method === 'POST' && r.url.endsWith('/rest/v1/rpc/delete_my_account'))).toBe(true)
+  expect(await page.evaluate((key) => localStorage.getItem(key), SESSION_KEY)).toBeNull()
+  await expect(page.locator('.mast [data-account]')).toHaveText('Sign in')
+})

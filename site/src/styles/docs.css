@@ -1,5 +1,5 @@
 /* Reading pages: the same stock and ink, one column of text, the contents punched at the left edge. */
-.docs h1 { font-size: clamp(2.75rem, 6vw, 4.75rem); }
+.docs h1 { font-size: clamp(3rem, 6vw, 5.25rem); }
 .docs .columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem clamp(2rem, 6vw, 6rem); }
 .docs .contents { margin-left: calc(-1 * var(--gutter)); }
 .docs .contents a { position: relative; display: block; padding: 0.5rem 0 0.5rem 3.5rem; text-decoration: none; }
@@ -8,11 +8,12 @@
 .docs .contents a[aria-current] { font-weight: 600; }
 .docs .contents a[aria-current]::before { left: 0; width: 2.05rem; border-radius: 0 0.5rem 0.5rem 0; background: var(--ink); }
 .docs main > * + * { margin-top: 1.1rem; }
-.docs main h2 { font-size: clamp(1.875rem, 3.2vw, 2.5rem); margin-top: 2.75rem; }
+.docs main h2 { font-size: clamp(2rem, 3.4vw, 2.75rem); margin-top: 2.75rem; }
 .docs main ul, .docs main ol { max-width: 66ch; padding-left: 1.35rem; list-style: disc; }
 .docs main ol { list-style: decimal; }
 .docs main li + li { margin-top: 0.4rem; }
-.docs main pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 48rem; padding: 1rem 1.15rem; background: var(--ink); color: var(--green-pale); line-height: 1.5; }
+.docs main pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 48rem; padding: 1rem 1.15rem; background: var(--night); color: var(--green-pale); line-height: 1.5; }
+:root[data-theme='dark'] .docs main pre { color: var(--ink); }
 .docs main table { width: 100%; max-width: 52rem; border-collapse: collapse; overflow-wrap: anywhere; }
 .docs main th, .docs main td { padding: 0.6rem 1.5rem 0.6rem 0; border-bottom: 2px solid var(--green); text-align: left; vertical-align: top; }
 .docs main kbd { padding: 0.05rem 0.4rem; border: 1.5px solid currentColor; font: 0.9em var(--type); }
@@ -20,4 +21,31 @@
 @media (min-width: 60rem) {
   .docs .columns { grid-template-columns: 17rem minmax(0, 1fr); }
   .docs .contents { position: sticky; top: 1.5rem; align-self: start; }
+}
+
+/* The changes: one release per ticket, the newest on top, each change a closed hole. */
+.changes .log { max-width: 56rem; padding-top: clamp(2.5rem, 6vw, 5rem); padding-bottom: clamp(3rem, 7vw, 6rem); }
+.changes .intro > * + * { margin-top: 1rem; }
+.changes .intro h1 { font-size: clamp(3rem, 6vw, 5.25rem); }
+.changes .intro p { max-width: 62ch; }
+.changes .releases { display: grid; gap: 1.5rem; max-width: none; margin-top: clamp(2rem, 4vw, 3rem); list-style: none; padding: 0; }
+.changes .releases > li + li { margin-top: 0; }
+.changes .release { display: grid; gap: 1rem; padding: clamp(1.5rem, 3.5vw, 2.25rem) clamp(1.25rem, 3.5vw, 2.5rem); background: var(--green-pale); clip-path: polygon(0 0, calc(100% - var(--corner)) 0, 100% var(--corner), 100% 100%, 0 100%); }
+.changes .release header { display: grid; gap: 0.35rem; padding-bottom: 0.9rem; border-bottom: 3px solid var(--ink); }
+.changes .release h2 { margin: 0; font-size: clamp(2.75rem, 5vw, 4rem); line-height: 0.9; font-variant-numeric: tabular-nums; }
+.changes .release .date { font-size: 0.9375rem; }
+.changes .release h3 { margin-top: 0.5rem; font-size: 1.1875rem; font-weight: 600; }
+.changes .release ul { display: grid; gap: 0.55rem; max-width: 68ch; padding: 0; list-style: none; }
+.changes .release li { position: relative; padding-left: 1.6rem; }
+.changes .release li + li { margin-top: 0; }
+.changes .release li::before { content: ''; position: absolute; left: 0; top: 0.42em; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--ink); }
+.changes .release .body { display: grid; gap: 1rem; align-content: start; }
+.changes .release p { max-width: 68ch; }
+.changes .log code { font-size: 0.95em; overflow-wrap: anywhere; }
+/* On a wide screen the version stands beside its changes, as on the edge of a card. */
+@media (min-width: 60rem) {
+  .changes .log { max-width: 72rem; }
+  .changes .release { grid-template-columns: 11rem minmax(0, 1fr); column-gap: 2.5rem; }
+  .changes .release > header { align-self: start; padding-bottom: 0; border-bottom: 0; }
+  .changes .release .body { padding-top: 0.35rem; }
 }

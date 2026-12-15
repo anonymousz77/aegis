@@ -1,0 +1,97 @@
+{
+  "about": "Aegis 1.0.3 scanning the source of each Aegis release (git archive of the tag, aegis scan . --format json, counts kept as the dashboard keeps them). The 16 findings of 1.0.0 are made-up test credentials; release 1.0.1 recorded them in the project baseline.",
+  "reports": [
+    {
+      "id": "example-v1.0.0",
+      "label": "aegis",
+      "created_at": "2026-12-14T18:26:39.000Z",
+      "tool_version": "1.0.3",
+      "files": 364,
+      "duration_ms": 7619,
+      "findings": 16,
+      "commits": null,
+      "stage2": "wasm",
+      "by_severity": {
+        "high": 1,
+        "medium": 14,
+        "low": 1
+      },
+      "by_source": {
+        "rule": 2,
+        "model": 14,
+        "entropy": 0
+      },
+      "by_vendor": {
+        "Credential of an unknown vendor": 14,
+        "AWS Access Key ID": 1,
+        "URI with embedded Basic-Auth credential": 1
+      }
+    },
+    {
+      "id": "example-v1.0.1",
+      "label": "aegis",
+      "created_at": "2026-12-14T20:58:06.000Z",
+      "tool_version": "1.0.3",
+      "files": 366,
+      "duration_ms": 4179,
+      "findings": 0,
+      "commits": null,
+      "stage2": "wasm",
+      "by_severity": {
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "by_source": {
+        "rule": 0,
+        "model": 0,
+        "entropy": 0
+      },
+      "by_vendor": {}
+    },
+    {
+      "id": "example-v1.0.2",
+      "label": "aegis",
+      "created_at": "2026-12-14T22:37:27.000Z",
+      "tool_version": "1.0.3",
+      "files": 369,
+      "duration_ms": 4313,
+      "findings": 0,
+      "commits": null,
+      "stage2": "wasm",
+      "by_severity": {
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "by_source": {
+        "rule": 0,
+        "model": 0,
+        "entropy": 0
+      },
+      "by_vendor": {}
+    },
+    {
+      "id": "example-v1.0.3",
+      "label": "aegis",
+      "created_at": "2026-12-14T23:11:35.000Z",
+      "tool_version": "1.0.3",
+      "files": 369,
+      "duration_ms": 3992,
+      "findings": 0,
+      "commits": null,
+      "stage2": "wasm",
+      "by_severity": {
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "by_source": {
+        "rule": 0,
+        "model": 0,
+        "entropy": 0
+      },
+      "by_vendor": {}
+    }
+  ]
+}

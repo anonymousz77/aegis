@@ -1,0 +1,179 @@
+---
+import Field from '../components/Field.astro'
+import Account from '../layouts/Account.astro'
+---
+
+<Account title="Your account" description="Your Aegis account: name, password, colours, and deleting your data.">
+  <div class="dash">
+    <div class="skeleton" id="wait" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="dash" id="board" hidden>
+      <header class="dash-head">
+        <h1>Your account</h1>
+        <p class="other"><a href="/dashboard">Back to your dashboard</a></p>
+      </header>
+      <div class="settings">
+        <section class="ticket" aria-labelledby="who-title">
+          <span class="hang" aria-hidden="true"></span>
+          <h2 id="who-title">Signed in</h2>
+          <dl class="facts">
+            <dt>Email</dt>
+            <dd id="email"></dd>
+            <dt>Since</dt>
+            <dd id="since"></dd>
+            <dt>Colours</dt>
+            <dd>The switch at the top of every page. Your choice is kept with the account and follows you to other browsers.</dd>
+          </dl>
+          <div class="row actions">
+            <button class="button" type="button" id="out">Sign out</button>
+            <button class="textbutton" type="button" id="out-all">Sign out on every device</button>
+          </div>
+        </section>
+
+        <section class="ticket" aria-labelledby="name-title">
+          <span class="hang" aria-hidden="true"></span>
+          <h2 id="name-title">Your name</h2>
+          <form id="name-form" novalidate>
+            <Field id="name" label="Name" autocomplete="given-name" maxlength={60} hint="Used to greet you. Leave it empty to be greeted without one." />
+            <p class="status" aria-live="polite"></p>
+            <button class="button" type="submit">Save the name</button>
+          </form>
+        </section>
+
+        <section class="ticket" aria-labelledby="password-title">
+          <span class="hang" aria-hidden="true"></span>
+          <h2 id="password-title">Password</h2>
+          <form id="password-form" novalidate>
+            <Field id="password" label="New password" type="password" autocomplete="new-password" required minlength={8} hint="At least 8 characters." />
+            <p class="status" aria-live="polite"></p>
+            <button class="button" type="submit">Change the password</button>
+          </form>
+        </section>
+
+        <section class="ticket danger" aria-labelledby="delete-title">
+          <span class="hang" aria-hidden="true"></span>
+          <h2 id="delete-title">Delete</h2>
+          <p>Reports and accounts are deleted at once and for good. Nothing is kept in a backup that you could ask for later.</p>
+          <div class="erase" id="erase-reports">
+            <p><strong>Your reports</strong>: <span id="report-count">all of them</span>. The account stays.</p>
+            <button class="textbutton" type="button" data-ask>Delete every report</button>
+          </div>
+          <div class="erase" id="erase-account">
+            <p><strong>Your account</strong>: the sign-in, your name, your colours and every report.</p>
+            <button class="textbutton" type="button" data-ask>Delete my account</button>
+          </div>
+          <p class="status" id="erase-status" aria-live="polite"></p>
+        </section>
+      </div>
+    </div>
+    <section class="ticket" id="gone" hidden aria-labelledby="gone-title">
+      <span class="hang" aria-hidden="true"></span>
+      <h1 id="gone-title" tabindex="-1">Your account is deleted</h1>
+      <p class="lead">Your sign-in, your name and every report are gone. Aegis itself keeps working without an account.</p>
+      <p><a class="button" href="/">Back to the start</a></p>
+    </section>
+  </div>
+</Account>
+<script>
+  import { busy, db, explain, forget, loadProfile, remember, requireUser, saveThemeChoices, signOut, tell } from '../scripts/account'
+  import { check } from '../scripts/fields'
+
+  const $ = <T extends HTMLElement>(sel: string): T => document.querySelector<T>(sel)!
+  const user = await requireUser()
+  saveThemeChoices(user)
+  const profile = await loadProfile(user).catch(() => null)
+  const { count } = await db.from('reports').select('id', { count: 'exact', head: true })
+  $('#wait').remove()
+  $('#board').hidden = false
+  $('#email').textContent = user.email ?? ''
+  $('#since').textContent = new Intl.DateTimeFormat(undefined, { dateStyle: 'long' }).format(new Date(user.created_at))
+  if (typeof count === 'number') $('#report-count').textContent = count === 1 ? '1 report' : `${count} reports`
+  const nameInput = $<HTMLInputElement>('#name')
+  nameInput.value = profile?.display_name ?? ''
+
+  $('#out').addEventListener('click', () => void signOut('local'))
+  $('#out-all').addEventListener('click', () => void signOut('global'))
+
+  const nameForm = $<HTMLFormElement>('#name-form')
+  nameForm.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const status = nameForm.querySelector<HTMLElement>('.status')!
+    const name = nameInput.value.replace(/\s+/g, ' ').trim().slice(0, 60) || null
+    busy(nameForm, true, 'Saving…')
+    const { error } = await db.from('profiles').update({ display_name: name }).eq('id', user.id)
+    busy(nameForm, false)
+    if (error) return tell(status, explain(error), 'error')
+    remember({ display_name: name })
+    tell(status, name ? `Saved. Hello, ${name}.` : 'Saved. You are greeted without a name now.', 'ok')
+  })
+
+  const passwordForm = $<HTMLFormElement>('#password-form')
+  passwordForm.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const status = passwordForm.querySelector<HTMLElement>('.status')!
+    const wrong = check(passwordForm)
+    if (wrong) return tell(status, wrong, 'error')
+    busy(passwordForm, true, 'Changing…')
+    const { error } = await db.auth.updateUser({ password: $<HTMLInputElement>('#password').value })
+    busy(passwordForm, false)
+    if (error) return tell(status, explain(error), 'error')
+    passwordForm.reset()
+    tell(status, 'The password is changed. Use it next time you sign in.', 'ok')
+  })
+
+  /** Each delete asks once more in place, with the safe answer focused. */
+  const erase = $('#erase-status')
+  for (const [id, question, yesLabel, act] of [
+    ['#erase-reports', 'Delete every report?', 'Yes, delete them', deleteReports],
+    ['#erase-account', 'Delete the account and everything in it?', 'Yes, delete my account', deleteAccount],
+  ] as const) {
+    const box = $(id)
+    const ask = box.querySelector<HTMLButtonElement>('[data-ask]')!
+    ask.addEventListener('click', () => {
+      const confirm = Object.assign(document.createElement('span'), { className: 'confirm' })
+      const yes = Object.assign(document.createElement('button'), { type: 'button', className: 'button', textContent: yesLabel })
+      const keep = Object.assign(document.createElement('button'), { type: 'button', className: 'textbutton', textContent: 'No, keep it' })
+      confirm.append(Object.assign(document.createElement('strong'), { textContent: question }), yes, keep)
+      ask.replaceWith(confirm)
+      keep.focus()
+      keep.addEventListener('click', () => {
+        confirm.replaceWith(ask)
+        ask.focus()
+      })
+      yes.addEventListener('click', async () => {
+        yes.disabled = keep.disabled = true
+        const done = await act()
+        if (done) {
+          confirm.replaceWith(ask)
+          ask.focus()
+        } else {
+          yes.disabled = keep.disabled = false
+        }
+      })
+    })
+  }
+
+  async function deleteReports(): Promise<boolean> {
+    const { error } = await db.from('reports').delete().eq('user_id', user.id)
+    if (error) {
+      tell(erase, explain(error), 'error')
+      return false
+    }
+    $('#report-count').textContent = 'none left'
+    tell(erase, 'Every report is deleted. Your dashboard starts empty again.', 'ok')
+    return true
+  }
+
+  async function deleteAccount(): Promise<boolean> {
+    const { error } = await db.rpc('delete_my_account')
+    if (error) {
+      tell(erase, explain(error), 'error')
+      return false
+    }
+    await db.auth.signOut({ scope: 'local' })
+    forget()
+    $('#board').remove()
+    $('#gone').hidden = false
+    $('#gone-title').focus()
+    return true
+  }
+</script>

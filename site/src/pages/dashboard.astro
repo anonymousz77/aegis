@@ -1,0 +1,103 @@
+---
+import Account from '../layouts/Account.astro'
+---
+
+<Account title="Dashboard" description="The history of your Aegis scans: counts only, never your code.">
+  <div class="dash">
+    <div class="skeleton" id="wait" aria-hidden="true"><i></i><i></i><i></i></div>
+    <p class="status" id="fail" aria-live="polite"></p>
+    <div class="dash" id="board" hidden>
+      <header class="dash-head">
+        <h1 id="hello">Your dashboard</h1>
+        <p class="story" id="story" aria-live="polite"></p>
+        <p class="other"><a href="/account">Your account</a> · name, password, colours, sign out</p>
+      </header>
+
+      <section class="ticket add" aria-labelledby="add-title">
+        <span class="hang" aria-hidden="true"></span>
+        <h2 id="add-title" tabindex="-1">Add a report</h2>
+        <div class="first" id="first" hidden>
+          <p>Run Aegis with JSON output in the project you want to follow, then add the file here. Run it again after each change, and the history below fills up.</p>
+          <div class="cmd">
+            <pre><code id="cmd">aegis scan . --format json &gt; aegis-report.json</code></pre>
+            <button type="button" id="copy">Copy</button>
+          </div>
+        </div>
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept=".json,application/json" />
+          <strong>Drop aegis-report.json here</strong>
+          <span>or choose the file. It is read in this browser; only the counts are saved.</span>
+        </label>
+        <form class="preview" id="preview" hidden novalidate>
+          <p id="read"></p>
+          <div class="counts" id="counts"></div>
+          <div class="field">
+            <label for="label">Project</label>
+            <div class="box"><input id="label" name="label" list="labels" maxlength="80" required autocomplete="off" spellcheck="false" /></div>
+            <datalist id="labels"></datalist>
+            <p class="hint">Reports with the same project name make one history.</p>
+          </div>
+          <div class="row">
+            <button class="button" type="submit">Save the counts</button>
+            <button class="textbutton" type="button" id="cancel">Choose another file</button>
+          </div>
+        </form>
+        <p class="status" id="add-status" aria-live="polite"></p>
+        <p class="other" id="example-offer" hidden>See a filled page first: <button class="textbutton" type="button" id="example">Show an example</button></p>
+      </section>
+
+      <section class="dash" id="history" hidden aria-label="History of your scans">
+        <p class="example-note" id="example-note" tabindex="-1" hidden>
+          <strong>An example, not saved anywhere.</strong> Aegis 1.0.3 scanning the source of each Aegis release. The 16 findings
+          of 1.0.0 are made-up credentials in its tests; release 1.0.1 recorded them in the project's baseline, and later scans skip them.
+        </p>
+        <div class="projects" id="projects" role="group" aria-label="Filter by project" hidden></div>
+        <section class="chart" aria-labelledby="chart-title">
+          <h2 id="chart-title">Findings per scan</h2>
+          <div class="legend" aria-hidden="true">
+            <span><i class="high"></i>High</span>
+            <span><i class="medium"></i>Medium</span>
+            <span><i class="low"></i>Low</span>
+            <span><i class="clean"></i>No findings</span>
+          </div>
+          <div class="plot" id="plot"><div class="tip" id="tip" hidden></div></div>
+          <p class="note">Each column is one report, oldest on the left. Point at a column, or focus the chart and use the arrow keys. Every number is also in the table below.</p>
+        </section>
+        <div class="split">
+          <section aria-labelledby="vendors-title">
+            <h2 id="vendors-title">What the latest scan found</h2>
+            <ul class="vendors" id="vendors"></ul>
+          </section>
+          <section aria-labelledby="sources-title">
+            <h2 id="sources-title">Who found it</h2>
+            <p class="lead">Vendor rules know the shape of a provider's keys; the model judges the strings no rule knows.</p>
+            <ul class="vendors" id="sources"></ul>
+          </section>
+        </div>
+        <div class="ledger" tabindex="0" role="region" aria-labelledby="ledger-caption">
+          <table>
+            <caption id="ledger-caption" tabindex="-1">Every report</caption>
+            <thead>
+              <tr>
+                <th scope="col">Scanned</th>
+                <th scope="col">Project</th>
+                <th scope="col" class="num">Files</th>
+                <th scope="col" class="num">Findings</th>
+                <th scope="col" class="num">High</th>
+                <th scope="col" class="num">Medium</th>
+                <th scope="col" class="num">Low</th>
+                <th scope="col" class="ver">Version</th>
+                <th scope="col"><span class="sr">Delete</span></th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <p class="status" id="ledger-status" aria-live="polite"></p>
+        </div>
+      </section>
+    </div>
+  </div>
+</Account>
+<script>
+  import '../scripts/dashboard'
+</script>
