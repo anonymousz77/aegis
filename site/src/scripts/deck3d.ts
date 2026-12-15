@@ -210,6 +210,11 @@ export async function mountDeck(root: HTMLElement, cards: DeckCard[], events: De
       go(next)
     },
     deal(next: DeckCard[]) {
+      // Nothing plays by itself while the new cards are on their way: replay() starts it again for them.
+      auto = false
+      seen?.disconnect()
+      for (const t of timers) clearTimeout(t)
+      timers = []
       send({ type: 'deal', cards: next })
     },
     select(index: number | null, strike: boolean) {

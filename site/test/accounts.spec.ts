@@ -644,7 +644,8 @@ test('a step picked while new cards are on their way is drawn once they arrive, 
       body: "const seen = new BroadcastChannel('deck-test'); self.onmessage = (e) => { const m = e.data; if (m.type === 'init') postMessage({ type: 'ready' }); if (m.type === 'step') seen.postMessage('step ' + m.step); if (m.type === 'deal') { seen.postMessage('deal'); setTimeout(() => postMessage({ type: 'dealt' }), 1500) } }",
     }),
   )
-  await page.goto('/')
+  // Opened at the demo, so the deck has not been seen yet: its opening sort is still to come when the cards are dealt.
+  await page.goto('/#try')
   await expect(page.locator('#deck3d canvas.drawn')).toHaveCount(1, { timeout: 10_000 })
   await page.getByRole('button', { name: 'Sort the strings' }).click()
   await expect(page.locator('#demo [role=status]')).toContainText('look like a key', { timeout: 30_000 })
